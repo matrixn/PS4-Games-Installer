@@ -1,5 +1,10 @@
 # Work tracker
 
+## r50.2
+
+- [x] Handle missing Extended Storage and show both destinations before queueing.
+- [ ] Verify on a PS4 with and without a mounted Extended Storage device.
+
 ## r50.1
 
 - [x] Align the displayed and installed release versions.

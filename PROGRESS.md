@@ -1,5 +1,13 @@
 # Implementation progress
 
+## r50.2 storage selection
+
+- Simulated a stale external default with no USB storage. Verified internal
+  selection, saved preferences, queue persistence and insufficient space handling.
+- Host suite, HTTP integration and 20 Python tests passed. Inspected both
+  confirmation screenshots. Verified PKG integrity, imports and 50.02 metadata.
+  PS4 hardware testing is pending.
+
 ## r50.1
 
 Verified both version fields in the rebuilt PKG against the previous 00.51 package. PKG validation, imports, checksum and 11 packaging and deployment tests passed. Console installation remains unverified.

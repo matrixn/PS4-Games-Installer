@@ -19,6 +19,8 @@ class App {
     bool queueWritable = true;
     std::mutex logMutex;
     bool demo = false, initialScan = true, bootReady = false, startRemote = false;
+    bool confirming = false;
+    void rememberDestination(InstallDestination destination);
     bool quitting = false, cleaningStaging = false;
     double lastLocalScan = 0, lastPoll = 0;
     std::map<std::string, int> tasks;

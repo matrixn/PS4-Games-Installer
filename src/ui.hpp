@@ -77,6 +77,9 @@ public:
     InstallStorage storage;
     bool storageChecked = false;
     size_t storageIndex = 0;
+    InstallDestination installChoice = InstallDestination::Unknown;
+    InstallDestination selectedDrive() const;
+    void confirmInstall();
     std::string status = "Loading your library...", query, keyboardText;
     std::string settingsNotice;
     std::string archiveEmail, archivePassword, archiveNotice;

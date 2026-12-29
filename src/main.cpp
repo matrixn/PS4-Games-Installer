@@ -83,7 +83,9 @@ void capture(App& app, Renderer& renderer, Canvas& canvas) {
     ui.quickAssignment = true; ui.screen = Screen::PickCategory; ui.pickerIndex = 1; shot("31-assign-category");
     ui.screen = Screen::PickTags; shot("32-assign-tags"); ui.quickAssignment = false;
     ui.library = Library::Available; ui.rebuild(); ui.pending = *ui.current();
-    ui.screen = Screen::ConfirmInstall; shot("15-install-confirmation");
+    ui.confirmInstall(); shot("15-install-confirmation");
+    ui.storage.external = {true, 700000000000ULL}; ui.handle(Button::Right);
+    shot("15-install-external"); ui.storage.external = {}; ui.installChoice = InstallDestination::Unknown;
     ui.failedInstall = ui.pending;
     ui.installError = "PS4 refused installation (0x80990086). No matching task could be confirmed. Close the app, restart the PS4, enable GoldHEN and retry. Downloaded package kept.";
     ui.screen = Screen::InstallError; shot("23-installation-failed"); ui.installError.clear();

@@ -137,7 +137,16 @@ it to advance waiting packages. Interrupted downloads keep partial data for retr
 Reaching 100% downloaded does not mean installation has finished; wait for
 **Completed**. Use **PS4 Notifications > Downloads** for system task details.
 
-To choose a destination, open **Options > Settings > Installation destination**.
+Before installing, use Left/Right to choose Internal storage or Extended Storage.
+X queues the package and remembers the selection. Circle cancels. If USB storage
+is missing, Internal storage is preselected. Each queued package keeps its own
+destination. Reconnect a disconnected drive before retrying an external job.
+
+The dialog shows free space and estimates installation size from the catalog.
+The temporary package also needs internal space, even with a USB destination.
+The installer checks actual space again after downloading. The PS4 can require
+additional space for updates. To change the default separately, open
+**Options > Settings > Installation destination**.
 External USB installation requires a connected **PS4 Extended Storage** drive;
 an ordinary USB file-storage drive is used for backups instead. Changing the
 destination also changes the PS4's default location for new installations.

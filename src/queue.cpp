@@ -154,6 +154,7 @@ std::vector<QueueItem> parseQueue(const std::string& text) {
         job.previouslyPresent = cJSON_IsTrue(present); job.previousVersion = string(item, "previous_version", 64);
         const auto* background = cJSON_GetObjectItemCaseSensitive(item, "background_transfer");
         if (background && !cJSON_IsBool(background)) throw std::runtime_error("Invalid queue transfer mode");
+        job.destination = static_cast<InstallDestination>(number(item, "destination", 2));
         job.backgroundTransfer = cJSON_IsTrue(background);
         queue.push_back(std::move(job));
     }
@@ -174,6 +175,7 @@ std::string serializeQueue(const std::vector<QueueItem>& queue) {
         cJSON_AddBoolToObject(item, "system_completed", job.systemCompleted);
         cJSON_AddBoolToObject(item, "previously_present", job.previouslyPresent);
         cJSON_AddStringToObject(item, "previous_version", job.previousVersion.c_str());
+        cJSON_AddNumberToObject(item, "destination", static_cast<unsigned>(job.destination));
         cJSON_AddBoolToObject(item, "background_transfer", job.backgroundTransfer);
     }
     std::unique_ptr<char, decltype(&cJSON_free)> text(printJson(root.get()), cJSON_free);

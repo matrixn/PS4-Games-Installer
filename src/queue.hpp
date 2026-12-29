@@ -1,5 +1,6 @@
 #pragma once
 #include "catalog.hpp"
+#include "storage.hpp"
 
 namespace psgi {
 // Value 10 was written by r30 and remains a legacy verification state on disk.
@@ -9,6 +10,7 @@ struct QueueItem {
     QueueStage stage = QueueStage::Waiting;
     int task = -1;
     uint64_t transferred = 0, total = 0, updated = 0, verificationStarted = 0;
+    InstallDestination destination = InstallDestination::Unknown;
     bool systemCompleted = false;
     bool backgroundTransfer = false;
     bool previouslyPresent = false;

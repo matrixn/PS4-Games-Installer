@@ -31,6 +31,13 @@ std::atomic<bool> failArchiveLogin{false}, expectArchiveDownload{false};
 std::atomic<int> archiveLoginCalls{0}, authenticatedTransfers{0};
 }
 namespace psgi {
+static InstallDestination systemDrive = InstallDestination::External;
+StorageSpace mountedStorage(const std::string&, const std::string&) { return {}; }
+InstallStorage scanInstallStorage() { return {{true, 1000000000000ULL}, {}, systemDrive, {}}; }
+void setInstallDestination(InstallDestination target) {
+    assert(target == InstallDestination::Internal);
+    systemDrive = target;
+}
 void discoverGames(const std::atomic<bool>& cancelled, const DiscoveryProgress& progress) {
     if (cancelled) return;
     progress(1, 2, "http://192.168.0.10:3000/games");
@@ -230,6 +237,9 @@ int main() {
         app.ui.handle(Button::R1); app.ui.handle(Button::Cross); app.ui.handle(Button::Cross);
         app.tick(0, video); settle(app, video);
         assert(submissions == 1 && app.ui.queued.size() == 1);
+        assert(systemDrive == InstallDestination::Internal);
+        assert(loadSettings(directory).installPreference == InstallDestination::Internal);
+        assert(loadQueue(directory).front().destination == InstallDestination::Internal);
         const auto packageUrl = app.ui.available[0].url;
         assert(readFile(directory + "/tasks.json").find(packageUrl) != std::string::npos);
         std::filesystem::create_directory(directory + "/downloads");

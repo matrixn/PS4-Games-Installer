@@ -482,11 +482,31 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             const auto required = ui.requirements();
             panel(c, 300, 140, 1320, 800, required.blockers.empty() ? "Install package?" : "Installation requirements");
             c.text(ui.pending.name, 350, 285, 33, White, 1220);
-            c.text(shortSize(ui.pending.size) + "  " + ui.pending.titleId + "  /  " + packageKindName(ui.pending), 350, 333, 25, Accent, 1220);
+            const bool external = ui.selectedDrive() == InstallDestination::External;
+            const auto bytes = ui.pending.size;
+            c.text(ui.pending.titleId + "  /  " + packageKindName(ui.pending) + "     Estimated install: " +
+                   (bytes ? shortSize(bytes) : "Unknown"), 350, 330, 25, Accent, 1220);
+            auto drive = [&](int x, const char* name, const StorageSpace& space, bool selected) {
+                c.rounded(x, 361, 598, 96, 10, selected ? Blue : Muted, selected ? 185 : 30);
+                c.text(name, x + 24, 399, 27, selected ? White : Muted, 550);
+                const std::string capacity = !ui.storageChecked ? "Checking..." : !space.available ? "Unavailable" :
+                    !space.sizeKnown ? "Free space unknown" : (space.freeBytes ? shortSize(space.freeBytes) : "0 B") + " free";
+                c.text(capacity, x + 24, 436, 23, selected ? White : Muted, 550);
+            };
+            drive(350, "Internal storage", ui.storage.internal, !external);
+            drive(972, "Extended Storage (USB)", ui.storage.external, external);
+            c.text(ui.storage.external.available ? "Left / Right to choose a drive" : "No Extended Storage detected. Using internal storage.",
+                   350, 502, 23, Accent, 1200);
+            std::string staging = "Temporary download on internal storage: ";
+            if (bytes) {
+                staging += shortSize(bytes) + " + 64 MB reserve";
+                if (!external) staging += "    /    Estimated total: " + shortSize(bytes * 2 + 64ULL * 1024 * 1024);
+            } else staging += "Size checked before download";
+            c.text(staging, 350, 545, 22, White, 1220);
             std::vector<std::string> lines = required.blockers;
             lines.insert(lines.end(), required.notes.begin(), required.notes.end());
             if (lines.empty()) lines.push_back("Submitted tasks appear in PS4 Notifications > Downloads.");
-            int y = 400;
+            int y = 596;
             for (auto line : lines) {
                 while (!line.empty() && y <= 714) {
                     size_t count = std::min(size_t(85),line.size());
@@ -497,7 +517,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     line.erase(0,count); if (!line.empty() && line[0]==' ') line.erase(0,1); y += 35;
                 }
             }
-            c.text("Keep the app open during direct downloads. Download completion is not installation.", 350, 790, 22, Muted, 1220);
+            c.text("Keep the app open during downloads. The selected drive becomes the PS4 install default.", 350, 790, 22, Muted, 1220);
             hints(c, 350, 886, {{Button::Cross, required.blockers.empty() ? "Confirm install" : "Requirements unmet"}, {Button::Triangle, "Game packages"}, {Button::Circle, "Cancel"}}, 23); break;
         }
         case Screen::InstallError: {

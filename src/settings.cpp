@@ -103,6 +103,10 @@ Settings parseSettings(const std::string& text) {
     }
     s.notInstalledOnly = boolean(root.get(), "not_installed_only", false);
     s.animations = boolean(root.get(), "animations", true);
+    const auto destination = stringField(root.get(), "install_destination");
+    if (destination == "external") s.installPreference = InstallDestination::External;
+    else if (destination == "internal") s.installPreference = InstallDestination::Internal;
+    else if (!destination.empty()) throw std::runtime_error("Invalid installation destination");
     s.refreshOnStart = boolean(root.get(), "refresh_on_start", true);
     return s;
 }
@@ -129,6 +133,8 @@ std::string serializeSettings(const Settings& input) {
     cJSON_AddBoolToObject(root.get(), "size_sort", s.sort == SortField::Size && s.descending);
     cJSON_AddBoolToObject(root.get(), "not_installed_only", s.notInstalledOnly);
     cJSON_AddBoolToObject(root.get(), "animations", s.animations);
+    if (s.installPreference != InstallDestination::Unknown)
+        cJSON_AddStringToObject(root.get(), "install_destination", s.installPreference == InstallDestination::External ? "external" : "internal");
     cJSON_AddBoolToObject(root.get(), "refresh_on_start", s.refreshOnStart);
     std::unique_ptr<char, decltype(&cJSON_free)> out(printJson(root.get(),true), cJSON_free);
     if (!out) throw std::runtime_error("Settings allocation failed");

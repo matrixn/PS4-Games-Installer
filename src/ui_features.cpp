@@ -58,10 +58,29 @@ std::vector<std::string> Ui::queueDetails() const {
         job.message, "Transferred bytes only measure download progress. Installation needs PS4 confirmation.",
         "A failed or cancelled package can be retried with X. Triangle cancels an owned active task.", "Package URL: " + readableUrl(job.entry.url)};
 }
+InstallDestination Ui::selectedDrive() const {
+    if (installChoice != InstallDestination::Unknown) return installChoice;
+    const auto preferred = settings.installPreference == InstallDestination::Unknown ?
+        storage.destination : settings.installPreference;
+    if (storage.external.available && (preferred == InstallDestination::External || !storage.internal.available))
+        return InstallDestination::External;
+    return InstallDestination::Internal;
+}
+void Ui::confirmInstall() {
+    installChoice = InstallDestination::Unknown;
+    screen = Screen::ConfirmInstall;
+}
 InstallRequirements Ui::requirements() const {
     std::vector<Entry> bases;
     for (const auto& job : downloads) if (queueActive(job.stage) && packageKind(job.entry) == 0) bases.push_back(job.entry);
-    return installationRequirements(pending, installed, bases);
+    auto result = installationRequirements(pending, installed, bases);
+    if (storageChecked) {
+        const auto& target = selectedDrive() == InstallDestination::External ? storage.external : storage.internal;
+        if (!target.available) result.blockers.push_back("Selected drive unavailable. Choose a connected drive.");
+        else if (target.sizeKnown && pending.size > target.freeBytes)
+            result.blockers.push_back("Not enough free space on the selected drive.");
+    }
+    return result;
 }
 bool Ui::handleFeatures(Button b) {
     if (screen == Screen::Cleanup || screen == Screen::ConfirmCleanup) {
@@ -247,7 +266,7 @@ bool Ui::handleFeatures(Button b) {
             pending = available[related[packageIndex]];
             if (b == Button::Cross) {
                 if (pending.queued) { for (size_t i = 0; i < downloads.size(); ++i) if (downloads[i].entry.url == pending.url) queueIndex = i; featureReturn = Screen::Packages; screen = Screen::Queue; }
-                else { installReturn = Screen::Packages; screen = Screen::ConfirmInstall; }
+                else { installReturn = Screen::Packages; confirmInstall(); }
             } else if (b == Button::Square) { openDetails(Screen::Packages); }
             else { actionReturn = Screen::Packages; menuIndex = 0; screen = Screen::Actions; }
         }

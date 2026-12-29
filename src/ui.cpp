@@ -477,18 +477,27 @@ void Ui::handle(Button b) {
         return;
     }
     if (screen == Screen::ConfirmInstall) {
+        if (b == Button::Up || b == Button::Down || b == Button::Left || b == Button::Right) {
+            if (storage.internal.available && storage.external.available)
+                installChoice = selectedDrive() == InstallDestination::External ? InstallDestination::Internal : InstallDestination::External;
+            else installChoice = InstallDestination::Unknown;
+            return;
+        }
         if (b == Button::Circle) screen = installReturn;
         else if (b == Button::Triangle) { packageTitle = pending.titleId; packageIndex = 0; screen = Screen::Packages; }
         else if (b == Button::Cross) {
             const auto required = requirements();
             if (!required.blockers.empty()) status = required.blockers.front();
-            else { emit(CommandType::Install, pending); screen = installReturn; }
+            else {
+                commands.push_back({CommandType::Install, pending, selectedDrive() == InstallDestination::External ? 1u : 0u, ""});
+                screen = installReturn;
+            }
         }
         return;
     }
     if (screen == Screen::InstallError) {
         if (b == Button::Circle) { installError.clear(); screen = Screen::Dashboard; }
-        else if (b == Button::Cross) { pending = failedInstall; installError.clear(); installReturn = Screen::Dashboard; screen = Screen::ConfirmInstall; }
+        else if (b == Button::Cross) { pending = failedInstall; installError.clear(); installReturn = Screen::Dashboard; confirmInstall(); }
         return;
     }
     if (screen == Screen::ConfirmUninstall) {
@@ -584,7 +593,7 @@ void Ui::handle(Button b) {
             case 8: emit(CommandType::Test); break;
             case 9: emit(CommandType::ClearArtwork); break;
             case 10: emit(CommandType::Save); break;
-            case 11: screen = Screen::Storage; storageIndex = storage.destination == InstallDestination::External ? 1 : 0; emit(CommandType::Storage); break;
+            case 11: screen = Screen::Storage; installChoice = InstallDestination::Unknown; storageIndex = selectedDrive() == InstallDestination::External ? 1 : 0; emit(CommandType::Storage); break;
             case 12: setupSourceIndex = 0; setupSource = draft.sources[0]; setupReturn = Screen::Settings; sourceReport = {}; featureNotice.clear(); setupIndex = 0; screen = Screen::SourceSetup; break;
             case 13: draft.descending = !draft.descending; break;
             case 14: maintenanceReturn = Screen::Settings; screen = Screen::Cleanup; featureNotice.clear(); emit(CommandType::ScanUsage); break;
@@ -617,7 +626,7 @@ void Ui::handle(Button b) {
         if (b == Button::Cross) {
             auto action = actions[menuIndex];
             if (action == "Launch game") { emit(CommandType::Launch, pending); screen = Screen::Dashboard; }
-            else if (action.find("Install") == 0) { installReturn = actionReturn == Screen::Packages ? Screen::Packages : Screen::Dashboard; screen = Screen::ConfirmInstall; }
+            else if (action.find("Install") == 0) { installReturn = actionReturn == Screen::Packages ? Screen::Packages : Screen::Dashboard; confirmInstall(); }
             else if (action == "Uninstall") {
                 if (pending.queued) status = "Finish or cancel this title's queued download before uninstalling";
                 else screen = Screen::ConfirmUninstall;
@@ -664,7 +673,7 @@ void Ui::handle(Button b) {
             }
             else if (pending.installed) { menuIndex = 0; screen = Screen::Actions; }
             else if (pending.queued) status = "This package is already queued. See PS4 Notifications > Downloads.";
-            else { installReturn = Screen::Dashboard; screen = Screen::ConfirmInstall; }
+            else { installReturn = Screen::Dashboard; confirmInstall(); }
         } else if (b == Button::Triangle) { pending = *e; menuIndex = 0; actionReturn = Screen::Dashboard; screen = Screen::Actions; }
         else if (b == Button::Square) { pending = *e; openDetails(Screen::Dashboard); }
         else if (settings.layout == Layout::Summary) {

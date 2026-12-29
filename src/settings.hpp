@@ -1,5 +1,6 @@
 #pragma once
 #include "catalog.hpp"
+#include "storage.hpp"
 
 namespace psgi {
 enum class Layout { Tiles, Summary };
@@ -11,6 +12,7 @@ struct Settings {
     std::vector<Source> sources{{"games", ""}};
     std::vector<ServerProfile> profiles;
     std::string activeProfile;
+    InstallDestination installPreference = InstallDestination::Unknown;
     Layout layout = Layout::Tiles;
     Grouping grouping = Grouping::None;
     SortField sort = SortField::Name;

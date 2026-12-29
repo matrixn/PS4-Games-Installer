@@ -214,7 +214,7 @@ build/host/download-runner: tests/download_runner.cpp src/download.cpp src/http.
 	g++ $(HOSTFLAGS) $(filter %.cpp %.o,$^) -lcurl -o $@
 build/host/download-recovery-test: tests/download_recovery_test.cpp src/download.cpp src/catalog.cpp src/metadata.cpp src/settings.cpp build/host/cJSON.o $(HEADERS)
 	g++ $(HOSTFLAGS) $(filter %.cpp %.o,$^) -o $@
-build/host/app-test: tests/app_test.cpp $(HOST_COMMON) $(addprefix src/,$(addsuffix .cpp,app artwork download)) build/host/cJSON.o build/generated/revision.hpp $(HEADERS)
+build/host/app-test: tests/app_test.cpp $(filter-out build/host/common/storage.o,$(HOST_COMMON)) $(addprefix src/,$(addsuffix .cpp,app artwork download)) build/host/cJSON.o build/generated/revision.hpp $(HEADERS)
 	g++ $(HOSTFLAGS) -Wno-unused-function $$(pkg-config --cflags freetype2) $(filter %.cpp %.o,$^) -o $@
 build/host/controller-test: tests/controller_test.cpp src/controller.cpp src/video.cpp $(HOST_COMMON) build/host/cJSON.o $(HEADERS)
 	g++ $(HOSTFLAGS) -idirafter $(SDK)/include $$(pkg-config --cflags freetype2 sdl2) $(filter %.cpp %.o,$^) $$(pkg-config --libs sdl2) -o $@

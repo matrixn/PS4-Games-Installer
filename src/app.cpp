@@ -28,6 +28,7 @@ struct Result {
     std::string message, catalogKey;
     std::map<std::string, TaskProgress> progress;
     std::optional<SourceReport> sourceReport;
+    InstallDestination applied = InstallDestination::Unknown;
     bool backgroundTransfer = false;
     std::optional<StorageUsage> usage;
     std::optional<ArchiveSession> archiveSession;
@@ -217,6 +218,13 @@ std::set<std::string> App::protectedStaging() const {
     if (!activeDownloadUrl.empty()) paths.insert(stagedPackagePath(directory, activeDownloadUrl));
     return paths;
 }
+void App::rememberDestination(InstallDestination destination) {
+    if (saved.installPreference == destination) return;
+    auto next = saved;
+    next.installPreference = destination;
+    saveSettings(directory, next);
+    saved.installPreference = ui.settings.installPreference = ui.draft.installPreference = destination;
+}
 void App::startNextDownload(int user) {
     if (worker->busy() || !queueWritable) return;
     // A tracked task reserves the only installer slot even when it has failed
@@ -249,6 +257,7 @@ void App::startNextDownload(int user) {
     const bool submit = found->stage == QueueStage::Ready;
     const auto entry = found->entry;
     const auto size = found->total;
+    const auto target = found->destination;
     found->stage = submit ? QueueStage::Registering : QueueStage::Checking;
     found->message = submit ? "Starting the next downloaded package; one installation at a time" : "Checking package URL before downloading";
     found->updated = timestamp();
@@ -256,7 +265,7 @@ void App::startNextDownload(int user) {
     catch (const std::exception& e) { found->stage = QueueStage::Failed; found->message = e.what(); ui.status = e.what(); syncQueued(); return; }
     activeDownloadUrl = entry.url;
     const auto session = archiveSession;
-    worker->start([this, entry, user, session, submit, size] {
+    worker->start([this, entry, user, session, submit, size, target] {
         Result r; r.kind = submit ? ResultKind::Install : ResultKind::Download; r.entry = entry;
         try {
             if (packageKind(entry) == 1 || packageKind(entry) == 2) {
@@ -265,6 +274,18 @@ void App::startNextDownload(int user) {
             }
             if (submit) {
                 if (worker->cancelled) throw std::runtime_error("Installation cancelled before registration");
+                auto drives = scanInstallStorage();
+                auto destination = target;
+                if (destination == InstallDestination::Unknown)
+                    destination = drives.external.available ? drives.destination : InstallDestination::Internal;
+                const auto& disk = destination == InstallDestination::External ? drives.external : drives.internal;
+                if (!disk.available) throw std::runtime_error("Selected drive disconnected. Reconnect it or choose another destination.");
+                if (disk.sizeKnown && size > disk.freeBytes) throw std::runtime_error("Insufficient space on the installation drive after download.");
+                if (drives.destination != destination) {
+                    setInstallDestination(destination);
+                    drives.destination = destination;
+                }
+                r.storage = drives;
                 log("Submitting downloaded package " + entry.titleId + " (" + std::to_string(size) + " bytes); serial installer slot");
                 r.task = installDownloadedPackage(entry, size, user, directory);
             } else {
@@ -321,6 +342,11 @@ void App::refresh(bool remote) {
     if (started) { ui.loading = true; ui.status = remote ? "Refreshing remote library..." : "Reading installed games..."; }
 }
 void App::tick(double elapsed, Video& video) {
+    if (!demo && ui.screen == Screen::ConfirmInstall && !confirming) {
+        ui.storage = scanInstallStorage();
+        ui.storageChecked = true;
+    }
+    confirming = ui.screen == Screen::ConfirmInstall;
     if (ui.screen != Screen::Discovery) discovery->cancelled = true;
     if (auto result = discovery->take()) {
         if (ui.screen == Screen::Discovery && !discovery->cancelled) {
@@ -364,6 +390,10 @@ void App::tick(double elapsed, Video& video) {
         if (initialScan) { initialScan = false; bootReady = true; }
         if (result->local) { lastLocalScan = elapsed; ui.freeBytes = result->freeBytes; }
         if (result->storage) { ui.storage = *result->storage; ui.storageChecked = true; }
+        if (result->applied != InstallDestination::Unknown) {
+            try { rememberDestination(result->applied); }
+            catch (const std::exception& e) { ui.status = std::string("Could not save storage preference: ") + e.what(); }
+        }
         if (result->usage) ui.usage = *result->usage;
         if (result->kind == ResultKind::Maintenance) { cleaningStaging = false; ui.featureNotice = result->message; }
         if (result->kind == ResultKind::ArchiveLogin) {
@@ -589,6 +619,7 @@ void App::tick(double elapsed, Video& video) {
                     if (!worker->start([apply, destination] {
                         if (apply) setInstallDestination(destination);
                         Result r; r.kind = ResultKind::Storage; r.storage = scanInstallStorage();
+                        if (apply) r.applied = destination;
                         r.message = !r.storage->error.empty() ? r.storage->error : apply ?
                             std::string("Installation destination: ") + (destination == InstallDestination::External ? "External USB" : "Internal storage") : "Installation storage checked";
                         return r;
@@ -753,6 +784,7 @@ void App::tick(double elapsed, Video& video) {
                     const auto required = queueRequirements(job->entry, ui);
                     auto next = ui.downloads; enqueueJob(next, job->entry, timestamp());
                     findJob(next, job->entry.url)->dependsOn = required.dependencyUrl;
+                    findJob(next, job->entry.url)->destination = job->destination;
                     if (!queueWritable) throw std::runtime_error("queue.json needs repair; original file was kept unchanged");
                     if (!demo) saveQueue(directory, next);
                     ui.downloads = std::move(next); syncQueued();
@@ -874,7 +906,10 @@ void App::tick(double elapsed, Video& video) {
                     savePosition();
                     const auto required = queueRequirements(command.entry, ui);
                     auto next = ui.downloads; enqueueJob(next, command.entry, timestamp());
-                    findJob(next, command.entry.url)->dependsOn = required.dependencyUrl;
+                    auto* queued = findJob(next, command.entry.url);
+                    queued->dependsOn = required.dependencyUrl;
+                    queued->destination = command.source ? InstallDestination::External : InstallDestination::Internal;
+                    rememberDestination(queued->destination);
                     saveQueue(directory, next); ui.downloads = std::move(next); syncQueued();
                     ui.status = "Package added to the download queue";
                     log("Install queued: " + command.entry.titleId);
