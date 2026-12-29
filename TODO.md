@@ -1,5 +1,10 @@
 # Work tracker
 
+## Local network discovery
+
+- [x] Discover compatible HTTP catalogs and save the selected games endpoint.
+- [ ] Verify on PS4 with Ethernet and Wi-Fi, including cancellation and restart.
+
 ## Fork builds
 
 - [x] Package r50 locally and verify its integrity.

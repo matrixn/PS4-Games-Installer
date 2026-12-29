@@ -1,4 +1,5 @@
 #include "platform.hpp"
+#include "discovery.hpp"
 #include "http_redirect.hpp"
 #include "https_trust.hpp"
 #include "log.hpp"
@@ -92,11 +93,11 @@ size_t receiveHeaders(char* data, size_t size, size_t count, void* userdata) {
 namespace psgi {
 static HttpTransferInfo performTransfer(const std::string& url, const HttpSink& sink, bool probeRange,
                                        const std::atomic<bool>* cancelled, bool, bool document,
-                                       const ArchiveSession* session = nullptr, const std::string* loginBody = nullptr) {
+                                       const ArchiveSession* session = nullptr, const std::string* loginBody = nullptr, bool discovery = false) {
     static const CURLcode initialized = curl_global_init(CURL_GLOBAL_DEFAULT);
     if (initialized != CURLE_OK) throw std::runtime_error("curl initialization failed");
     const std::string label = loginBody ? "Internet Archive sign-in" : document ? "Catalog" : "Package";
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(discovery ? 5 : 30);
     std::string current = url;
     for (unsigned redirects = 0;; ++redirects) {
         if (cancelled && *cancelled) throw std::runtime_error("Download cancelled");
@@ -112,6 +113,10 @@ static HttpTransferInfo performTransfer(const std::string& url, const HttpSink& 
         curl_easy_setopt(curl.get(), CURLOPT_PROTOCOLS_STR, "http,https");
         curl_easy_setopt(curl.get(), CURLOPT_FOLLOWLOCATION, 0L);
         curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT, document ? 10L : 30L);
+        if (discovery) {
+            curl_easy_setopt(curl.get(), CURLOPT_NOPROXY, "*");
+            curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT_MS, 250L);
+        }
         curl_easy_setopt(curl.get(), CURLOPT_LOW_SPEED_LIMIT, 1L);
         curl_easy_setopt(curl.get(), CURLOPT_LOW_SPEED_TIME, document ? 10L : 60L);
         curl_easy_setopt(curl.get(), CURLOPT_NOSIGNAL, 1L);
@@ -171,6 +176,7 @@ static HttpTransferInfo performTransfer(const std::string& url, const HttpSink& 
             throw std::runtime_error(error);
         }
         if (redirect) {
+            if (discovery) throw std::runtime_error("Local discovery does not follow redirects");
             if (loginBody) throw std::runtime_error("Internet Archive sign-in redirects are not allowed");
             current = nextHttpUrl(current, redirectLocation(headers.text), redirects);
             continue;
@@ -354,10 +360,10 @@ int32_t publicImageCertificate(int32_t, uint32_t, void* const[], int32_t, void*)
 namespace psgi {
 static HttpTransferInfo performTransfer(const std::string& url, const HttpSink& sink, bool probeRange,
                                        const std::atomic<bool>* cancelled, bool artwork, bool document,
-                                       const ArchiveSession* session = nullptr, const std::string* loginBody = nullptr) {
+                                       const ArchiveSession* session = nullptr, const std::string* loginBody = nullptr, bool discovery = false) {
     auto& net = network(); auto& api = net.api;
     const std::string label = loginBody ? "Internet Archive sign-in" : document ? "Catalog" : "Package";
-    const uint64_t deadline = sceKernelGetProcessTime() + 30000000;
+    const uint64_t deadline = sceKernelGetProcessTime() + (discovery ? 5000000 : 30000000);
     std::string current = url;
     for (unsigned redirects = 0;; ++redirects) {
         if (cancelled && *cancelled) throw std::runtime_error("Download cancelled");
@@ -365,6 +371,11 @@ static HttpTransferInfo performTransfer(const std::string& url, const HttpSink& 
         Request r{api};
         r.tmpl = api.createTemplate(net.http, "PS4-Games-Installer/1.0", ORBIS_HTTP_VERSION_1_1, 0);
         check(r.tmpl, "HTTP template"); setRequestPolicy(api, r.tmpl, document);
+        if (discovery) {
+            check(api.setConnectTimeout(r.tmpl, 250000), "LAN connect timeout");
+            check(api.setRecvTimeout(r.tmpl, 1500000), "LAN read timeout");
+            check(api.setSendTimeout(r.tmpl, 1000000), "LAN send timeout");
+        }
         // Evaluate the artwork exception for each hop, so redirects cannot carry
         // this legacy exception to a different origin or path.
         constexpr char imageOrigin[] = "https://images.igdb.com/igdb/image/upload/";
@@ -407,6 +418,7 @@ static HttpTransferInfo performTransfer(const std::string& url, const HttpSink& 
             info.effectiveUrl = current;
             check(api.getStatus(r.req, &info.status), "HTTP status");
             if (isHttpRedirect(info.status)) {
+                if (discovery) throw std::runtime_error("Local discovery does not follow redirects");
                 if (loginBody) throw std::runtime_error("Internet Archive sign-in redirects are not allowed");
                 current = nextHttpUrl(current, requestLocation(api, r.req), redirects);
                 api.abort(r.req);
@@ -478,7 +490,7 @@ ArchiveSession archiveLogin(const std::string& email, const std::string& passwor
         throw std::runtime_error("Internet Archive sign-in failed. Check your credentials, account access and connection.");
     }
 }
-static std::string getDocument(const std::string& url, size_t limit, const std::atomic<bool>* cancelled, bool artwork) {
+static std::string getDocument(const std::string& url, size_t limit, const std::atomic<bool>* cancelled, bool artwork, bool discovery = false) {
     if (!isHttpUrl(url)) throw std::runtime_error("Invalid catalog URL");
     if (cancelled && *cancelled) throw std::runtime_error("Download cancelled");
     std::string out;
@@ -486,8 +498,14 @@ static std::string getDocument(const std::string& url, size_t limit, const std::
         if (size > limit - out.size()) throw std::runtime_error("Catalog download failed: Download exceeds limit");
         out.append(static_cast<const char*>(data), size);
         return true;
-    }, false, cancelled, artwork, true);
+    }, false, cancelled, artwork, true, nullptr, nullptr, discovery);
     return out;
+}
+#ifndef PSGI_HOST
+void prepareDiscoveryNetwork() { (void)network(); }
+#endif
+std::string getLocalCatalog(const std::string& url, const std::atomic<bool>& cancelled) {
+    return getDocument(url, MaxCatalogBytes, &cancelled, false, true);
 }
 std::string httpGet(const std::string& url, size_t limit, const std::atomic<bool>* cancelled) {
     return getDocument(url, limit, cancelled, false);

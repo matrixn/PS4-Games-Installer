@@ -1,5 +1,13 @@
 # Implementation progress
 
+## Local network discovery
+
+- An isolated Docker client found the empty /games feed of PS4 Games Server
+  0.2.1 on port 3000. Host fixtures cover subnet limits, all five ports,
+  rejected responses, cancellation, selection, persistence and catalog loading.
+- Checked the Settings and server list captures. OpenOrbis package validation
+  and import checks passed. Console networking and controller testing remain open.
+
 ## Fork packaging validation
 
 - Built r50 with Docker under WSL. PKG validation, launcher import checks,

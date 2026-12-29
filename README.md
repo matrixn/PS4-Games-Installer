@@ -55,8 +55,16 @@ the generated library URL in the steps below.
 
 1. Enable GoldHEN and install `PS4Game_installer-rN.pkg` using your PS4 package installer.
 2. Open **PS4 Games Installer**, then **Options > Settings**.
-3. Enter your server's **Games JSON URL**, for example `http://192.168.1.10:3000/games`.
-4. Choose **Test connection**, then **Save settings**.
+3. Choose **Search Local Network**. Select a server with Up/Down and press X to save
+   your settings and load the catalog. Circle cancels. Triangle repeats a finished search.
+4. For manual setup, enter the **Games JSON URL** below the search option, then choose
+   **Test connection** and **Save settings**.
+
+Discovery checks HTTP /games on ports 3000, 8080, 8081, 8090 and 8091 on the
+console's private IPv4 subnet (at most its local /24). Only valid catalogs appear.
+For Docker, use the published host port. For example, a mapping of 3000:8099
+appears as http://192.168.0.10:3000/games on a NAS at 192.168.0.10.
+Use manual setup for HTTPS, other subnets, ports or paths.
 
 Use the HTTP or HTTPS JSON address supplied by your catalog server. The server and its
 package/artwork URLs must be reachable from the PS4. Settings also lets you add

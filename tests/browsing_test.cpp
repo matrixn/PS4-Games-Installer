@@ -56,7 +56,7 @@ int main(){
     ui.searchIndex=1;ui.handle(Button::Cross);assert(ui.query.empty() && ui.recentSearches.empty() && ui.visible.size()==25);
     ui.screen=Screen::Options;ui.menuIndex=20;ui.handle(Button::Cross);assert(ui.screen==Screen::ServerProfiles);ui.handle(Button::Triangle);drain(ui);ui.finishEdit("Home");
     assert(ui.draft.profiles.size()==1 && ui.settings.profiles.empty());ui.handle(Button::Circle);assert(ui.screen==Screen::Settings);ui.handle(Button::Circle);assert(ui.screen==Screen::Discard);ui.handle(Button::Circle);assert(ui.draft.profiles.empty());
-    ui.screen=Screen::Settings;ui.settingsIndex=16;ui.handle(Button::Cross);ui.handle(Button::Triangle);drain(ui);ui.finishEdit("Home");ui.handle(Button::Square);drain(ui);ui.finishEdit("NAS");assert(ui.draft.profiles[0].name=="NAS");
+    ui.screen=Screen::Settings;ui.settingsIndex=17;ui.handle(Button::Cross);ui.handle(Button::Triangle);drain(ui);ui.finishEdit("Home");ui.handle(Button::Square);drain(ui);ui.finishEdit("NAS");assert(ui.draft.profiles[0].name=="NAS");
     ui.handle(Button::Options);ui.handle(Button::Circle);assert(ui.draft.profiles.size()==1);ui.handle(Button::Options);ui.handle(Button::Cross);assert(ui.draft.profiles.empty());
     char temporary[]="/tmp/psgi-browsing-XXXXXX";assert(mkdtemp(temporary));const std::string root=temporary;
     saveViewState(root,state);assert(loadViewState(root).recentSearches==state.recentSearches);

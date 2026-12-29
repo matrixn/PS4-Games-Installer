@@ -295,6 +295,22 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             menu(c, ui.options(), ui.menuIndex, 553, 310, 814, 58, 8);
             c.text("Up / Down for more options", 570, 812, 20, Muted, 760);
             hints(c, 570, 862, {{Button::Cross, "Select"}, {Button::Circle, "Back"}}); break;
+        case Screen::Discovery: {
+            panel(c, 352, 155, 1216, 770, "Search Local Network");
+            c.text(ui.discoveryNotice, 412, 293, 24, Accent, 1090);
+            c.text("Games servers  /  " + std::to_string(ui.discovered.size()) + " found", 412, 347, 24, White, 1090);
+            if (!ui.discovered.empty())
+                menu(c, ui.discovered, ui.discoveryIndex, 390, 413, 1140, 60, 6);
+            c.text("HTTP ports   3000   /   8080   /   8081   /   8090   /   8091", 412, 810, 21, Muted, 1090);
+            if (ui.discovered.empty()) {
+                if (ui.discovering) hints(c, 412, 875, {{Button::Circle, "Cancel"}});
+                else hints(c, 412, 875, {{Button::Triangle, "Search again"}, {Button::Circle, "Back"}});
+            } else if (ui.discovering)
+                hints(c, 412, 875, {{Button::Cross, "Save settings & connect"}, {Button::Circle, "Cancel"}});
+            else
+                hints(c, 412, 875, {{Button::Cross, "Save settings & connect"}, {Button::Triangle, "Search again"}, {Button::Circle, "Back"}});
+            break;
+        }
         case Screen::Settings: {
             panel(c, 352, 115, 1216, 840, "Settings");
             menu(c, ui.settingRows(), ui.settingsIndex, 390, 251, 1140, 48, 10);

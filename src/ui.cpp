@@ -261,7 +261,7 @@ std::vector<std::string> Ui::options() const {
         bulkMode ? "Organize selected games" : "Select multiple games", "Downloads", "Collections", "USB backup / restore", "Connection setup helper", settings.descending ? "Order: Descending" : "Order: Ascending", "Storage cleanup", "Export diagnostics to USB", "Jump to letter", "Server profiles"};
 }
 std::vector<std::string> Ui::settingRows() const {
-    return {"Games JSON URL", "Other catalog sources", "View: " + layoutName(draft.layout),
+    return {"Search Local Network", "Games JSON URL", "Other catalog sources", "View: " + layoutName(draft.layout),
         "Grouping: " + groupName(draft.grouping), "Sort: " + sortName(draft.sort),
         draft.notInstalledOnly ? "Available: Not installed" : "Available: All packages",
         draft.animations ? "Background animation: On" : "Background animation: Off",
@@ -341,9 +341,31 @@ void Ui::saveLocalDraft() {
     commands.push_back(std::move(command));
 }
 void Ui::handle(Button b) {
+    const auto startDiscovery = [this] {
+        screen = Screen::Discovery;
+        discovered.clear(); discoveryIndex = 0; discovering = true;
+        discoveryNotice = "Searching..."; emit(CommandType::Discover);
+    };
     if (handleDetails(b)) return;
     // Circle and dialogs are handled before dashboard shortcuts.
     if (screen == Screen::Keyboard) return;
+    if (screen == Screen::Discovery) {
+        if (b == Button::Circle) {
+            screen = Screen::Settings;
+            discovering = false;
+        } else if (b == Button::Triangle && !discovering) {
+            startDiscovery();
+        } else if (!discovered.empty()) {
+            moveMenuSelection(b, discoveryIndex, discovered.size());
+            if (b == Button::Cross) {
+                discovering = false;
+                draft.sources.at(0).url = discovered.at(discoveryIndex);
+                screen = Screen::Settings; settingsIndex = 1;
+                emit(CommandType::Save);
+            }
+        }
+        return;
+    }
     if (screen == Screen::ArchiveAccount) {
         if (b == Button::Circle) {
             archivePassword.clear(); keyboardText.clear(); screen = Screen::Settings; return;
@@ -541,9 +563,16 @@ void Ui::handle(Button b) {
     if (screen == Screen::Settings) {
         moveMenuSelection(b, settingsIndex, settingRows().size());
         if (b != Button::Cross && b != Button::Left && b != Button::Right) return;
-        if (b != Button::Cross && (settingsIndex < 2 || (settingsIndex > 7 && settingsIndex != 13))) return;
+        if (settingsIndex == 0) {
+            if (b == Button::Cross) {
+                startDiscovery();
+            }
+            return;
+        }
+        const size_t field = settingsIndex - 1;
+        if (b != Button::Cross && (field < 2 || (field > 7 && field != 13))) return;
         settingsNotice.clear();
-        switch (settingsIndex) {
+        switch (field) {
             case 0: beginEdit(EditKind::SourceUrl, 0, draft.sources[0].url); break;
             case 1: sourceIndex = 1; screen = Screen::Sources; break;
             case 2: draft.layout = draft.layout == Layout::Tiles ? Layout::Summary : Layout::Tiles; break;

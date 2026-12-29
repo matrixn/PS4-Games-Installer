@@ -10,7 +10,7 @@ class Video;
 class App {
     struct Worker;
     std::unique_ptr<Worker> worker;
-    std::unique_ptr<Worker> monitor;
+    std::unique_ptr<Worker> monitor, discovery;
     std::string directory;
     Settings saved;
     ArchiveSession archiveSession;

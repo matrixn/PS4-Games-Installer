@@ -1,4 +1,5 @@
 #include "app.hpp"
+#include "discovery.hpp"
 #include "platform.hpp"
 #include "download.hpp"
 #include "video.hpp"
@@ -30,6 +31,11 @@ std::atomic<bool> failArchiveLogin{false}, expectArchiveDownload{false};
 std::atomic<int> archiveLoginCalls{0}, authenticatedTransfers{0};
 }
 namespace psgi {
+void discoverGames(const std::atomic<bool>& cancelled, const DiscoveryProgress& progress) {
+    if (cancelled) return;
+    progress(1, 2, "http://192.168.0.10:3000/games");
+    progress(2, 2, "http://192.168.0.12:8091/games");
+}
 Video::Video(bool) {}
 Video::~Video() {}
 void Video::present(const Canvas&) {}
@@ -131,7 +137,7 @@ void settleAt(App& app, Video& video, int line) {
 #define settle(app, video) settleAt(app, video, __LINE__)
 void editUrl(App& app, Video& video, const std::string& url) {
     auto& ui = app.ui;
-    ui.settingsIndex = 0; ui.handle(Button::Cross);
+    ui.settingsIndex = 1; ui.handle(Button::Cross);
     assert(ui.screen == Screen::Keyboard);
     app.tick(0, video); // Process the real keyboard command.
     ui.finishEdit(url);
@@ -160,6 +166,26 @@ int main() {
     const std::string directory = temporary, url = "http://fixture/games";
     Video video;
     {
+        const auto lanDir = directory + "/discovery";
+        App app(lanDir); settle(app, video);
+        auto& ui = app.ui;
+        ui.screen = Screen::Options; ui.menuIndex = 6;
+        ui.handle(Button::Cross); ui.handle(Button::Cross);
+        assert(ui.screen == Screen::Discovery && ui.discovering);
+        for (int i = 0; i < 200 && ui.discovering; ++i) {
+            app.tick(0, video);
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        }
+        assert(!ui.discovering && ui.discovered.size() == 2);
+        ui.handle(Button::Down); ui.handle(Button::Cross);
+        app.tick(0, video); settle(app, video);
+        assert(ui.screen == Screen::Settings && ui.settingsIndex == 1);
+        assert(loadSettings(lanDir).sources.at(0).url == "http://192.168.0.12:8091/games");
+        assert(ui.available.size() == 1);
+        std::lock_guard<std::mutex> lock(requestMutex);
+        assert(lastUrl == "http://192.168.0.12:8091/games");
+    }
+    {
         App app(directory); settle(app, video);
         auto& ui = app.ui;
         ui.handle(Button::Options);
@@ -167,7 +193,7 @@ int main() {
         ui.handle(Button::Cross); assert(ui.screen == Screen::Settings);
         editUrl(app, video, url);
         assert(loadSettings(directory).sources[0].url.empty()); // Accepting text is still a draft.
-        ui.settingsIndex = 10; ui.handle(Button::Cross); app.tick(0, video);
+        ui.settingsIndex = 11; ui.handle(Button::Cross); app.tick(0, video);
         assert(ui.screen == Screen::Settings && ui.settingsNotice == "Saved to " + directory + "/config.json");
         assert(loadSettings(directory).sources[0].url == url);
         settle(app, video);
@@ -177,14 +203,14 @@ int main() {
         // Save the draft captured when Save was pressed, even if the screen changes.
         const std::string next = "http://fixture/updated";
         editUrl(app, video, next);
-        ui.settingsIndex = 10; ui.handle(Button::Cross); ui.screen = Screen::Options;
+        ui.settingsIndex = 11; ui.handle(Button::Cross); ui.screen = Screen::Options;
         app.tick(0, video); settle(app, video);
         assert(loadSettings(directory).sources[0].url == next);
 
         ui.screen = Screen::Settings;
         editUrl(app, video, url);
         std::filesystem::create_directory(directory + "/config.json.tmp"); // Deterministic write failure, including as root.
-        ui.settingsIndex = 10; ui.handle(Button::Cross); app.tick(0, video);
+        ui.settingsIndex = 11; ui.handle(Button::Cross); app.tick(0, video);
         assert(ui.screen == Screen::Settings && ui.settingsNotice.find("Save failed:") == 0);
         assert(ui.settings.sources[0].url == next && ui.draft.sources[0].url == url);
         assert(loadSettings(directory).sources[0].url == next);
@@ -498,7 +524,7 @@ int main() {
         ui.setupIndex = 2; ui.handle(Button::Cross); assert(ui.screen == Screen::Settings && ui.draft.sources[0].url == "http://new-server/games");
         ui.handle(Button::Cross); app.tick(0, video); settle(app, video);
         assert(loadSettings(extras).sources[0].url == "http://new-server/games");
-        ui.settingsIndex = 12; ui.handle(Button::Cross);
+        ui.settingsIndex = 13; ui.handle(Button::Cross);
         { std::lock_guard<std::mutex> lock(requestMutex); sourceResponse = "<html>Wrong endpoint</html>"; }
         ui.handle(Button::Square); app.tick(0, video); settle(app, video);
         assert(!ui.sourceReport.success && ui.sourceReport.message.find("web page") != std::string::npos);
@@ -668,11 +694,11 @@ int main() {
         assert(ui.settings.activeProfile=="Remote" && ui.available.size()==1 && ui.available[0].name=="Remote cached" && ui.installed[0].url.empty());
         settle(app,video);assert(ui.available[0].name=="Remote cached" && ui.status.find("503")!=std::string::npos);
         failProfileRemote=false;blockProfileHome=true;
-        ui.settingsIndex=16;ui.handle(Button::Cross);ui.profileIndex=0;ui.handle(Button::Cross);ui.handle(Button::Cross);app.tick(0,video);
+        ui.settingsIndex=17;ui.handle(Button::Cross);ui.profileIndex=0;ui.handle(Button::Cross);ui.handle(Button::Cross);app.tick(0,video);
         for(unsigned i=0;i<200 && !profileHomeBlocked;++i) { std::this_thread::sleep_for(std::chrono::milliseconds(5)); }
         assert(profileHomeBlocked);
         assert(ui.available[0].name=="Home game"); // Existing Home cache is selected while its fetch waits.
-        ui.settingsIndex=16;ui.handle(Button::Cross);ui.profileIndex=1;ui.handle(Button::Cross);ui.handle(Button::Cross);app.tick(0,video);
+        ui.settingsIndex=17;ui.handle(Button::Cross);ui.profileIndex=1;ui.handle(Button::Cross);ui.handle(Button::Cross);app.tick(0,video);
         assert(ui.settings.activeProfile=="Remote" && ui.available[0].name=="Remote cached");
         blockProfileHome=false;
         for(unsigned i=0;i<200;++i){app.tick(0,video);assert(ui.available.size()==1 && ui.available[0].titleId=="CUSA00002");if(!ui.loading)break;std::this_thread::sleep_for(std::chrono::milliseconds(5));}

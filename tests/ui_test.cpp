@@ -157,8 +157,8 @@ void archiveAccount() {
     ui.draft = ui.settings;
     const auto before = ui.draft;
     const auto rows = ui.settingRows();
-    assert(rows[10] == "Save settings" && rows[16] == "Server profiles" && rows[17] == "Archive.org account");
-    ui.screen = Screen::Settings; ui.settingsIndex = 17; ui.handle(Button::Cross);
+    assert(rows[0] == "Search Local Network" && rows[1] == "Games JSON URL" && rows[11] == "Save settings" && rows[17] == "Server profiles" && rows[18] == "Archive.org account");
+    ui.screen = Screen::Settings; ui.settingsIndex = 18; ui.handle(Button::Cross);
     assert(ui.screen == Screen::ArchiveAccount && ui.archiveIndex == 0);
     Command command;
     ui.archiveIndex = 2; ui.handle(Button::Cross);
@@ -269,6 +269,10 @@ int main() {
     ui.handle(Button::Options);
     for (int i = 0; i < 6; ++i) ui.handle(Button::Down);
     ui.handle(Button::Cross); assert(ui.screen == Screen::Settings);
+    ui.handle(Button::Cross); assert(ui.screen == Screen::Discovery);
+    assert(ui.take(command) && command.type == CommandType::Discover);
+    ui.handle(Button::Circle); assert(ui.screen == Screen::Settings && !ui.discovering);
+    ui.handle(Button::Down);
     ui.handle(Button::Cross); assert(ui.screen == Screen::Keyboard);
     assert(ui.take(command) && command.type == CommandType::Keyboard);
     ui.finishEdit({}); assert(ui.screen == Screen::Settings && ui.draft.sources[0].url.empty());
@@ -282,7 +286,7 @@ int main() {
     assert(ui.screen == Screen::Options && ui.draft.sources[0].url.empty());
 
     ui = fixture();
-    ui.screen = Screen::Settings; ui.draft = ui.settings; ui.settingsIndex = 1;
+    ui.screen = Screen::Settings; ui.draft = ui.settings; ui.settingsIndex = 2;
     ui.handle(Button::Cross); assert(ui.screen == Screen::Sources);
     ui.handle(Button::Cross); assert(ui.screen == Screen::Keyboard);
     drain(ui); ui.finishEdit("homebrew");
@@ -291,10 +295,10 @@ int main() {
     assert(ui.screen == Screen::Sources && ui.draft.sources[1].url == "http://nas/homebrew.json");
     ui.handle(Button::Triangle); assert(ui.draft.sources.size() == 1);
     ui.handle(Button::Circle); assert(ui.screen == Screen::Settings);
-    ui.settingsIndex = 10; ui.handle(Button::Cross);
+    ui.settingsIndex = 11; ui.handle(Button::Cross);
     assert(ui.take(command) && command.type == CommandType::Save);
 
-    ui.settingsIndex = 11; ui.handle(Button::Cross);
+    ui.settingsIndex = 12; ui.handle(Button::Cross);
     assert(ui.screen == Screen::Storage);
     assert(ui.take(command) && command.type == CommandType::Storage);
     // Inspecting storage must not apply/discard unsaved configuration or queue an install.

@@ -1,5 +1,11 @@
 # Changelog
 
+## Local network discovery
+
+- Add Search Local Network above Games JSON URL. Show compatible catalogs as
+  they arrive and save the selected URL through the active profile settings.
+- Keep manual entry, existing secondary sources and cancellation available.
+
 ## Fork packaging
 
 - Add a WSL build script with manifest verification and a GitHub Actions

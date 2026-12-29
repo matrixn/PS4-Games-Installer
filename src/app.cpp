@@ -1,4 +1,5 @@
 #include "app.hpp"
+#include "discovery.hpp"
 #include "video.hpp"
 #include "platform.hpp"
 #include "download.hpp"
@@ -60,6 +61,7 @@ struct App::Worker {
     bool running = false;
     std::optional<Result> result;
     std::string update;
+    std::vector<std::string> found;
     std::optional<TransferUpdate> transfer;
     std::atomic<bool> cancelled{false};
     ~Worker() { cancelled = true; if (thread.joinable()) thread.join(); }
@@ -87,7 +89,7 @@ struct App::Worker {
 };
 
 App::App(const std::string& data, bool preview)
-    : worker(new Worker), monitor(new Worker), directory(ensureDirectory(data)), demo(preview), artwork(directory + "/artwork") {
+    : worker(new Worker), monitor(new Worker), discovery(new Worker), directory(ensureDirectory(data)), demo(preview), artwork(directory + "/artwork") {
     try { ui.settings = loadSettings(directory); }
     catch (const std::exception& e) { ui.status = std::string("Settings: ") + e.what(); }
     if(!demo)log(std::string("Starting PS4 Games Installer ")+PSGI_VERSION);
@@ -177,7 +179,7 @@ App::App(const std::string& data, bool preview)
     startRemote = saved.refreshOnStart;
     refresh(false);
 }
-App::~App() { worker.reset(); monitor.reset(); }
+App::~App() { discovery.reset(); worker.reset(); monitor.reset(); }
 void App::log(const std::string& message) {
     std::lock_guard<std::mutex> lock(logMutex);
     std::string path = directory + "/app.log";
@@ -319,6 +321,23 @@ void App::refresh(bool remote) {
     if (started) { ui.loading = true; ui.status = remote ? "Refreshing remote library..." : "Reading installed games..."; }
 }
 void App::tick(double elapsed, Video& video) {
+    if (ui.screen != Screen::Discovery) discovery->cancelled = true;
+    if (auto result = discovery->take()) {
+        if (ui.screen == Screen::Discovery && !discovery->cancelled) {
+            ui.discovering = false;
+            ui.discoveryNotice = result->message;
+        }
+    }
+    {
+        std::lock_guard<std::mutex> lock(discovery->mutex);
+        if (ui.screen == Screen::Discovery && !discovery->cancelled) {
+            if (!discovery->found.empty()) {
+                ui.discovered.insert(ui.discovered.end(), discovery->found.begin(), discovery->found.end());
+                discovery->found.clear();
+            }
+            if (ui.discovering && !discovery->update.empty()) ui.discoveryNotice = discovery->update;
+        }
+    }
     for(const auto& message:artwork.takeMessages())if(!demo)log(message);
     if (auto update = worker->takeTransfer()) if (auto* job = findJob(ui.downloads, update->url)) {
         if (job->stage != QueueStage::Cancelling) {
@@ -692,6 +711,29 @@ void App::tick(double elapsed, Video& video) {
                     ui.featureNotice = ui.status = "Personal records restored. Previous player.json kept as player-before-restore-*.json in application storage.";
                     break;
                 }
+                case CommandType::Discover: {
+                    if (ui.screen != Screen::Discovery) break;
+                    auto* scan = discovery.get();
+                    if (scan->busy()) {
+                        ui.discovering = false;
+                        ui.discoveryNotice = "Previous search is stopping. Press Triangle to try again.";
+                        break;
+                    }
+                    scan->found.clear();
+                    scan->start([scan] {
+                        Result r;
+                        bool found = false;
+                        discoverGames(scan->cancelled, [scan, &found](size_t done, size_t total, const std::string& url) {
+                            std::lock_guard<std::mutex> lock(scan->mutex);
+                            if (!url.empty()) { scan->found.push_back(url); found = true; }
+                            scan->update = "Searching local network... " + std::to_string(done * 100 / total) + "%";
+                        });
+                        r.message = !found ? "No games servers found. Check the network or enter the URL manually."
+                                                       : "Search complete. Select a server to save and load its games.";
+                        return r;
+                    });
+                    break;
+                }
                 case CommandType::TestSource: {
                     const auto source = command.candidate.value();
                     if (!worker->start([this, source] {
@@ -840,6 +882,9 @@ void App::tick(double elapsed, Video& video) {
                 }
             }
         } catch (const std::exception& e) {
+            if (command.type == CommandType::Discover) {
+                ui.discovering = false; ui.discoveryNotice = e.what();
+            }
             if (command.type == CommandType::ArchiveSignIn || command.type == CommandType::ArchiveSignOut) {
                 ui.archiveBusy = false; ui.archiveNotice = e.what();
             }
