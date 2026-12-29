@@ -1,5 +1,11 @@
 # Changelog
 
+## Fork packaging
+
+- Add a WSL build script with manifest verification and a GitHub Actions
+  workflow for manual validation and revision-tagged PKG releases.
+- Preserve LF input bytes across checkouts and exclude local binaries and packages.
+
 ## r50 release documentation — 2026-11-15
 
 - Draft temporary, Git-ignored release notes for features and fixes since r40.

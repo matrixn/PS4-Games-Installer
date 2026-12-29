@@ -1,5 +1,11 @@
 # Work tracker
 
+## Fork builds
+
+- [x] Package r50 locally and verify its integrity.
+- [ ] Run the manual GitHub workflow after pushing the fork changes.
+- [ ] Test installation and launch on PS4 hardware.
+
 ## r50 release notes draft
 
 - [x] Draft release notes covering features, improvements and fixes since r40.

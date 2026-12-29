@@ -3,3 +3,7 @@ build
 dist
 .env
 .env.*
+bin
+*.pkg
+.sdk
+.cdb

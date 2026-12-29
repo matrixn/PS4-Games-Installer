@@ -1,5 +1,11 @@
 # Implementation progress
 
+## Fork packaging validation
+
+- Built r50 with Docker under WSL. PKG validation, launcher import checks,
+  SHA-256 verification, host tests, HTTP integration and 19 Python tests passed.
+- actionlint passed locally. GitHub publication and console behavior remain untested.
+
 ## r50 temporary release notes — 2026-11-15
 
 - Wrote `temp_release.md` from the r42-r50 changelog with Features and

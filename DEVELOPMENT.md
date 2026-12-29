@@ -375,3 +375,18 @@ Sign-out requires the current worker operation to finish and deletes the local
 session. This is local sign-out, not revocation of all Archive.org sessions.
 There is no authentication bypass, automatic retry on rejected credentials,
 new networking dependency, or claim that host download speed is improved.
+
+## Windows and fork releases
+
+In PowerShell in the client checkout with Docker Engine, Python 3 and GNU Make
+inside the default WSL distro, run `wsl -e bash build-local.sh`. Append
+`--test` for the host suite. The script checks the PKG and its SHA-256 against
+the JSON manifest in dist/. No FTP credentials are required.
+
+Enable Actions on the fork and allow checkout, upload-artifact and download-artifact.
+Push the workflow to the default branch. Run **PS4 package** manually for a
+test artifact. For publication, commit the source with the generated revision.json,
+push that commit and push a matching tag such as `r50` for revision 50.
+Use a fresh tag for each revision. The release job uses the built-in GITHUB_TOKEN
+with contents write access. It attaches the PKG and JSON after verification.
+Hardware testing is separate.
