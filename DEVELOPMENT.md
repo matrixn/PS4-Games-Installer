@@ -30,7 +30,9 @@ make test
 make validate
 ```
 
-Output: `dist/PS4Game_installer-rN.pkg`, plus a JSON manifest with revision, input
+Starting with r50.1 the revision integer encodes major × 100 + minor. Revision 5001 produces r50.1 and PS4 version 50.01.
+
+Output: `dist/PS4Game_installer-r50.1.pkg`, plus a JSON manifest with revision, input
 fingerprint and SHA-256. The build uses LLVM 18, checksum-verified OpenOrbis 0.5.4,
 pinned libjbc and a pinned LibOrbisPkg publisher built with .NET 8. Unity and Sony's
 SDK are not used.

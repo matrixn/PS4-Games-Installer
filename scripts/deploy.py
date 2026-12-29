@@ -83,7 +83,7 @@ def current_package(root):
         revision = state["revision"]
         if type(revision) is not int or revision < 1:
             raise ValueError()
-        artifact = root / "dist" / f"PS4Game_installer-r{revision}.pkg"
+        artifact = root / "dist" / f"PS4Game_installer-{package.release_name(revision)}.pkg"
         manifest = json.loads(artifact.with_suffix(".json").read_text())
         if (manifest["revision"] != revision or manifest["input_hash"] != state["input_hash"]
                 or state["input_hash"] != package.fingerprint(root)):

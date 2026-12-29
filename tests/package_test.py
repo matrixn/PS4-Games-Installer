@@ -62,6 +62,18 @@ class PackageTransactions(unittest.TestCase):
         self.assertEqual(self.state()["revision"], 3)
         self.assertTrue((self.root / "dist/PS4Game_installer-r3.pkg").is_file())
 
+    def test_ps4_version_migration(self):
+        state = self.root / "revision.json"
+        state.write_text(json.dumps({"revision": 51, "input_hash": "old"}))
+        for expected in [5001, 5001, 5002]:
+            if expected == 5002:
+                (self.root / "src/app.cpp").write_text("new")
+            self.assertEqual(self.run_package().returncode, 0)
+            self.assertEqual(self.state()["revision"], expected)
+            version = f"r50.{expected % 100}"
+            self.assertEqual(self.state()["version"], version)
+            self.assertTrue((self.root / "dist" / f"PS4Game_installer-{version}.pkg").exists())
+
     def test_failed_build_does_not_consume_revision(self):
         original = self.state()
         self.assertNotEqual(self.run_package(FAIL_PACKAGE="1").returncode, 0)

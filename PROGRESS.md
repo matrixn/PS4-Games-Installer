@@ -1,5 +1,9 @@
 # Implementation progress
 
+## r50.1
+
+Verified both version fields in the rebuilt PKG against the previous 00.51 package. PKG validation, imports, checksum and 11 packaging and deployment tests passed. Console installation remains unverified.
+
 ## Local network discovery
 
 - An isolated Docker client found the empty /games feed of PS4 Games Server

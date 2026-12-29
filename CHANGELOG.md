@@ -1,5 +1,9 @@
 # Changelog
 
+## r50.1
+
+Use PS4 APP_VER and VERSION 50.01 for r50.1. Keep the existing application identity.
+
 ## Local network discovery
 
 - Add Search Local Network above Games JSON URL. Show compatible catalogs as

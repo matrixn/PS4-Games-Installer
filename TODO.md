@@ -1,5 +1,10 @@
 # Work tracker
 
+## r50.1
+
+- [x] Align the displayed and installed release versions.
+- [ ] Verify installation over the existing app on a console.
+
 ## Local network discovery
 
 - [x] Discover compatible HTTP catalogs and save the selected games endpoint.

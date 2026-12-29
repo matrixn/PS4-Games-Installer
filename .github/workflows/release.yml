@@ -1,7 +1,7 @@
 name: PS4 package
 on:
   push:
-    tags: ['r[0-9]+']
+    tags: ['r[0-9]+', 'r[0-9]+.[0-9]+']
   workflow_dispatch:
 permissions:
   contents: read

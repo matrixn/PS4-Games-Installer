@@ -24,7 +24,17 @@ def fingerprint(root=ROOT):
 
 
 def next_revision(state, input_hash):
-    return state["revision"] if state["input_hash"] == input_hash else max(2, state["revision"] + 1)
+    if state["input_hash"] == input_hash:
+        return state["revision"]
+    # Migrate the last sequential build to PS4 major/minor numbering.
+    revision = 5001 if state["revision"] == 51 else max(2, state["revision"] + 1)
+    if revision > 9999:
+        raise ValueError("PS4 APP_VER exceeds 99.99")
+    return revision
+
+
+def release_name(revision):
+    return f"r{revision // 100}.{revision % 100}" if revision >= 5001 else f"r{revision}"
 
 
 def atomic_json(path, data):
@@ -42,7 +52,8 @@ def main():
         state = json.loads(state_path.read_text())
         input_hash = fingerprint()
         revision = next_revision(state, input_hash)
-        output = ROOT / "dist" / f"PS4Game_installer-r{revision}.pkg"
+        version = release_name(revision)
+        output = ROOT / "dist" / f"PS4Game_installer-{version}.pkg"
         tool = Path(os.environ["OO_PS4_TOOLCHAIN"]) / "bin/linux/PkgTool.Core"
         if "--validate" in sys.argv:
             if state["input_hash"] != input_hash or not output.exists():
@@ -54,7 +65,7 @@ def main():
             return
         generated = ROOT / "build/generated/revision.hpp"
         generated.parent.mkdir(parents=True, exist_ok=True)
-        header = f'#pragma once\n#define PSGI_REVISION {revision}\n#define PSGI_VERSION "r{revision}"\n'
+        header = f'#pragma once\n#define PSGI_REVISION {revision}\n#define PSGI_VERSION "{version}"\n'
         if not generated.exists() or generated.read_text() != header:
             generated.write_text(header)
         subprocess.run(["make", "--no-print-directory", "-j4", "package-internal", f"REVISION={revision}"], check=True)
@@ -65,9 +76,10 @@ def main():
         shutil.copyfile(ROOT / "build/package" / (CONTENT_ID + ".pkg"), staged)
         os.replace(staged, output)
         atomic_json(output.with_suffix(".json"), {"revision": revision, "input_hash": input_hash,
+                    "version": version, "app_ver": f"{revision // 100:02d}.{revision % 100:02d}",
                     "sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
                     "title_id": "PGIN00001", "hardware_tested": False})
-        atomic_json(state_path, {"revision": revision, "input_hash": input_hash})
+        atomic_json(state_path, {"revision": revision, "version": version, "input_hash": input_hash})
         print(f"Built {output.relative_to(ROOT)}")
 
 

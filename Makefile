@@ -147,7 +147,7 @@ build/host/catalog-check: src/check.cpp src/catalog.cpp src/metadata.cpp src/set
 
 build/generated/revision.hpp:
 	@mkdir -p $(@D)
-	python3 -c 'import json; from pathlib import Path; r=json.load(open("revision.json"))["revision"]; Path("$@").write_text("#pragma once\n#define PSGI_REVISION %d\n#define PSGI_VERSION \"r%d\"\n" % (r,r))'
+	python3 -c 'import json; from pathlib import Path; s=json.load(open("revision.json")); r=s["revision"]; Path("$@").write_text("#pragma once\n#define PSGI_REVISION %d\n#define PSGI_VERSION \"%s\"\n" % (r,s.get("version","r%d"%r)))'
 
 build/host/preview: $(HOST_COMMON) $(addprefix src/,$(addsuffix .cpp,$(UI_SOURCES) http desktop)) build/host/cJSON.o build/generated/revision.hpp $(HEADERS)
 	g++ $(HOSTFLAGS) -Wno-unused-function $$(pkg-config --cflags freetype2 sdl2) $(filter %.cpp %.o,$^) -lcurl $$(pkg-config --libs freetype2 sdl2) -o $@
