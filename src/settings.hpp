@@ -12,6 +12,7 @@ struct Settings {
     std::vector<Source> sources{{"games", ""}};
     std::vector<ServerProfile> profiles;
     std::string activeProfile;
+    InstallMode installMode = InstallMode::Automatic;
     InstallDestination installPreference = InstallDestination::Unknown;
     Layout layout = Layout::Tiles;
     Grouping grouping = Grouping::None;

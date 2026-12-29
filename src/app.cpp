@@ -251,7 +251,9 @@ void App::startNextDownload(int user) {
     if (!installBusy) for (auto it = ui.downloads.begin(); it != ui.downloads.end(); ++it)
         if (it->stage == QueueStage::Ready && eligible(*it)) { found = it; break; }
     if (found == ui.downloads.end()) for (auto it = ui.downloads.begin(); it != ui.downloads.end(); ++it)
-        if (it->stage == QueueStage::Waiting && eligible(*it)) { found = it; break; }
+        if (it->stage == QueueStage::Waiting &&
+            (!installBusy || it->mode == InstallMode::Staged ||
+             (it->mode == InstallMode::Automatic && it->entry.url.compare(0, 8, "https://") == 0)) && eligible(*it)) { found = it; break; }
     if (changed) { persistQueue(); syncQueued(); }
     if (found == ui.downloads.end()) return;
     const bool submit = found->stage == QueueStage::Ready;
@@ -265,34 +267,49 @@ void App::startNextDownload(int user) {
     catch (const std::exception& e) { found->stage = QueueStage::Failed; found->message = e.what(); ui.status = e.what(); syncQueued(); return; }
     activeDownloadUrl = entry.url;
     const auto session = archiveSession;
-    worker->start([this, entry, user, session, submit, size, target] {
+    worker->start([this, entry, user, session, submit, size, target, mode = found->mode] {
         Result r; r.kind = submit ? ResultKind::Install : ResultKind::Download; r.entry = entry;
         try {
             if (packageKind(entry) == 1 || packageKind(entry) == 2) {
                 const auto required = installationRequirements(entry, scanInstalled());
                 if (!required.blockers.empty()) throw std::runtime_error(required.blockers.front());
             }
-            if (submit) {
-                if (worker->cancelled) throw std::runtime_error("Installation cancelled before registration");
-                auto drives = scanInstallStorage();
-                auto destination = target;
-                if (destination == InstallDestination::Unknown)
-                    destination = drives.external.available ? drives.destination : InstallDestination::Internal;
-                const auto& disk = destination == InstallDestination::External ? drives.external : drives.internal;
-                if (!disk.available) throw std::runtime_error("Selected drive disconnected. Reconnect it or choose another destination.");
-                if (disk.sizeKnown && size > disk.freeBytes) throw std::runtime_error("Insufficient space on the installation drive after download.");
-                if (drives.destination != destination) {
-                    setInstallDestination(destination);
-                    drives.destination = destination;
+            std::string remoteUrl;
+            if (!submit) {
+                const auto prepared = prepareQueuedPackage(entry, directory, &worker->cancelled, [&](uint64_t done, uint64_t length) {
+                    worker->reportTransfer({entry.url, QueueStage::Downloading, done, length});
+                }, [this](const std::string& message) { log(message); worker->report(message); }, session, mode);
+                if (prepared.remoteUrl.empty()) {
+                    r.downloadSize = prepared.size;
+                    r.message = "Download complete. Waiting for the PS4 installation slot.";
+                    return r;
                 }
-                r.storage = drives;
-                log("Submitting downloaded package " + entry.titleId + " (" + std::to_string(size) + " bytes); serial installer slot");
+                remoteUrl = prepared.remoteUrl;
+                r.kind = ResultKind::Install;
+                r.backgroundTransfer = true;
+                worker->reportTransfer({entry.url, QueueStage::Registering, 0, entry.size});
+            }
+            if (worker->cancelled) throw std::runtime_error("Installation cancelled before registration");
+            auto drives = scanInstallStorage();
+            auto destination = target;
+            if (destination == InstallDestination::Unknown)
+                destination = drives.external.available ? drives.destination : InstallDestination::Internal;
+            const auto& disk = destination == InstallDestination::External ? drives.external : drives.internal;
+            if (!disk.available) throw std::runtime_error("Selected drive disconnected. Reconnect it or choose another destination.");
+            if (disk.sizeKnown && (submit ? size : entry.size) > disk.freeBytes) throw std::runtime_error("Insufficient space on the installation drive.");
+            if (drives.destination != destination) {
+                setInstallDestination(destination);
+                drives.destination = destination;
+            }
+            r.storage = drives;
+            if (worker->cancelled) throw std::runtime_error("Installation cancelled before registration");
+            if (submit) {
                 r.task = installDownloadedPackage(entry, size, user, directory);
             } else {
-                r.downloadSize = downloadPackage(entry, directory, &worker->cancelled, [&](uint64_t done, uint64_t length) {
-                    worker->reportTransfer({entry.url, QueueStage::Downloading, done, length});
-                }, [this](const std::string& message) { log(message); worker->report(message); }, session);
-                r.message = "Download complete. Waiting for the PS4 installation slot.";
+                // Keep the original URL as the queue key, even after an HTTP redirect.
+                auto resolved = entry;
+                resolved.url = remoteUrl;
+                r.task = queueInstall(resolved, user);
             }
         } catch (const SubmissionFailure& e) { r.message = e.what(); r.task = e.retainedTask; }
         catch (const std::exception& e) { r.message = e.what(); }
@@ -447,7 +464,7 @@ void App::tick(double elapsed, Video& video) {
                     tasks[result->entry.url] = result->task; job->task = result->task;
                     job->backgroundTransfer = result->backgroundTransfer;
                     job->stage = pendingCancels.count(result->entry.url) ? QueueStage::Cancelling : result->message.empty() ? QueueStage::Installing : QueueStage::Failed;
-                    job->message = "Registered with PS4. Waiting for installation, then a fresh library scan.";
+                    job->message = result->backgroundTransfer ? "Direct Network Install registered with PS4." : "Registered with PS4. Waiting for installation, then a fresh library scan.";
                     ui.status = "Installation queued. Manage it here or in PS4 Notifications > Downloads.";
                     if (!result->message.empty()) { job->message = ui.status = result->message; ui.installError = result->message; ui.failedInstall = result->entry; }
                     try { saveTasks(); } catch (const std::exception&) { ui.status += " Legacy task tracking could not be saved."; }
@@ -470,7 +487,8 @@ void App::tick(double elapsed, Video& video) {
                 if (result->message.empty()) {
                     tasks.erase(result->entry.url); job->task = -1; job->stage = QueueStage::Cancelled;
                     job->message = "Owned task cancelled and released by PS4. You can retry this package.";
-                    removeStagedPackage(directory, result->entry.url); ui.status = job->message;
+                    if (!job->backgroundTransfer) removeStagedPackage(directory, result->entry.url);
+                    ui.status = job->message;
                 } else {
                     job->stage = QueueStage::Installing; job->message = result->message;
                     ui.status = result->message; // Retain ownership and staging on any service failure.
@@ -516,7 +534,7 @@ void App::tick(double elapsed, Video& video) {
                 changed = changed || previousStage != job->stage;
                 if (!progress.found || progress.retired) {
                     pendingCancels.erase(item.first); // A poll may release the task before the cancel worker runs.
-                    removeStagedPackage(directory, item.first);
+                    if (!job->backgroundTransfer) removeStagedPackage(directory, item.first);
                     reportedTaskErrors.erase(tasks.at(item.first));
                     tasks.erase(item.first); job->task = -1; changed = true;
                 }
@@ -785,6 +803,7 @@ void App::tick(double elapsed, Video& video) {
                     auto next = ui.downloads; enqueueJob(next, job->entry, timestamp());
                     findJob(next, job->entry.url)->dependsOn = required.dependencyUrl;
                     findJob(next, job->entry.url)->destination = job->destination;
+                    findJob(next, job->entry.url)->mode = ui.settings.installMode;
                     if (!queueWritable) throw std::runtime_error("queue.json needs repair; original file was kept unchanged");
                     if (!demo) saveQueue(directory, next);
                     ui.downloads = std::move(next); syncQueued();
@@ -908,6 +927,7 @@ void App::tick(double elapsed, Video& video) {
                     auto next = ui.downloads; enqueueJob(next, command.entry, timestamp());
                     auto* queued = findJob(next, command.entry.url);
                     queued->dependsOn = required.dependencyUrl;
+                    queued->mode = ui.settings.installMode;
                     queued->destination = command.source ? InstallDestination::External : InstallDestination::Internal;
                     rememberDestination(queued->destination);
                     saveQueue(directory, next); ui.downloads = std::move(next); syncQueued();

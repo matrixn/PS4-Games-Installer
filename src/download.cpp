@@ -34,12 +34,11 @@ void removeStagedPackage(const std::string& directory, const std::string& url) {
     if (!unlink(path.c_str()) || errno == ENOENT) unlink((path + ".lease").c_str());
 }
 namespace {
-struct PreparedPackage { std::string remoteUrl; uint64_t size = 0; };
 PreparedPackage preparePackage(const Entry& entry, const std::string& directory,
                               const std::atomic<bool>* cancelled, const DownloadProgress& progress,
                               const std::function<void(const std::string&)>& note,
                               const std::function<void(InstallPhase)>& phase,
-                              const ArchiveSession& session, bool forceStaging) {
+                              const ArchiveSession& session, InstallMode mode) {
     if (phase) phase(InstallPhase::Checking);
     if (note) note("Checking package header and download support");
     std::string magic;
@@ -60,14 +59,23 @@ PreparedPackage preparePackage(const Entry& entry, const std::string& directory,
             }
         }
     };
-    // Queue downloads always stage before serial installation. The compatibility
-    // wrapper may still hand a plain-HTTP Range server directly to BGFT.
-    const bool range = !forceStaging && entry.url.compare(0, 8, "https://") != 0;
-    auto probe = probeHeader(entry.url, range);
-    if (range && probe.effectiveUrl.compare(0, 8, "https://") == 0)
-        probe = probeHeader(probe.effectiveUrl, false);
-    if (!forceStaging && probe.effectiveUrl.compare(0, 7, "http://") == 0 && probe.status == 206 && probe.length == 4)
+    const bool range = mode != InstallMode::Staged && entry.url.compare(0, 7, "http://") == 0;
+    if (mode == InstallMode::Direct && !range)
+        throw std::runtime_error("Direct Network Install needs HTTP. Use Automatic for HTTPS.");
+    HttpTransferInfo probe;
+    try { probe = probeHeader(entry.url, range); }
+    catch (const std::runtime_error& error) {
+        // Some hosts reject the Range request instead of ignoring it.
+        if (!range || mode != InstallMode::Automatic || (cancelled && *cancelled) ||
+            std::string(error.what()).find("HTTP 416") == std::string::npos) throw;
+        probe = probeHeader(entry.url, false);
+    }
+    if (range && probe.effectiveUrl.compare(0, 7, "http://") == 0 && probe.status == 206 && probe.length == 4)
         return {probe.effectiveUrl, 0};
+    if (mode == InstallMode::Direct)
+        throw std::runtime_error("Direct Network Install requires HTTP byte ranges. Select Automatic or Download then Install.");
+    if (range && (probe.status != 200 || probe.effectiveUrl.compare(0, 8, "https://") == 0))
+        probe = probeHeader(probe.effectiveUrl, false);
     if (!probe.length) throw std::runtime_error("Package server must send Content-Length for a direct download");
     if (note) note("Downloading package to internal storage before installation");
 
@@ -162,10 +170,15 @@ PreparedPackage preparePackage(const Entry& entry, const std::string& directory,
     return {{}, probe.length};
 }
 }
+PreparedPackage prepareQueuedPackage(const Entry& entry, const std::string& directory,
+    const std::atomic<bool>* cancelled, const DownloadProgress& progress,
+    const std::function<void(const std::string&)>& note, const ArchiveSession& session, InstallMode mode) {
+    return preparePackage(entry, directory, cancelled, progress, note, {}, session, mode);
+}
 uint64_t downloadPackage(const Entry& entry, const std::string& directory,
                          const std::atomic<bool>* cancelled, const DownloadProgress& progress,
                          const std::function<void(const std::string&)>& note, const ArchiveSession& session) {
-    return preparePackage(entry, directory, cancelled, progress, note, {}, session, true).size;
+    return preparePackage(entry, directory, cancelled, progress, note, {}, session, InstallMode::Staged).size;
 }
 int installDownloadedPackage(const Entry& entry, uint64_t size, int userId, const std::string& directory) {
     const auto path = stagedPackagePath(directory, entry.url);
@@ -181,7 +194,7 @@ int installPackage(const Entry& entry, int userId, const std::string& directory,
                    const std::atomic<bool>* cancelled, const DownloadProgress& progress,
                    const std::function<void(const std::string&)>& note,
                    const std::function<void(InstallPhase)>& phase, const ArchiveSession& session) {
-    const auto prepared = preparePackage(entry, directory, cancelled, progress, note, phase, session, false);
+    const auto prepared = preparePackage(entry, directory, cancelled, progress, note, phase, session, InstallMode::Automatic);
     if (cancelled && *cancelled) throw std::runtime_error("Download cancelled");
     if (!prepared.remoteUrl.empty()) {
         if (phase) phase(InstallPhase::RegisteringRemote);

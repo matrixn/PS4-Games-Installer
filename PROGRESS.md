@@ -1,5 +1,15 @@
 # Implementation progress
 
+## r50.3 direct network installation
+
+- Integrated the queue with HTTP range registration. Tested Automatic, Direct
+  and Staged paths with HTTP, HTTPS, ignored ranges and simulated refusal.
+- A Docker instance of PS4 Games Server 0.2.1 served a real r50.2 package
+  to the HTTP test runner. The mock installer received the remote URL.
+- Host tests, 20 Python tests, import checks and package validation passed.
+  Inspected the mode selector and confirmation captures. Hardware BGFT
+  acceptance, transfer completion and actual disk use remain unverified.
+
 ## r50.2 storage selection
 
 - Simulated a stale external default with no USB storage. Verified internal

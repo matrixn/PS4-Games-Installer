@@ -158,6 +158,11 @@ void archiveAccount() {
     const auto before = ui.draft;
     const auto rows = ui.settingRows();
     assert(rows[0] == "Search Local Network" && rows[1] == "Games JSON URL" && rows[11] == "Save settings" && rows[17] == "Server profiles" && rows[18] == "Archive.org account");
+    ui.screen = Screen::Settings; ui.settingsIndex = 19;
+    assert(ui.draft.installMode == InstallMode::Automatic);
+    ui.handle(Button::Right); assert(ui.draft.installMode == InstallMode::Direct);
+    ui.handle(Button::Cross); assert(ui.draft.installMode == InstallMode::Staged);
+    ui.handle(Button::Cross); assert(ui.draft.installMode == InstallMode::Automatic);
     ui.screen = Screen::Settings; ui.settingsIndex = 18; ui.handle(Button::Cross);
     assert(ui.screen == Screen::ArchiveAccount && ui.archiveIndex == 0);
     Command command;

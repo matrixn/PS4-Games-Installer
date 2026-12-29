@@ -130,10 +130,21 @@ X there retries a failed/cancelled item. Triangle offers **Cancel task** for an
 active task or **Remove entry** for inactive history, with confirmation.
 Removing history keeps the installed game.
 
-**Keep the app open while downloading and managing the queue.** Packages download
-to internal storage, then show **Waiting to install** until the single installation
-slot is free. Accepted PS4 installations can continue after the app closes; reopen
-it to advance waiting packages. Interrupted downloads keep partial data for retry.
+Open **Options > Settings > Installation mode**. Use Left/Right to choose a mode,
+then **Save settings**. New jobs and retries use the saved mode.
+
+- **Automatic** (default) checks the PKG header and HTTP byte ranges. Compatible
+  HTTP URLs go to the PS4 download service. HTTPS and servers that ignore ranges
+  use a temporary internal copy.
+- **Direct Network Install** requires HTTP byte ranges and never downloads a
+  full package into the app's cache. The PS4 may still need temporary space.
+- **Download then Install** always uses internal staging. Keep the app open
+  during downloads. Interrupted copies can be reused on retry.
+
+The PS4 must be able to reach the final URL without client credentials. If the
+system refuses a direct task, check Notifications before switching to Download
+then Install and retrying. No second registration is attempted automatically.
+Reopen the app to advance waiting packages.
 Reaching 100% downloaded does not mean installation has finished; wait for
 **Completed**. Use **PS4 Notifications > Downloads** for system task details.
 
@@ -143,7 +154,7 @@ is missing, Internal storage is preselected. Each queued package keeps its own
 destination. Reconnect a disconnected drive before retrying an external job.
 
 The dialog shows free space and estimates installation size from the catalog.
-The temporary package also needs internal space, even with a USB destination.
+In staged mode the temporary package also needs internal space, even with a USB destination.
 The installer checks actual space again after downloading. The PS4 can require
 additional space for updates. To change the default separately, open
 **Options > Settings > Installation destination**.

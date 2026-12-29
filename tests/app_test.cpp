@@ -85,7 +85,7 @@ void cancelInstallTask(int task) { assert(task >= 45); ++cancellations; if (fail
 HttpTransferInfo httpTransfer(const std::string& url, const HttpSink& sink, bool range, const std::atomic<bool>* cancelled) {
     while (blockProbe && !(cancelled && *cancelled)) std::this_thread::sleep_for(std::chrono::milliseconds(1));
     if (cancelled && *cancelled) throw std::runtime_error("Download cancelled");
-    assert(allowInstalls); sink("\x7f" "CNT", 4, 4); return {range ? 206 : 200, 4, url};
+    assert(allowInstalls); sink("\x7f" "CNT", 4, 4); return {range && url.find("no-range") == std::string::npos ? 206 : 200, 4, url};
 }
 HttpTransferInfo httpTransferAuthenticated(const std::string& url, const HttpSink& sink, bool range,
                                          const ArchiveSession& session, const std::atomic<bool>* cancelled) {
@@ -231,7 +231,7 @@ int main() {
         assert(restarted.ui.settings.sources[0].url == url);
     }
     {
-        auto settings = loadSettings(directory); settings.refreshOnStart = false; saveSettings(directory, settings);
+        auto settings = loadSettings(directory); settings.refreshOnStart = false; settings.installMode = InstallMode::Staged; saveSettings(directory, settings);
         App app(directory); settle(app, video);
         allowInstalls = true;
         app.ui.handle(Button::R1); app.ui.handle(Button::Cross); app.ui.handle(Button::Cross);
@@ -362,7 +362,7 @@ int main() {
     }
     { std::lock_guard<std::mutex> lock(requestMutex); localGames.clear(); }
     const auto refusal = directory + "/refusal"; std::filesystem::create_directory(refusal);
-    Settings offline; offline.refreshOnStart = false; saveSettings(refusal, offline);
+    Settings offline; offline.installMode = InstallMode::Staged; offline.refreshOnStart = false; saveSettings(refusal, offline);
     atomicWrite(refusal + "/catalog.json", R"({"DATA":{"http://fixture/game.pkg":{"name":"Rejected package","title_id":"CUSA00001"}}})");
     {
         App app(refusal); settle(app, video); app.ui.handle(Button::R1); rejectInstall = true;
@@ -778,6 +778,30 @@ int main() {
         assert(!app.ui.archiveSignedIn && !app.ui.archiveBusy && loadArchiveSession(archiveDirectory).empty());
     }
     { App app(archiveDirectory); assert(!app.ui.archiveSignedIn); }
+    for (auto mode : {InstallMode::Automatic, InstallMode::Direct, InstallMode::Staged}) {
+        for (const std::string route : {"http", "https", "no-range", "refused"}) {
+            const auto dir = directory + "/route-" + std::to_string(int(mode)) + route;
+            rejectInstall = route == "refused";
+            std::filesystem::create_directory(dir);
+            Settings s; s.refreshOnStart = false; s.installMode = mode; saveSettings(dir, s);
+            App app(dir); settle(app, video);
+            Entry item; item.name = "Routing test"; item.titleId = "CUSA12345";
+            item.url = (route == "https" ? "https://fixture/" : "http://fixture/") + route + ".pkg";
+            app.ui.pending = item; app.ui.confirmInstall(); app.ui.handle(Button::Cross);
+            const int before = submissions.load();
+            app.tick(0, video); settle(app, video);
+            const auto job = loadQueue(dir).at(0);
+            assert(job.mode == mode);
+            const bool compatible = route == "http" || route == "refused";
+            const bool rejected = rejectInstall || (!compatible && mode == InstallMode::Direct);
+            const bool remote = compatible && mode != InstallMode::Staged;
+            assert(job.backgroundTransfer == (remote && !rejected));
+            assert(submissions == before + (rejected ? 0 : 1));
+            assert((job.stage == QueueStage::Failed) == rejected);
+            assert(std::filesystem::exists(stagedPackagePath(dir, item.url)) == (!remote && (mode != InstallMode::Direct)));
+            rejectInstall = false;
+        }
+    }
     std::filesystem::remove_all(directory);
     std::puts("Settings persistence and tracked installation progress, failed-task recovery, retry and staging cleanup passed");
     std::puts("Launch handoff/session restart, rating persistence, uninstall confirmation/history and corrupt-record protection passed");

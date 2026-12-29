@@ -84,6 +84,8 @@ void capture(App& app, Renderer& renderer, Canvas& canvas) {
     ui.screen = Screen::PickTags; shot("32-assign-tags"); ui.quickAssignment = false;
     ui.library = Library::Available; ui.rebuild(); ui.pending = *ui.current();
     ui.confirmInstall(); shot("15-install-confirmation");
+    ui.screen = Screen::Settings; ui.settingsIndex = 19; shot("installation-mode");
+    ui.confirmInstall();
     ui.storage.external = {true, 700000000000ULL}; ui.handle(Button::Right);
     shot("15-install-external"); ui.storage.external = {}; ui.installChoice = InstallDestination::Unknown;
     ui.failedInstall = ui.pending;

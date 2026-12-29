@@ -266,7 +266,8 @@ std::vector<std::string> Ui::settingRows() const {
         draft.notInstalledOnly ? "Available: Not installed" : "Available: All packages",
         draft.animations ? "Background animation: On" : "Background animation: Off",
         draft.refreshOnStart ? "Refresh on startup: On" : "Refresh on startup: Off",
-        "Test connection", "Clear artwork cache", "Save settings", "Installation destination", "Connection setup helper", draft.descending ? "Order: Descending" : "Order: Ascending", "Storage cleanup", "Export diagnostics to USB", "Server profiles", "Archive.org account"};
+        "Test connection", "Clear artwork cache", "Save settings", "Installation destination", "Connection setup helper", draft.descending ? "Order: Descending" : "Order: Ascending", "Storage cleanup", "Export diagnostics to USB", "Server profiles", "Archive.org account",
+        std::string("Installation mode: ") + installModeName(draft.installMode)};
 }
 std::vector<std::string> Ui::archiveRows() const {
     return {"Email: " + (archiveEmail.empty() ? "Not entered" : archiveEmail),
@@ -579,7 +580,7 @@ void Ui::handle(Button b) {
             return;
         }
         const size_t field = settingsIndex - 1;
-        if (b != Button::Cross && (field < 2 || (field > 7 && field != 13))) return;
+        if (b != Button::Cross && (field < 2 || (field > 7 && field != 13 && field != 18))) return;
         settingsNotice.clear();
         switch (field) {
             case 0: beginEdit(EditKind::SourceUrl, 0, draft.sources[0].url); break;
@@ -599,6 +600,10 @@ void Ui::handle(Button b) {
             case 14: maintenanceReturn = Screen::Settings; screen = Screen::Cleanup; featureNotice.clear(); emit(CommandType::ScanUsage); break;
             case 16: profileIndex=0; profileReturn=Screen::Settings; browseNotice.clear(); screen=Screen::ServerProfiles; break;
             case 15: maintenanceReturn = Screen::Settings; screen = Screen::Diagnostics; featureNotice.clear(); emit(CommandType::ScanBackups); break;
+            case 18:
+                draft.installMode = static_cast<InstallMode>((int(draft.installMode) + (b == Button::Left ? 2 : 1)) % 3);
+                settingsNotice = "Select Save settings to apply the installation mode.";
+                break;
             case 17: archiveIndex = 0; archivePassword.clear(); keyboardText.clear(); screen = Screen::ArchiveAccount; break;
         }
         return;

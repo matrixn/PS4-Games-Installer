@@ -502,6 +502,13 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 staging += shortSize(bytes) + " + 64 MB reserve";
                 if (!external) staging += "    /    Estimated total: " + shortSize(bytes * 2 + 64ULL * 1024 * 1024);
             } else staging += "Size checked before download";
+            const auto mode = ui.settings.installMode;
+            if (mode == InstallMode::Direct)
+                staging = "Direct Network Install: PS4 handles the transfer. No local PKG copy by this app.";
+            else if (mode == InstallMode::Automatic && ui.pending.url.compare(0, 7, "http://") == 0)
+                staging = "Automatic: direct if supported. Fallback needs " +
+                    (bytes ? shortSize(bytes) + " + 64 MB" : std::string("temporary space")) + " internally.";
+            else staging = std::string(installModeName(mode)) + " / " + staging;
             c.text(staging, 350, 545, 22, White, 1220);
             std::vector<std::string> lines = required.blockers;
             lines.insert(lines.end(), required.notes.begin(), required.notes.end());

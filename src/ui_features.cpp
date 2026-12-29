@@ -54,7 +54,7 @@ std::vector<std::string> Ui::queueDetails() const {
     if (downloads.empty()) return {};
     const auto& job = downloads[std::min(queueIndex, downloads.size() - 1)];
     return {job.entry.name, job.entry.titleId + " / " + packageKindName(job.entry) + " / v" + (job.entry.version.empty() ? "?" : job.entry.version),
-        queueProgress(job), "PS4 task: " + (job.task < 0 ? std::string("not registered / released") : std::to_string(job.task)),
+        std::string(installModeName(job.mode)) + " / " + queueProgress(job), "PS4 task: " + (job.task < 0 ? std::string("not registered / released") : std::to_string(job.task)),
         job.message, "Transferred bytes only measure download progress. Installation needs PS4 confirmation.",
         "A failed or cancelled package can be retried with X. Triangle cancels an owned active task.", "Package URL: " + readableUrl(job.entry.url)};
 }

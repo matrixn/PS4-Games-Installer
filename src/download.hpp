@@ -4,7 +4,10 @@
 namespace psgi {
 using DownloadProgress = std::function<void(uint64_t, uint64_t)>;
 enum class InstallPhase { Checking, Downloading, Registering, RegisteringRemote };
-// Queue downloads always stage locally; BGFT receives one complete file at a time.
+struct PreparedPackage { std::string remoteUrl; uint64_t size = 0; };
+PreparedPackage prepareQueuedPackage(const Entry& entry, const std::string& directory,
+    const std::atomic<bool>* cancelled, const DownloadProgress& progress,
+    const std::function<void(const std::string&)>& note, const ArchiveSession& session, InstallMode mode);
 uint64_t downloadPackage(const Entry& entry, const std::string& dataDirectory,
                          const std::atomic<bool>* cancelled, const DownloadProgress& progress,
                          const std::function<void(const std::string&)>& note = {},

@@ -103,6 +103,10 @@ Settings parseSettings(const std::string& text) {
     }
     s.notInstalledOnly = boolean(root.get(), "not_installed_only", false);
     s.animations = boolean(root.get(), "animations", true);
+    const auto mode = stringField(root.get(), "installation_mode");
+    if (mode == "direct") s.installMode = InstallMode::Direct;
+    else if (mode == "staged") s.installMode = InstallMode::Staged;
+    else if (!mode.empty() && mode != "automatic") throw std::runtime_error("Invalid installation mode");
     const auto destination = stringField(root.get(), "install_destination");
     if (destination == "external") s.installPreference = InstallDestination::External;
     else if (destination == "internal") s.installPreference = InstallDestination::Internal;
@@ -133,6 +137,8 @@ std::string serializeSettings(const Settings& input) {
     cJSON_AddBoolToObject(root.get(), "size_sort", s.sort == SortField::Size && s.descending);
     cJSON_AddBoolToObject(root.get(), "not_installed_only", s.notInstalledOnly);
     cJSON_AddBoolToObject(root.get(), "animations", s.animations);
+    cJSON_AddStringToObject(root.get(), "installation_mode", s.installMode == InstallMode::Direct ?
+        "direct" : s.installMode == InstallMode::Staged ? "staged" : "automatic");
     if (s.installPreference != InstallDestination::Unknown)
         cJSON_AddStringToObject(root.get(), "install_destination", s.installPreference == InstallDestination::External ? "external" : "internal");
     cJSON_AddBoolToObject(root.get(), "refresh_on_start", s.refreshOnStart);

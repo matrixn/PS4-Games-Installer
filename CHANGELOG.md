@@ -1,5 +1,9 @@
 # Changelog
 
+## r50.3
+
+- Add Automatic, Direct Network Install and Download then Install. Preserve the selected mode in the queue and track remote transfers through the system task ID.
+
 ## r50.2
 
 - Choose storage before confirming installation, with free space, temporary storage and install estimates. Save the preference and retain per-package destinations across restarts.

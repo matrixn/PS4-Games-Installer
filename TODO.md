@@ -1,5 +1,10 @@
 # Work tracker
 
+## r50.3
+
+- [x] Route eligible HTTP packages to BGFT without staging a full client copy.
+- [ ] Verify on-console transfer, storage usage, cancellation and completion from a NAS.
+
 ## r50.2
 
 - [x] Handle missing Extended Storage and show both destinations before queueing.

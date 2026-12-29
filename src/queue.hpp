@@ -10,6 +10,7 @@ struct QueueItem {
     QueueStage stage = QueueStage::Waiting;
     int task = -1;
     uint64_t transferred = 0, total = 0, updated = 0, verificationStarted = 0;
+    InstallMode mode = InstallMode::Staged; // Older queue files always used staging.
     InstallDestination destination = InstallDestination::Unknown;
     bool systemCompleted = false;
     bool backgroundTransfer = false;

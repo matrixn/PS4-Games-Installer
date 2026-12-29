@@ -9,6 +9,12 @@ namespace psgi {
 constexpr size_t MaxCatalogBytes = 8 * 1024 * 1024;
 constexpr size_t MaxEntries = 50000;
 
+enum class InstallMode { Staged, Automatic, Direct };
+inline const char* installModeName(InstallMode mode) {
+    if (mode == InstallMode::Direct) return "Direct Network Install";
+    if (mode == InstallMode::Staged) return "Download then Install";
+    return "Automatic";
+}
 struct Source { std::string category, url; };
 struct LocalInfo {
     std::string category, description;
