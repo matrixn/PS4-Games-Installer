@@ -68,6 +68,8 @@ public:
     size_t ratingIndex = 0, settingsTab = 0, gameTab = 0, gamePackageIndex = 0, gameStyleIndex = 0;
     Entry gameEntry;
     bool sidebar = false, loading = true, updatesOnly = false, serverFavoritesOnly = false;
+    bool homeDashboard = true, dashboardOnCategories = false;
+    size_t dashboardCatIndex = 0, dashboardCatItem = 0;
     size_t sidebarIndex = 0;
     bool genresExpanded = false, detailsExpanded = false, technicalExpanded = false;
     std::string remoteGenre;
@@ -168,6 +170,7 @@ public:
     void pageJump(bool forward);
     std::vector<size_t> dashboardBannerGames(size_t maxCount = 12) const;
     std::vector<std::pair<std::string, std::vector<size_t>>> dashboardTopCategories(size_t maxCats = 5, size_t maxGamesPerCat = 5) const;
+    std::pair<size_t, size_t> relatedPackageCounts(const std::string& titleId) const;
     size_t bannerIndex = 0;
     bool localDirty() const { return !sameInfo(localDraft, pending.info); }
 };

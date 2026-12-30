@@ -159,7 +159,11 @@ bool Ui::hasServerFavorites() const {
 }
 std::vector<SidebarRow> Ui::sidebarRows() const {
     const auto choices=genres();
-    std::vector<SidebarRow> rows{{"Installed","",0},{"Available"+(choices.empty() ? std::string() : genresExpanded ? " [-]" : " [+]"),"",1}};
+    std::vector<SidebarRow> rows{
+        {"Dashboard","",5},
+        {"Installed","",0},
+        {"Available"+(choices.empty() ? std::string() : genresExpanded ? " [-]" : " [+]"),"",1}
+    };
     if(genresExpanded)for(const auto& genre:choices)rows.push_back({genre,genre,1});
     if(hasServerFavorites()) rows.push_back({"Server favorites","",3});
     rows.push_back({"Settings","",4});
@@ -167,7 +171,8 @@ std::vector<SidebarRow> Ui::sidebarRows() const {
 }
 size_t Ui::activeSidebarIndex() const {
     const auto rows=sidebarRows();
+    if (homeDashboard) return 0;
     for(size_t i=0;i<rows.size();++i)if(rows[i].kind==(serverFavoritesOnly ? 3 : updatesOnly ? 2 : unsigned(library))&&rows[i].genre==(library==Library::Available&&!updatesOnly&&!serverFavoritesOnly ? remoteGenre : ""))return i;
-    return size_t(library);
+    return size_t(library) + 1;
 }
 }

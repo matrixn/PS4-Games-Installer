@@ -673,17 +673,18 @@ void Ui::handle(Button b) {
     }
     if (b == Button::Options) { menuIndex = 0; screen = Screen::Options; return; }
     if (b == Button::L1 || b == Button::R1) {
-        library = library == Library::Installed ? Library::Available : Library::Installed; updatesOnly = false; serverFavoritesOnly = false; remoteGenre.clear(); sidebarIndex = int(library); rebuild(); return;
+        homeDashboard = false;
+        library = library == Library::Installed ? Library::Available : Library::Installed; updatesOnly = false; serverFavoritesOnly = false; remoteGenre.clear(); sidebarIndex = int(library) + 1; rebuild(); return;
     }
     if (sidebar) {
-        if (b == Button::Left && (sidebarIndex == 1 || !remoteGenre.empty())) {
-            genresExpanded = false; remoteGenre.clear(); sidebarIndex = 1;
-        } else if (b == Button::Right && sidebarIndex == 1 && !genresExpanded && !genres().empty()) {
+        if (b == Button::Left && (sidebarIndex == 2 || !remoteGenre.empty())) {
+            genresExpanded = false; remoteGenre.clear(); sidebarIndex = 2;
+        } else if (b == Button::Right && sidebarIndex == 2 && !genresExpanded && !genres().empty()) {
             genresExpanded = true;
         } else {
             const auto rows=sidebarRows();
             moveMenuSelection(b,sidebarIndex,rows.size());
-            if (b == Button::Cross && sidebarIndex == 1 && !genres().empty()) genresExpanded = true;
+            if (b == Button::Cross && sidebarIndex == 2 && !genres().empty()) genresExpanded = true;
             if (b == Button::Right || b == Button::Cross) sidebar = false;
         }
         const auto rows=sidebarRows(); sidebarIndex=std::min(sidebarIndex,rows.size()-1);
@@ -694,6 +695,11 @@ void Ui::handle(Button b) {
             }
             return;
         }
+        if (row.kind == 5) {
+            homeDashboard = true; updatesOnly = false; serverFavoritesOnly = false; remoteGenre.clear();
+            return;
+        }
+        homeDashboard = false;
         library = row.kind ? Library::Available : Library::Installed; updatesOnly = row.kind == 2;
         serverFavoritesOnly = row.kind == 3; remoteGenre = row.genre;
         selected[int(library)]=0; rebuild(); return;

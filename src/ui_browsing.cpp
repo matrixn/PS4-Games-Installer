@@ -67,23 +67,61 @@ std::vector<std::string> Ui::profileRows() const {
 }
 bool Ui::handleBrowsing(Button b) {
     if (screen==Screen::Dashboard) {
-        if (!sidebar && (b==Button::L1 || b==Button::R1)) {
+        if (homeDashboard && !sidebar) {
             const auto banner = dashboardBannerGames(12);
-            if (!banner.empty()) {
-                bannerIndex = (b==Button::R1) ? (bannerIndex + 1) % banner.size() : (bannerIndex ? bannerIndex - 1 : banner.size() - 1);
-                return true;
-            }
-        }
-        if (!sidebar && b==Button::Square) {
-            const auto banner = dashboardBannerGames(12);
-            if (!banner.empty()) {
-                const size_t target = banner[bannerIndex % banner.size()];
-                for (size_t v = 0; v < visible.size(); ++v) {
-                    if (visible[v].index == target) { selected[static_cast<int>(library)] = v; break; }
+            const auto cats = dashboardTopCategories(4, 4);
+            if (b==Button::L1 || b==Button::R1) {
+                if (!banner.empty()) {
+                    bannerIndex = (b==Button::R1) ? (bannerIndex + 1) % banner.size() : (bannerIndex ? bannerIndex - 1 : banner.size() - 1);
                 }
-                openDetails(Screen::Dashboard);
                 return true;
             }
+            if (!dashboardOnCategories) {
+                if (b==Button::Left) {
+                    if (banner.empty() || bannerIndex == 0) { sidebar = true; sidebarIndex = 0; }
+                    else --bannerIndex;
+                    return true;
+                }
+                if (b==Button::Right && !banner.empty()) { bannerIndex = (bannerIndex + 1) % banner.size(); return true; }
+                if (b==Button::Down && !cats.empty()) { dashboardOnCategories = true; dashboardCatIndex = 0; dashboardCatItem = 0; return true; }
+                if ((b==Button::Cross || b==Button::Square) && !banner.empty()) {
+                    library = Library::Available; updatesOnly = false; serverFavoritesOnly = false; remoteGenre.clear();
+                    pending = available[banner[bannerIndex % banner.size()]];
+                    if (b==Button::Cross) openGamePage(pending);
+                    else { detailReturn = Screen::Dashboard; detailScroll = detailIndex = 0; screen = Screen::Details; }
+                    return true;
+                }
+            } else if (!cats.empty()) {
+                dashboardCatIndex = std::min(dashboardCatIndex, cats.size() - 1);
+                const auto& curList = cats[dashboardCatIndex].second;
+                if (b==Button::Left) {
+                    if (dashboardCatIndex == 0) { sidebar = true; sidebarIndex = 0; }
+                    else { --dashboardCatIndex; dashboardCatItem = std::min(dashboardCatItem, cats[dashboardCatIndex].second.size() ? cats[dashboardCatIndex].second.size() - 1 : 0); }
+                    return true;
+                }
+                if (b==Button::Right) {
+                    if (dashboardCatIndex + 1 < cats.size()) { ++dashboardCatIndex; dashboardCatItem = std::min(dashboardCatItem, cats[dashboardCatIndex].second.size() ? cats[dashboardCatIndex].second.size() - 1 : 0); }
+                    return true;
+                }
+                if (b==Button::Up) {
+                    if (dashboardCatItem > 0) --dashboardCatItem;
+                    else dashboardOnCategories = false;
+                    return true;
+                }
+                if (b==Button::Down && !curList.empty()) {
+                    dashboardCatItem = std::min(dashboardCatItem + 1, curList.size() - 1);
+                    return true;
+                }
+                if ((b==Button::Cross || b==Button::Square) && !curList.empty()) {
+                    library = Library::Available; updatesOnly = false; serverFavoritesOnly = false; remoteGenre.clear();
+                    pending = available[curList[std::min(dashboardCatItem, curList.size() - 1)]];
+                    if (b==Button::Cross) openGamePage(pending);
+                    else { detailReturn = Screen::Dashboard; detailScroll = detailIndex = 0; screen = Screen::Details; }
+                    return true;
+                }
+            }
+            if (b==Button::Left) { sidebar = true; sidebarIndex = 0; return true; }
+            return false;
         }
         if (!sidebar && (b==Button::L2 || b==Button::R2)) { pageJump(b==Button::R2); return true; }
         if (sidebar && b==Button::Square) { jumpIndex=0; jumpReturn=Screen::Dashboard; screen=Screen::JumpLetter; return true; }
@@ -144,10 +182,9 @@ bool Ui::handleBrowsing(Button b) {
 }
 std::vector<size_t> Ui::dashboardBannerGames(size_t maxCount) const {
     std::map<std::string, std::vector<size_t>> byCategory;
-    const auto& all = entries();
-    for (size_t i = all.size(); i-- > 0;) {
-        if (packageKind(all[i]) != 0) continue;
-        const std::string cat = all[i].category.empty() ? "games" : all[i].category;
+    for (size_t i = available.size(); i-- > 0;) {
+        if (packageKind(available[i]) != 0) continue;
+        const std::string cat = available[i].category.empty() ? "games" : available[i].category;
         byCategory[cat].push_back(i);
     }
     std::vector<size_t> result;
@@ -167,10 +204,9 @@ std::vector<size_t> Ui::dashboardBannerGames(size_t maxCount) const {
 }
 std::vector<std::pair<std::string, std::vector<size_t>>> Ui::dashboardTopCategories(size_t maxCats, size_t maxGamesPerCat) const {
     std::map<std::string, std::vector<size_t>> byCategory;
-    const auto& all = entries();
-    for (size_t i = 0; i < all.size(); ++i) {
-        if (packageKind(all[i]) != 0) continue;
-        const std::string cat = all[i].category.empty() ? "games" : all[i].category;
+    for (size_t i = 0; i < available.size(); ++i) {
+        if (packageKind(available[i]) != 0) continue;
+        const std::string cat = available[i].category.empty() ? "games" : available[i].category;
         byCategory[cat].push_back(i);
     }
     std::vector<std::pair<std::string, std::vector<size_t>>> sorted(byCategory.begin(), byCategory.end());
@@ -182,5 +218,16 @@ std::vector<std::pair<std::string, std::vector<size_t>>> Ui::dashboardTopCategor
         if (list.size() > maxGamesPerCat) list.resize(maxGamesPerCat);
     }
     return sorted;
+}
+std::pair<size_t, size_t> Ui::relatedPackageCounts(const std::string& titleId) const {
+    if (titleId.empty()) return {0, 0};
+    size_t updates = 0, dlc = 0;
+    for (const auto& entry : available) {
+        if (entry.titleId != titleId) continue;
+        const unsigned kind = packageKind(entry);
+        if (kind == 1) ++updates;
+        else if (kind == 2) ++dlc;
+    }
+    return {updates, dlc};
 }
 }

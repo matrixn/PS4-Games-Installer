@@ -496,35 +496,85 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         c.text(sidebarRows[i].name,genre ? 94 : 78,y,genre ? 22 : 27,focus ? White : Muted,genre ? 197 : 220);
     }
     scrollIndicator(c,sidebarRows.size(),sidebarStart,9,311,230,525);
-    c.text(ui.library == Library::Installed ? "Installed games" : ui.updatesOnly ? "Updates / DLC" : ui.serverFavoritesOnly ? "Server favorites" : "Available games", 368, 206, 32, White);
-    c.text(ui.filterDescription(), 750, 205, 20, Accent, 850);
-    c.text(std::to_string(ui.shownGames()) + (ui.shownGames() == 1 ? " title" : " titles"), 1640, 204, 23, Muted, 220);
+    c.text(ui.homeDashboard ? "Dashboard" : ui.library == Library::Installed ? "Installed games" : ui.updatesOnly ? "Updates / DLC" : ui.serverFavoritesOnly ? "Server favorites" : "Available games", 368, 206, 32, White);
+    c.text(ui.homeDashboard ? "Featured & Top Categories" : ui.filterDescription(), 750, 205, 20, Accent, 850);
+    c.text(ui.homeDashboard ? std::to_string(ui.available.size()) + " pkgs" : std::to_string(ui.shownGames()) + (ui.shownGames() == 1 ? " title" : " titles"), 1640, 204, 23, Muted, 220);
     if (ui.bulkMode) c.text("SELECTING: " + std::to_string(ui.markedTitles.size()) + " games", 75, 665, 21, Accent, 250);
 
-    if (ui.library == Library::Available && ui.query.empty() && ui.filterDescription().empty() && !ui.updatesOnly && !ui.serverFavoritesOnly) {
+    if (ui.homeDashboard) {
         const auto banner = ui.dashboardBannerGames(12);
+        const bool bannerFocus = !ui.sidebar && !ui.dashboardOnCategories;
         if (!banner.empty()) {
             const size_t idx = ui.bannerIndex % banner.size();
-            const auto& g = ui.entries()[banner[idx]];
-            c.rounded(368, 224, 1490, 128, 12, Panel, 210);
-            c.rectangle(368, 224, 4, 128, Accent);
-            c.text("FEATURED (" + std::to_string(idx + 1) + "/" + std::to_string(banner.size()) + ")", 392, 252, 16, Accent, 260);
-            c.text(g.name, 392, 288, 28, White, 820);
-            const std::string meta = (g.category.empty() ? "games" : g.category) +
-                (g.size ? "  •  " + shortSize(g.size) : "") +
-                (!g.version.empty() ? "  •  v" + g.version : "");
-            c.text(meta, 392, 326, 18, Muted, 820);
-            c.text("L1 / R1 Slide  •  □ Details", 1520, 292, 18, Accent, 320);
+            const auto& g = ui.available[banner[idx]];
+            const auto [updCount, dlcCount] = ui.relatedPackageCounts(g.titleId);
+            if (bannerFocus) c.rounded(363, 225, 1498, 304, 16, Accent, 200);
+            c.rounded(366, 228, 1492, 298, 14, Panel, 230);
+            c.rectangle(366, 228, 5, 298, Accent);
+            auto img = artwork.request(coverArtwork(g), bannerFocus, true);
+            if (!img) img = artwork.request(g, bannerFocus);
+            c.image(*(img ? img : placeholder), 392, 252, 230, 248);
+            c.rounded(648, 250, 206, 30, 15, Blue, 220);
+            c.text("FEATURED  " + std::to_string(idx + 1) + " / " + std::to_string(banner.size()), 664, 271, 15, White, 180);
+            if (!g.category.empty()) {
+                c.rounded(866, 250, 160, 30, 15, 0x0d2847, 235);
+                c.text(g.category, 882, 271, 15, Accent, 130);
+            }
+            c.text("L1 / R1 Slide  •  X Open  •  □ Details", 1455, 271, 17, Accent, 390);
+            c.scrollingText(g.name, 648, 330, 38, White, 1180, textTime, bannerFocus && ui.settings.animations);
+            std::string meta = g.titleId.empty() ? "Homebrew" : g.titleId;
+            if (g.size) meta += "  •  " + shortSize(g.size);
+            if (!g.version.empty()) meta += "  •  v" + g.version;
+            if (updCount) meta += "  •  " + std::to_string(updCount) + (updCount == 1 ? " Update" : " Updates");
+            if (dlcCount) meta += "  •  " + std::to_string(dlcCount) + " DLC";
+            c.text(meta, 648, 370, 20, Muted, 1180);
+            stars(c, unsigned(std::round(displayRating(g))), 648, 390, 22);
+            auto desc = displayDescription(g);
+            for (auto& ch : desc) if (ch == '\n' || ch == '\r' || ch == '\t') ch = ' ';
+            if (!desc.empty()) c.text(desc, 648, 456, 20, Muted, 1160);
+            // Slide dots
+            const int dotsW = int(banner.size()) * 20;
+            const int dotsX = 648;
+            for (size_t d = 0; d < banner.size(); ++d) {
+                const bool activeDot = (d == idx);
+                c.rounded(dotsX + int(d) * 20, 492, activeDot ? 14 : 8, 8, 4, activeDot ? Accent : 0x455a73, activeDot ? 255 : 180);
+            }
+            (void)dotsW;
+        } else {
+            c.rounded(366, 228, 1492, 298, 14, Panel, 210);
+            c.text(ui.loading ? "Loading catalog..." : "No available games loaded yet", 850, 365, 30, White, 600);
+            c.text("Open Settings to configure your Playarr server URL.", 790, 412, 21, Muted, 720);
         }
-        const auto topCats = ui.dashboardTopCategories(4, 5);
-        int cx = 368;
-        for (const auto& [cat, list] : topCats) {
-            c.rounded(cx, 362, 360, 44, 8, Panel, 175);
-            c.text(cat + " (" + std::to_string(list.size()) + ")", cx + 14, 391, 18, White, 332);
-            cx += 376;
+
+        const auto topCats = ui.dashboardTopCategories(4, 4);
+        if (!topCats.empty()) {
+            c.text("TOP CATEGORIES", 368, 558, 18, Muted, 400);
+            for (size_t ci = 0; ci < topCats.size(); ++ci) {
+                const auto& [cat, list] = topCats[ci];
+                const int cx = 366 + int(ci) * 377;
+                const bool catFocus = !ui.sidebar && ui.dashboardOnCategories && ui.dashboardCatIndex == ci;
+                if (catFocus) c.rounded(cx - 2, 574, 364, 354, 12, Accent, 190);
+                c.rounded(cx, 576, 360, 350, 10, Panel, 220);
+                c.text(cat, cx + 18, 610, 22, White, 250);
+                c.rounded(cx + 286, 588, 56, 28, 14, Blue, 210);
+                c.text(std::to_string(list.size()), cx + 306, 608, 15, White, 30);
+                c.rectangle(cx + 16, 626, 328, 1, 0x638aad, 60);
+                for (size_t gi = 0; gi < list.size(); ++gi) {
+                    const auto& g = ui.available[list[gi]];
+                    const auto [u, d] = ui.relatedPackageCounts(g.titleId);
+                    const int gy = 656 + int(gi) * 66;
+                    const bool rowFocus = catFocus && ui.dashboardCatItem == gi;
+                    if (rowFocus) c.rounded(cx + 10, gy - 20, 340, 58, 8, Blue, 220);
+                    c.text(g.name, cx + 20, gy + 2, 18, White, 320);
+                    std::string sub = (g.size ? shortSize(g.size) : "PKG");
+                    if (u) sub += " • " + std::to_string(u) + "U";
+                    if (d) sub += " • " + std::to_string(d) + "D";
+                    c.text(sub, cx + 20, gy + 27, 14, rowFocus ? White : Muted, 185);
+                    stars(c, unsigned(std::round(displayRating(g))), cx + 220, gy + 12, 14);
+                }
+            }
         }
-    }
-    if (ui.visible.empty()) {
+    } else if (ui.visible.empty()) {
         c.image(*placeholder, 1020, 365, 140, 140, 180);
         c.text(!ui.filterDescription().empty() || !ui.query.empty() ? "No games match this view" : ui.library == Library::Installed ? "No installed games found" : ui.updatesOnly ? "No updates or DLC found" : ui.serverFavoritesOnly ? "No server favorites match this view" : "Your remote library belongs here", 700, 585, 34, White, 1100);
         c.text(!ui.filterDescription().empty() ? "Options > Browse local categories or tags > All games clears local filters." : !ui.query.empty() ? "Options > Search lets you change or clear your search." : ui.library == Library::Installed ? "Refresh the library in Options, or browse Available." : ui.updatesOnly ? "Refresh the catalog to load updates and DLC. Install the matching base game first." : ui.serverFavoritesOnly ? "Check Available or refresh the server catalog for new favorites." : "Open Settings in the sidebar and enter your Games JSON URL.", 610, 641, 26, Muted, 1220);
@@ -594,7 +644,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             if(!selected->rating&&selected->igdb.userRatingKnown)c.text("IGDB users",1500,862,16,Muted,170);
         }
     }
-    if (selected) {
+    if (!ui.homeDashboard && selected) {
         auto description = displayDescription(*selected);
         for (auto& c : description) if (c == '\n' || c == '\r' || c == '\t') c = ' ';
         if (!description.empty()) c.text(description, 368, 946, 21, Muted, 1250);
