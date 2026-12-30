@@ -467,9 +467,17 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         if (currentBackground) c.image(*currentBackground, 0, 0, Canvas::Width, Canvas::Height, 90 * alpha / 255, true);
         c.rectangle(0, 0, Canvas::Width, Canvas::Height, 0x061a30, 130);
     }
-    c.image(*placeholder, 54, 52, 58, 58);
-    c.text("PS4 Games Installer", 132, 94, 39, White);
-    c.text(PSGI_VERSION, 508, 127, 18, Muted);
+    {
+        const uint32_t aiColors[] = {0x4285f4, 0x9b72cb, 0xd96570, 0x0070d1};
+        const size_t idx = static_cast<size_t>(time * 2.0) % 4;
+        const uint32_t c1 = aiColors[idx], c2 = aiColors[(idx + 1) % 4];
+        c.rounded(51, 49, 64, 64, 16, c1, 235);
+        c.rounded(53, 51, 60, 60, 14, c2, 180);
+        c.rounded(55, 53, 56, 56, 12, 0x0a1628, 255);
+        c.image(*placeholder, 58, 56, 50, 50);
+    }
+    c.text("Playarr", 132, 94, 39, White);
+    c.text(PSGI_VERSION, 290, 127, 18, Muted);
     if (!ui.settings.activeProfile.empty()) c.text("Server: "+ui.settings.activeProfile,580,127,18,Accent,950);
     c.text(ui.freeBytes ? shortSize(ui.freeBytes) + " free" : "Your PS4 library", 1500, 94, 25, Muted, 350);
     c.rectangle(54, 151, 1812, 1, 0x638aad, 65);
@@ -493,6 +501,29 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
     c.text(std::to_string(ui.shownGames()) + (ui.shownGames() == 1 ? " title" : " titles"), 1640, 204, 23, Muted, 220);
     if (ui.bulkMode) c.text("SELECTING: " + std::to_string(ui.markedTitles.size()) + " games", 75, 665, 21, Accent, 250);
 
+    if (ui.library == Library::Available && ui.query.empty() && ui.filterDescription().empty() && !ui.updatesOnly && !ui.serverFavoritesOnly) {
+        const auto banner = ui.dashboardBannerGames(12);
+        if (!banner.empty()) {
+            const size_t idx = ui.bannerIndex % banner.size();
+            const auto& g = ui.entries()[banner[idx]];
+            c.rounded(368, 224, 1490, 128, 12, Panel, 210);
+            c.rectangle(368, 224, 4, 128, Accent);
+            c.text("FEATURED (" + std::to_string(idx + 1) + "/" + std::to_string(banner.size()) + ")", 392, 252, 16, Accent, 260);
+            c.text(g.name, 392, 288, 28, White, 820);
+            const std::string meta = (g.category.empty() ? "games" : g.category) +
+                (g.size ? "  •  " + shortSize(g.size) : "") +
+                (!g.version.empty() ? "  •  v" + g.version : "");
+            c.text(meta, 392, 326, 18, Muted, 820);
+            c.text("L1 / R1 Slide  •  □ Details", 1520, 292, 18, Accent, 320);
+        }
+        const auto topCats = ui.dashboardTopCategories(4, 5);
+        int cx = 368;
+        for (const auto& [cat, list] : topCats) {
+            c.rounded(cx, 362, 360, 44, 8, Panel, 175);
+            c.text(cat + " (" + std::to_string(list.size()) + ")", cx + 14, 391, 18, White, 332);
+            cx += 376;
+        }
+    }
     if (ui.visible.empty()) {
         c.image(*placeholder, 1020, 365, 140, 140, 180);
         c.text(!ui.filterDescription().empty() || !ui.query.empty() ? "No games match this view" : ui.library == Library::Installed ? "No installed games found" : ui.updatesOnly ? "No updates or DLC found" : ui.serverFavoritesOnly ? "No server favorites match this view" : "Your remote library belongs here", 700, 585, 34, White, 1100);

@@ -67,6 +67,24 @@ std::vector<std::string> Ui::profileRows() const {
 }
 bool Ui::handleBrowsing(Button b) {
     if (screen==Screen::Dashboard) {
+        if (!sidebar && (b==Button::L1 || b==Button::R1)) {
+            const auto banner = dashboardBannerGames(12);
+            if (!banner.empty()) {
+                bannerIndex = (b==Button::R1) ? (bannerIndex + 1) % banner.size() : (bannerIndex ? bannerIndex - 1 : banner.size() - 1);
+                return true;
+            }
+        }
+        if (!sidebar && b==Button::Square) {
+            const auto banner = dashboardBannerGames(12);
+            if (!banner.empty()) {
+                const size_t target = banner[bannerIndex % banner.size()];
+                for (size_t v = 0; v < visible.size(); ++v) {
+                    if (visible[v].index == target) { selected[static_cast<int>(library)] = v; break; }
+                }
+                openDetails(Screen::Dashboard);
+                return true;
+            }
+        }
         if (!sidebar && (b==Button::L2 || b==Button::R2)) { pageJump(b==Button::R2); return true; }
         if (sidebar && b==Button::Square) { jumpIndex=0; jumpReturn=Screen::Dashboard; screen=Screen::JumpLetter; return true; }
     }
