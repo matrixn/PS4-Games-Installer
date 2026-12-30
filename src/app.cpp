@@ -1086,13 +1086,13 @@ void App::tick(double elapsed, Video& video) {
             if (!worker->busy() && elapsed - lastLocalScan >= 1200) refresh(false);
         }
     }
-    if (ui.screen == Screen::Dashboard && ui.homeDashboard && !ui.sidebar && !ui.dashboardOnCategories) {
-        static double lastBannerTick = 0.0;
-        const double dt = (lastBannerTick > 0.0 && elapsed >= lastBannerTick) ? std::min(elapsed - lastBannerTick, 0.5) : 0.0;
-        lastBannerTick = elapsed;
+    static double lastBannerTick = 0.0;
+    const double bannerDt = (lastBannerTick > 0.0 && elapsed >= lastBannerTick) ? std::min(elapsed - lastBannerTick, 0.5) : 0.0;
+    lastBannerTick = elapsed;
+    if (ui.screen == Screen::Dashboard && ui.homeDashboard) {
         const auto banner = ui.dashboardBannerGames(12);
         if (banner.size() > 1) {
-            ui.bannerTimer += dt;
+            ui.bannerTimer += bannerDt;
             if (ui.bannerTimer >= Ui::BannerInterval) {
                 ui.bannerTimer = 0.0;
                 ui.bannerIndex = (ui.bannerIndex + 1) % banner.size();

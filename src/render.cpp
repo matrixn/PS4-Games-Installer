@@ -168,9 +168,9 @@ Renderer::Renderer(const std::string& assets) : placeholder(loadImage(assets + "
 }
 void Renderer::panel(Canvas& c, int x, int y, int w, int h, const std::string& title) {
     c.rectangle(0, 0, Canvas::Width, Canvas::Height, 0x020b17, 170);
-    c.rounded(x + 10, y + 16, w, h, 20, 0x00040d, 85);
+    c.rounded(x + 6, y + 10, w, h, 20, 0x00040d, 90);
     c.rounded(x, y, w, h, 20, Panel, 250);
-    c.rectangle(x + 32, y, w - 64, 3, Accent);
+    c.strokeRounded(x, y, w, h, 20, 1, 0xffffff, 36);
     c.text(title, x + 40, y + 68, 36, White, w - 80);
 }
 void Renderer::menu(Canvas& c, const std::vector<std::string>& rows, size_t selected,
@@ -182,9 +182,11 @@ void Renderer::menu(Canvas& c, const std::vector<std::string>& rows, size_t sele
     const int contentWidth = w - (overflow ? 28 : 0);
     for (size_t i = start; i < rows.size() && i - start < count; ++i) {
         int top = y + int(i - start) * rowHeight;
-        if (i == selected) c.rounded(x, top - 32, contentWidth, rowHeight - 4, 9, Blue, 180);
+        if (i == selected) {
+            c.rounded(x, top - 32, contentWidth, rowHeight - 4, 10, Blue, 185);
+            c.strokeRounded(x, top - 32, contentWidth, rowHeight - 4, 10, 1, Accent, 190);
+        }
         c.text(rows[i], x + 20, top, 27, i == selected ? White : Muted, contentWidth - 40);
-        if (i == selected) c.rectangle(x, top - 27, 3, rowHeight - 14, Accent);
     }
     if (overflow) scrollIndicator(c, rows.size(), start, count, x + w - 16, y - 32, int(count) * rowHeight - 4);
 }
@@ -201,9 +203,9 @@ void Renderer::drawNotification(Canvas& c, const Ui& ui, double time) {
     if (position == NotificationPosition::TopCenter || position == NotificationPosition::BottomCenter) x = (1920-width)/2;
     const bool bottom = position == NotificationPosition::BottomLeft || position == NotificationPosition::BottomRight || position == NotificationPosition::BottomCenter;
     const int y = bottom ? 1080-margin-height : margin;
-    c.rounded(x+5, y+7, width, height, 14, 0x00040d, 140);
+    c.rounded(x+4, y+6, width, height, 14, 0x00040d, 140);
     c.rounded(x, y, width, height, 14, 0x102c49, 248);
-    c.rectangle(x, y+15, 4, height-30, Accent);
+    c.strokeRounded(x, y, width, height, 14, 1, Accent, 190);
     c.text("Playarr", x+24, y+33, 18, Accent, width-48);
     wrapped(c, notificationText, x+24, y+69, width-48, 21, 2, White);
 }
@@ -530,10 +532,10 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         c.text(ui.featureNotice, 75, 930, 21, Accent, 1750);
         if (ui.settings.debugMode && ui.gameTab == 3 && !ui.videoDebugLogs.empty()) {
             const int tx = 260, ty = 190, tw = 1400, th = 690;
-            c.rounded(tx - 2, ty - 2, tw + 4, th + 4, 12, Accent, 210);
-            c.rounded(tx, ty, tw, th, 10, 0x070a10, 245);
-            c.rectangle(tx + 2, ty + 2, tw - 4, 44, 0x101828, 255);
-            c.text("VIDEO DEBUG CONSOLE  (L2 / R2 scroll  •  Disable Debug mode in Settings to hide)", tx + 20, ty + 31, 18, Accent, tw - 40);
+            c.rounded(tx, ty, tw, th, 14, 0x070a10, 246);
+            c.rounded(tx + 12, ty + 10, tw - 24, 42, 9, 0x101828, 255);
+            c.strokeRounded(tx, ty, tw, th, 14, 2, Accent, 210);
+            c.text("VIDEO DEBUG CONSOLE  (L2 / R2 scroll  •  Disable Debug mode in Settings to hide)", tx + 26, ty + 37, 18, Accent, tw - 52);
             const size_t maxLines = 18;
             const size_t start = std::min(ui.videoDebugScroll, ui.videoDebugLogs.size() > maxLines ? ui.videoDebugLogs.size() - maxLines : 0);
             for (size_t i = start; i < std::min(start + maxLines, ui.videoDebugLogs.size()); ++i) {
@@ -631,8 +633,8 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         const bool focus=i==active, genre=!sidebarRows[i].genre.empty();
         const int y=268+int(i-sidebarStart)*57;
         if(focus) {
-            c.rounded(56,y-35,262,50,10,ui.sidebar ? Blue : Panel,210);
-            c.rectangle(56,y-25,3,31,Accent);
+            c.rounded(56,y-35,262,50,12,ui.sidebar ? Blue : Panel,210);
+            c.strokeRounded(56,y-35,262,50,12,1,Accent,ui.sidebar ? 210 : 120);
         }
         c.text(sidebarRows[i].name,genre ? 94 : 78,y,genre ? 22 : 27,focus ? White : Muted,genre ? 197 : 220);
     }
@@ -757,10 +759,10 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 const auto& entry = ui.entries()[ui.visible[position].index];
                 int x = 366 + col * 376;
                 bool focus = position == ui.position() && !ui.sidebar;
-                if (focus) c.rounded(x - 3, y - 3, 336, 325, 13, Accent, 220);
-                c.rounded(x, y, 330, 319, 11, Panel, focus ? 245 : 190);
+                c.rounded(x, y, 330, 319, 14, Panel, focus ? 245 : 196);
+                c.strokeRounded(x, y, 330, 319, 14, focus ? 2 : 1, focus ? Accent : 0xffffff, focus ? 225 : 26);
                 auto image = artwork.request(entry, focus);
-                c.image(*(image ? image : placeholder), x + 55, y + 12, 220, 204);
+                c.imageRounded(*(image ? image : placeholder), x + 55, y + 12, 220, 204, 10);
                 if (!state(entry).empty()) {
                     c.rounded(x + 13, y + 16, ui.updatesOnly ? 304 : 148, 28, 6, 0x08283c, 235);
                     c.text(ui.updatesOnly ? packageKindName(entry) + " / v" + entry.version : state(entry), x + 22, y + 36, 15, Accent, ui.updatesOnly ? 286 : 132);
