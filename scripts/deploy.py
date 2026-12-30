@@ -1,6 +1,7 @@
 """Build and upload the current package to the FTP target in the private .env."""
 from dataclasses import dataclass
 import fcntl
+import fnmatch
 import ftplib
 import hashlib
 import json
@@ -127,6 +128,19 @@ def upload(artifact, target):
                 raise DeployError("Remote package size does not match; final filename was not published")
             stage = "publishing package (FTP server must support rename)"
             ftp.rename(temporary, artifact.name)
+            stage = "cleaning old PS4Game_installer-*.pkg releases"
+            try:
+                entries = ftp.nlst()
+            except ftplib.Error:
+                entries = []
+            for entry in entries:
+                base = Path(entry).name
+                if base != artifact.name and fnmatch.fnmatch(base, "PS4Game_installer-*.pkg"):
+                    try:
+                        ftp.delete(base)
+                        print(f"Removed old release {base}")
+                    except ftplib.Error:
+                        print(f"Warning: could not remove old release {base}")
         except (OSError, EOFError, ftplib.Error, DeployError) as error:
             try:
                 ftp.delete(temporary)
