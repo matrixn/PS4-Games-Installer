@@ -80,6 +80,7 @@ std::vector<std::string> Ui::videoRows() const {
 bool Ui::handleDetails(Button button) {
     if (screen == Screen::GamePage) {
         if (button == Button::Circle) { screen = Screen::Dashboard; return true; }
+        if (button == Button::Triangle) { featureReturn = Screen::GamePage; queueIndex = 0; screen = Screen::Queue; return true; }
         if (button == Button::L1 || button == Button::R1) {
             gameTab = (gameTab + (button == Button::L1 ? 4 : 1)) % 5;
             gamePackageIndex = detailIndex = detailScroll = 0; pending = gameEntry; featureNotice.clear(); return true;

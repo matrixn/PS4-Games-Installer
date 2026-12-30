@@ -1,3 +1,5 @@
+- Added cover-based accent colors and redesigned the four game-page themes.
+
 - Added configurable status popups and hid the Updates sidebar entry.
 
 - Give each game-page style its own layout matching its preview.

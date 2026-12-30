@@ -75,6 +75,13 @@ int main() {
             renderer.draw(canvas, ui, artwork, moment+7);
             assert(canvas.pixels[pixel] == before[pixel]);
         }
+        ui.screen = Screen::GameStyle; ui.status.clear(); ui.gameStyleIndex = 0;
+        renderer.draw(canvas, ui, artwork, 200); const auto preview0 = canvas.pixels;
+        ui.gameStyleIndex = 1; renderer.draw(canvas, ui, artwork, 201);
+        size_t previewChanges = 0;
+        for (int y=205; y<727; ++y) for (int x=700; x<1630; ++x)
+            if (canvas.pixels[size_t(y)*Canvas::Width+x] != preview0[size_t(y)*Canvas::Width+x]) ++previewChanges;
+        assert(previewChanges > 10000);
         ui.screen = Screen::Settings; ui.draft = ui.settings;
         ui.settings.animations = true; ui.draft.animations = false;
         renderer.draw(canvas, ui, artwork, 40); const auto paused = canvas.pixels;

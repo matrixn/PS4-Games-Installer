@@ -58,6 +58,8 @@ int main() {
     assert(command.entry.url == "http://nas/update");
     ui.handle(Button::R1); assert(ui.gameTab == 2 && ui.gamePackages().size() == 1);
     ui.handle(Button::Cross); assert(ui.screen == Screen::ConfirmInstall && ui.pending.url == "http://nas/dlc");
+    ui.screen = Screen::GamePage; ui.handle(Button::Triangle); assert(ui.screen == Screen::Queue);
+    ui.handle(Button::Circle); assert(ui.screen == Screen::GamePage);
     ui.gameEntry.igdb.screenshots.push_back({"Screenshot 1", "http://nas/shot.jpg"});
     ui.gameEntry.igdb.videos.push_back({"Trailer", "http://nas/video"});
     ui.screen = Screen::GamePage; ui.gameTab = 2; ui.handle(Button::R1);

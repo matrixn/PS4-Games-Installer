@@ -11,10 +11,15 @@
 #include <thread>
 
 namespace psgi {
+using Color = uint32_t;
+struct ThemeAccent {
+    Color primary = 0x38bdf8, glow = 0x11608a, border = 0x4abde8, onPrimary = 0x07121b;
+};
 struct Image {
     int width = 0, height = 0;
     std::vector<uint32_t> pixels;
 };
+ThemeAccent extractAccentColor(const Image& cover);
 std::shared_ptr<Image> decodeImage(const std::string& bytes, int maximum = 384);
 std::shared_ptr<Image> loadImage(const std::string& path, int maximum = 384);
 std::string artworkKey(const Entry& entry, bool fullSize = false);
@@ -27,6 +32,7 @@ class ArtworkCache {
     std::mutex mutex;
     std::condition_variable wake;
     std::map<std::string, Cached> images;
+    std::map<std::string, std::pair<std::weak_ptr<Image>, ThemeAccent>> accents;
     std::map<std::string, Failure> failed;
     std::vector<std::string> messages;
     std::deque<Job> jobs;
@@ -40,6 +46,7 @@ public:
     explicit ArtworkCache(std::string cacheDirectory);
     ~ArtworkCache();
     std::shared_ptr<Image> request(const Entry& entry, bool priority = false, bool fullSize = false);
+    ThemeAccent accent(const Entry& entry, const std::shared_ptr<Image>& cover);
     std::string error(const Entry& entry, bool fullSize = false);
     std::vector<std::string> takeMessages();
     void refresh(const Entry& entry, bool fullSize = false);

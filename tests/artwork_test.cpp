@@ -6,6 +6,7 @@
 #include "sfo_fixture.hpp"
 #include <cassert>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <stdexcept>
@@ -16,6 +17,24 @@ template<class F> void rejects(F f) { bool failed = false; try { f(); } catch (c
 int main() {
     auto image = loadImage("assets/icon.png");
     assert(image->width == 384 && image->height == 384 && image->pixels.size() == 384 * 384);
+    Image none; assert(extractAccentColor(none).primary == 0x38bdf8);
+    Image swatch; swatch.width = swatch.height = 16; swatch.pixels.assign(256, 0xff808080);
+    assert(extractAccentColor(swatch).primary == 0x38bdf8);
+    swatch.pixels.assign(256, 0xffff1010);
+    const auto red = extractAccentColor(swatch); assert(((red.primary >> 16)&255) > ((red.primary >> 8)&255));
+    swatch.pixels.assign(256, 0xff10e020);
+    const auto green = extractAccentColor(swatch); assert(((green.primary >> 8)&255) > ((green.primary >> 16)&255));
+    auto luminance = [](uint32_t color) {
+        auto linear = [](double x) { x /= 255; return x <= .04045 ? x/12.92 : std::pow((x+.055)/1.055,2.4); };
+        return .2126*linear((color>>16)&255)+.7152*linear((color>>8)&255)+.0722*linear(color&255);
+    };
+    swatch.pixels.assign(256, 0xff1010ff);
+    const auto blue = extractAccentColor(swatch);
+    for (const auto& theme : {red,green,blue}) {
+        const double a = luminance(theme.primary), b = luminance(theme.onPrimary);
+        assert((std::max(a,b)+.05)/(std::min(a,b)+.05) >= 4.5);
+        assert((a+.05)/(luminance(0x101828)+.05) >= 4.5);
+    }
     const auto large=loadImage("assets/icon.png",1920);
     assert(large->width>384&&large->height>384); // Gallery retains the source's detail.
     rejects([] { decodeImage("bad",0); });
@@ -43,6 +62,8 @@ int main() {
     canvas.rectangle(1900, 1070, 100, 100, 0xffffff, 128);
     canvas.rounded(-50, 1050, 200, 100, 40, 0xabcdef, 128);
     canvas.image(*image, -200, -100, 500, 500);
+    canvas.imageRounded(*image, -200, -100, 500, 500, 30);
+    canvas.imageRounded(*image, 1850, 1000, 100, 100, 18);
     canvas.image(*image, 1900, 1070, 400, 400, 100);
     canvas.text(text, -15, 30, 26, 0xffffff, 120);
     canvas.boldText("Name:", -10, 100, 23, 0xffffff, 80);
@@ -70,6 +91,12 @@ int main() {
     assert(mkdtemp(root));
     {
         ArtworkCache cache(root);
+        Entry accentEntry; accentEntry.titleId = "CUSA00001"; accentEntry.coverUrl = "http://fixture/cover";
+        auto redCover = std::make_shared<Image>(); redCover->width = redCover->height = 16; redCover->pixels.assign(256, 0xffff1010);
+        auto greenCover = std::make_shared<Image>(); greenCover->width = greenCover->height = 16; greenCover->pixels.assign(256, 0xff10e020);
+        assert(cache.accent(accentEntry, redCover).primary == red.primary);
+        assert(cache.accent(accentEntry, redCover).primary == red.primary);
+        assert(cache.accent(accentEntry, greenCover).primary == green.primary);
         Entry entry; entry.localIcon = "assets/icon.png";
         std::shared_ptr<Image> loaded;
         for (int i = 0; i < 100 && !loaded; ++i) {

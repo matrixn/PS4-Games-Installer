@@ -5,6 +5,7 @@
 #include "settings.hpp"
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <sys/stat.h>
 #include <thread>
@@ -51,6 +52,7 @@ void capture(App& app, Renderer& renderer, Canvas& canvas) {
     ui.settings.gamePageStyle = GamePageStyle::Library; shot("103-game-page-library");
     ui.settings.gamePageStyle = GamePageStyle::Focus; shot("104-game-page-focus");
     ui.settings.gamePageStyle = GamePageStyle::Dashboard; shot("105-game-page-dashboard");
+    if (std::getenv("PSGI_THEME_ONLY")) return;
     ui.settings.gamePageStyle = GamePageStyle::Cinematic;
     ui.gameTab = 0; shot("106-game-page-synopsis");
     ui.gameTab = 3; shot("107-game-page-media");

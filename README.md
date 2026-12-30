@@ -70,8 +70,10 @@ Use the HTTP or HTTPS JSON address supplied by your catalog server. The server a
 package/artwork URLs must be reachable from the PS4. Settings also lets you add
 other catalog sources, choose a layout, and turn background bubbles on or off.
 In Settings > Display, choose one of four game-page styles and the notification position.
-Focus is the default for new configurations, and existing saved style preferences are kept.
+Editorial Minimal is the default for new configurations, and existing saved style preferences are kept.
 Notifications appear temporarily in the selected corner or at the top or bottom center.
+Game page themes use an accent derived from the cover, with a fallback color for neutral or unavailable covers.
+The style picker shows captures rendered by the client. Triangle opens the download queue from a game page.
 The Updates sidebar page is hidden. Updates and DLC remain available inside each game page.
 
 HTTPS catalogs and packages use bundled trusted root certificates. Up to five

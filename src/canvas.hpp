@@ -25,6 +25,7 @@ public:
     Canvas(const Canvas&) = delete;
     void rectangle(int x, int y, int w, int h, uint32_t color, uint8_t alpha = 255);
     void rounded(int x, int y, int w, int h, int radius, uint32_t color, uint8_t alpha = 255);
+    void chamfered(int x, int y, int w, int h, int cut, uint32_t color, uint8_t alpha = 255);
     void text(const std::string& value, int x, int baseline, int size, uint32_t color,
               int maxWidth = Width, uint8_t alpha = 255);
     void scrollingText(const std::string& value, int x, int baseline, int size, uint32_t color,
@@ -33,6 +34,7 @@ public:
     int textWidth(const std::string& value, int size);
     void centered(const std::string& value, int baseline, int size, uint32_t color);
     void image(const Image& image, int x, int y, int w, int h, uint8_t alpha = 255, bool cover = false);
+    void imageRounded(const Image& image, int x, int y, int w, int h, int radius, uint8_t alpha = 255, bool cover = false);
     void background(double time, bool animate);
     void writePpm(const std::string& path) const;
 };

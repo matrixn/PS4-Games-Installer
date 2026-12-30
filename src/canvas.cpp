@@ -136,6 +136,16 @@ int Canvas::textWidth(const std::string& text, int size) {
 void Canvas::centered(const std::string& value, int baseline, int size, uint32_t color) {
     text(value, std::max(0, (Width - textWidth(value, size)) / 2), baseline, size, color);
 }
+void Canvas::chamfered(int x, int y, int w, int h, int cut, uint32_t color, uint8_t alpha) {
+    if (w <= 0 || h <= 0) return;
+    cut = std::min({std::max(cut, 0), w/2, h/2});
+    rectangle(x, y+cut, w, h-2*cut, color, alpha);
+    for (int row = 0; row < cut; ++row) {
+        const int inset = cut-row;
+        rectangle(x+inset, y+row, w-2*inset, 1, color, alpha);
+        rectangle(x+inset, y+h-1-row, w-2*inset, 1, color, alpha);
+    }
+}
 void Canvas::image(const Image& source, int x, int y, int w, int h, uint8_t opacity, bool cover) {
     if (source.width <= 0 || source.height <= 0 || w <= 0 || h <= 0) return;
     double scale = cover ? std::max(double(w) / source.width, double(h) / source.height) : std::min(double(w) / source.width, double(h) / source.height);
@@ -153,6 +163,27 @@ void Canvas::image(const Image& source, int x, int y, int w, int h, uint8_t opac
             unsigned alpha = (color >> 24) * opacity / 255;
             output[xx] = blend(output[xx], color & 0xffffff, alpha);
         }
+    }
+}
+void Canvas::imageRounded(const Image& source, int x, int y, int w, int h, int radius, uint8_t opacity, bool cover) {
+    if (source.width <= 0 || source.height <= 0 || w <= 0 || h <= 0) return;
+    radius = std::min({std::max(0, radius), w/2, h/2});
+    const double scale = cover ? std::max(double(w)/source.width, double(h)/source.height) :
+                                 std::min(double(w)/source.width, double(h)/source.height);
+    const int dw = std::max(1,int(source.width*scale)), dh = std::max(1,int(source.height*scale));
+    const int left=x+(w-dw)/2, top=y+(h-dh)/2;
+    const int beginX=std::max({0,x,left}), endX=std::min({Width,x+w,left+dw});
+    const int beginY=std::max({0,y,top}), endY=std::min({Height,y+h,top+dh});
+    for (int yy=beginY; yy<endY; ++yy) for (int xx=beginX; xx<endX; ++xx) {
+        const int dx=xx-x, dy=yy-y;
+        const int cx=dx<radius ? radius : dx>=w-radius ? w-radius-1 : dx;
+        const int cy=dy<radius ? radius : dy>=h-radius ? h-radius-1 : dy;
+        const int rx=dx-cx, ry=dy-cy;
+        if (rx*rx+ry*ry > radius*radius) continue;
+        const uint32_t color=source.pixels[size_t((yy-top)*source.height/dh)*source.width+(xx-left)*source.width/dw];
+        const unsigned alpha=(color>>24)*opacity/255;
+        const auto index=size_t(yy)*Width+xx;
+        pixels[index]=blend(pixels[index], color&0xffffff, alpha);
     }
 }
 void Canvas::background(double time, bool animate) {

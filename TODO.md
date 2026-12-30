@@ -1,3 +1,5 @@
+- Verify the four adaptive themes and screenshot selector on PS4 hardware.
+
 - Update remaining legacy host tests that assume the previous Options menu and game navigation.
 
 - Verify notification placement and hidden Updates navigation on PS4 hardware.

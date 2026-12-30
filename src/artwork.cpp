@@ -3,6 +3,8 @@
 #include "settings.hpp"
 #include <algorithm>
 #include <chrono>
+#include <array>
+#include <cmath>
 #include <cstdio>
 #include <dirent.h>
 #include <stdexcept>
@@ -19,6 +21,53 @@ namespace {
 uint64_t now() {
     return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
+}
+ThemeAccent extractAccentColor(const Image& cover) {
+    ThemeAccent fallback;
+    if (cover.width <= 0 || cover.height <= 0 || cover.pixels.size() < size_t(cover.width)*size_t(cover.height)) return fallback;
+    struct Bin { double weight = 0, red = 0, green = 0, blue = 0; };
+    std::array<Bin, 12> bins{};
+    for (int y = 0; y < 16; ++y) for (int x = 0; x < 16; ++x) {
+        const int px = std::min(cover.width-1, cover.width*(2+x*12/15)/16);
+        const int py = std::min(cover.height-1, cover.height*(2+y*12/15)/16);
+        const auto color = cover.pixels[size_t(py)*cover.width+px];
+        if ((color >> 24) < 128) continue;
+        const double r = ((color >> 16)&255)/255.0, g = ((color >> 8)&255)/255.0, b = (color&255)/255.0;
+        const double hi = std::max({r,g,b}), lo = std::min({r,g,b}), delta = hi-lo;
+        if (hi < .12 || lo > .90 || delta < .16 || hi == 0) continue;
+        const double saturation = delta/hi;
+        if (saturation < .22) continue;
+        double hue = hi == r ? std::fmod((g-b)/delta+6.0,6.0) : hi == g ? (b-r)/delta+2.0 : (r-g)/delta+4.0;
+        const auto index = std::min(11, int(hue*2));
+        auto& bin = bins[size_t(index)]; const double weight = saturation*(.5+hi*.5);
+        bin.weight += weight; bin.red += r*weight; bin.green += g*weight; bin.blue += b*weight;
+    }
+    const auto best = std::max_element(bins.begin(), bins.end(), [](const Bin& a, const Bin& b){ return a.weight < b.weight; });
+    if (best == bins.end() || best->weight < .2) return fallback;
+    const double r=best->red/best->weight,g=best->green/best->weight,b=best->blue/best->weight;
+    const double hi=std::max({r,g,b}), lo=std::min({r,g,b}), delta=hi-lo;
+    if (delta < .001) return fallback;
+    double hue = hi==r ? std::fmod((g-b)/delta+6.0,6.0) : hi==g ? (b-r)/delta+2.0 : (r-g)/delta+4.0;
+    auto hsl = [hue](double lightness) -> Color {
+        const double sat=.75, chroma=(1-std::abs(2*lightness-1))*sat;
+        const double z=chroma*(1-std::abs(std::fmod(hue,2.0)-1)), m=lightness-chroma/2;
+        double rr=0,gg=0,bb=0;
+        if(hue<1){rr=chroma;gg=z;}else if(hue<2){rr=z;gg=chroma;}else if(hue<3){gg=chroma;bb=z;}
+        else if(hue<4){gg=z;bb=chroma;}else if(hue<5){rr=z;bb=chroma;}else{rr=chroma;bb=z;}
+        return (uint32_t(std::round((rr+m)*255))<<16)|(uint32_t(std::round((gg+m)*255))<<8)|uint32_t(std::round((bb+m)*255));
+    };
+    ThemeAccent out; out.glow=hsl(.25); out.border=hsl(.56);
+    auto linear=[](double c){c/=255;return c<=.04045 ? c/12.92 : std::pow((c+.055)/1.055,2.4);};
+    auto luminance=[&](Color color){ return .2126*linear((color>>16)&255)+.7152*linear((color>>8)&255)+.0722*linear(color&255); };
+    const double background = luminance(0x101828);
+    double lightness = .60;
+    out.primary = hsl(lightness);
+    while ((luminance(out.primary)+.05)/(background+.05) < 4.5 && lightness < .80) {
+        lightness += .02; out.primary = hsl(lightness);
+    }
+    const double l = luminance(out.primary);
+    out.onPrimary = (l+.05)/.05 >= 1.05/(l+.05) ? 0x000000 : 0xffffff;
+    return out;
 }
 std::string artworkCacheName(const std::string& key) {
     uint64_t hash = 14695981039346656037ULL;
@@ -75,6 +124,16 @@ std::shared_ptr<Image> ArtworkCache::request(const Entry& e, bool priority, bool
     }
     return {};
 }
+ThemeAccent ArtworkCache::accent(const Entry& e, const std::shared_ptr<Image>& cover) {
+    if (!cover) return {};
+    const auto key = e.titleId + "|" + artworkKey(e);
+    std::lock_guard<std::mutex> lock(mutex);
+    auto found = accents.find(key);
+    if (found != accents.end() && found->second.first.lock() == cover) return found->second.second;
+    auto value = extractAccentColor(*cover);
+    if (accents.size() >= 128 && found == accents.end()) accents.erase(accents.begin());
+    accents[key] = {cover, value}; return value;
+}
 std::string ArtworkCache::error(const Entry& e, bool fullSize) {
     std::lock_guard<std::mutex> lock(mutex);
     const auto failure=failed.find(artworkKey(e,fullSize));
@@ -88,12 +147,12 @@ void ArtworkCache::refresh(const Entry& e, bool fullSize) {
     std::lock_guard<std::mutex> lock(mutex);
     std::string key = artworkKey(e,fullSize);
     ++generation; jobs.clear(); queued.clear();
-    images.erase(key); failed.erase(key);
+    images.erase(key); failed.erase(key); accents.clear();
     unlink((directory + "/" + artworkCacheName(key)).c_str());
 }
 void ArtworkCache::clear() {
     std::lock_guard<std::mutex> lock(mutex);
-    ++generation; images.clear(); failed.clear(); jobs.clear(); queued.clear();
+    ++generation; images.clear(); accents.clear(); failed.clear(); jobs.clear(); queued.clear();
     DIR* dir = opendir(directory.c_str());
     if (!dir) return;
     while (dirent* entry = readdir(dir)) {

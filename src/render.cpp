@@ -159,7 +159,11 @@ std::string shortSize(uint64_t bytes) {
     return value;
 }
 }
-Renderer::Renderer(const std::string& assets) : placeholder(loadImage(assets + "/icon.png")), stylePreview(loadImage(assets + "/game-page-styles.png", 1920)) {}
+Renderer::Renderer(const std::string& assets) : placeholder(loadImage(assets + "/icon.png")), stylePreview(loadImage(assets + "/game-page-styles.png", 1920)) {
+    for (size_t i = 0; i < themePreviews.size(); ++i)
+        try { themePreviews[i] = loadImage(assets + "/theme-preview-" + std::to_string(i) + ".png", 960); }
+        catch (const std::exception&) {}
+}
 void Renderer::panel(Canvas& c, int x, int y, int w, int h, const std::string& title) {
     c.rectangle(0, 0, Canvas::Width, Canvas::Height, 0x020b17, 170);
     c.rounded(x + 10, y + 16, w, h, 20, 0x00040d, 85);
@@ -229,89 +233,104 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             currentBackground = background ? softened(*background) : nullptr;
         }
         const Image& cover = *(poster ? poster : placeholder);
+        const ThemeAccent theme = artwork.accent(coverArtwork(game), poster);
+        const bool glass = style == GamePageStyle::Cinematic;
         const bool library = style == GamePageStyle::Library;
         const bool focusStyle = style == GamePageStyle::Focus;
         const bool dashboard = style == GamePageStyle::Dashboard;
 
-        c.rectangle(0, 0, 1920, 1080, 0x071525);
-        const int heroHeight = dashboard ? 460 : 580;
-        if (currentBackground) c.image(*currentBackground, 0, 0, 1920, heroHeight, 180, true);
-        else c.rectangle(0, 0, 1920, heroHeight, 0x16344d);
-        for (int i = 0; i < 58; ++i)
-            c.rectangle(0, 10*i, 1920, 10, 0x06121f, uint8_t(std::min(250, 95+i*2)));
-
-        // Each style uses its own header and three-column geometry.
-        const int titleX = library ? 315 : focusStyle ? 510 : 75;
-        const int titleY = focusStyle ? 140 : 128;
-        if (library) {
-            c.rounded(78, 70, 190, 195, 10, 0x16344d);
-            c.image(cover, 86, 78, 174, 178);
+        if (glass) {
+            c.rectangle(0, 0, 1920, 1080, 0x080c16);
+            if (currentBackground) c.image(*currentBackground, 0, 0, 1920, 1080, 110, true);
+            c.rectangle(0, 0, 1920, 1080, 0x080c16, 185);
+            for (int i=0; i<5; ++i) c.rounded(400-i*35, -210-i*25, 1000+i*70, 400+i*50, 180, theme.glow, 8);
+        } else if (library) {
+            c.rectangle(0, 0, 1920, 1080, 0x070b12);
+            for (int x=0; x<1920; x+=80) c.rectangle(x, 0, 1, 1080, 0xffffff, 8);
+            for (int y=0; y<1080; y+=80) c.rectangle(0, y, 1920, 1, 0xffffff, 8);
+        } else if (focusStyle) {
+            c.rectangle(0, 0, 1920, 1080, 0x111317);
+            c.image(cover, 0, 0, 630, 960, 255, true);
+            for (int i=0; i<32; ++i) c.rectangle(310+i*10, 0, 10, 960, 0x111317, uint8_t(i*8));
+        } else {
+            c.rectangle(0, 0, 1920, 1080, 0x05070a);
+            for (int i=5; i>0; --i) c.rounded(25-i*25, 280-i*20, 485+i*50, 450+i*40, 220, theme.glow, 9);
         }
+        auto panel = [&](int x, int y, int w, int h) {
+            if (library) {
+                c.chamfered(x, y, w, h, 8, theme.border, 220);
+                c.chamfered(x+1, y+1, w-2, h-2, 7, 0x0d1520, 245);
+                c.rectangle(x+10, y, w-20, 2, theme.primary);
+            } else {
+                const auto edge = glass ? theme.border : dashboard ? 0x56606d : 0x31343b;
+                const auto fill = glass ? 0x101828 : dashboard ? 0x0d1017 : 0x111317;
+                c.rounded(x, y, w, h, glass ? 12 : 8, edge, glass ? 170 : 100);
+                c.rounded(x+1, y+1, w-2, h-2, glass ? 11 : 7, fill, glass ? 194 : 245);
+            }
+        };
+        // Enum values retain their on-disk meaning across releases.
+        const int titleX = focusStyle ? 680 : 510;
+        const int titleY = 130;
         if (focusStyle) {
-            c.rounded(65, 75, 385, 665, 12, 0x10273e);
-            c.image(cover, 78, 88, 360, 480);
-            c.text("BASE GAME", 95, 610, 19, Accent, 330);
+            c.rectangle(0, 850, 630, 80, 0x090b0e, 215);
+            c.text(packageStatus(game) + (game.version.empty() ? "" : "  /  v" + game.version), 55, 900, 22, White, 530);
+        } else {
+            panel(65, 75, 385, 665);
+            if (glass) c.imageRounded(cover, 78, 88, 360, 480, 12);
+            else c.image(cover, 78, 88, 360, 480);
+            c.text(library ? "BASE STATUS" : "BASE GAME", 95, 610, 19, theme.primary, 330);
             c.text(packageStatus(game), 95, 647, 24, White, 330);
             c.text(game.version.empty() ? "Version unknown" : "Version " + game.version, 95, 686, 21, Muted, 330);
+            if (library) c.text(game.titleId, 95, 721, 19, Muted, 330);
         }
-        c.text(game.name, titleX, titleY, 48, White, 1330);
+        c.boldText(game.name, titleX, titleY, 48, White, 1330);
         const auto genres = joinedNames(displayCategories(game));
         c.text((genres.empty() ? "Game" : genres) + "   /   " + game.titleId,
                titleX, titleY+43, 22, Muted, 1260);
         stars(c, unsigned(std::round(displayRating(game))), titleX, titleY+60, 20);
         c.text(ratingText(game), titleX+135, titleY+82, 19, White, 520);
 
-        const int tabX = focusStyle ? 500 : library ? 305 : 75;
-        const int tabY = dashboard ? 305 : focusStyle ? 270 : library ? 285 : 285;
+        const int tabX = focusStyle ? 675 : 500;
+        const int tabY = 260;
         const int tabWidth = focusStyle ? 150 : 190;
         size_t updateCount = 0, dlcCount = 0;
         for (auto index : relatedPackages(ui.available, game.titleId)) {
             const auto kind = packageKind(ui.available[index]);
             if (kind == 1) ++updateCount; else if (kind == 2) ++dlcCount;
         }
-        const std::string tabs[] = {"DETAILS", "UPDATES (" + std::to_string(updateCount) + ")",
-                                    "DLC (" + std::to_string(dlcCount) + ")", "MEDIA", "ALL INFO"};
+        const std::string tabs[] = {"i  DETAILS", "v  UPDATES (" + std::to_string(updateCount) + ")",
+                                    "+  DLC (" + std::to_string(dlcCount) + ")", ">  MEDIA", "ALL INFO"};
         for (size_t i = 0; i < 5; ++i) {
             const int x = tabX + int(i) * (tabWidth+12);
             if (i == ui.gameTab) {
-                c.rounded(x, tabY, tabWidth, 48, 8, 0x187ec0, 245);
-                c.rectangle(x, tabY+47, tabWidth, 3, 0x7ae5e0);
+                if (!focusStyle) c.rounded(x, tabY, tabWidth, 48, 24, theme.primary, dashboard ? 200 : 245);
+                c.rectangle(x, tabY+47, tabWidth, 3, theme.primary);
             }
-            c.text(tabs[i], x+12, tabY+33, focusStyle ? 18 : 20, i == ui.gameTab ? White : 0xb7d0e0, tabWidth-20);
+            c.text(tabs[i], x+12, tabY+33, focusStyle ? 18 : 20,
+                   i == ui.gameTab ? (focusStyle ? theme.primary : theme.onPrimary) : 0xb7d0e0, tabWidth-20);
         }
 
-        const int top = dashboard ? 390 : focusStyle ? 365 : 385;
-        const int listX = dashboard ? 510 : focusStyle ? 500 : 75;
-        const int listW = dashboard ? 620 : focusStyle ? 750 : 1060;
-        const int infoX = dashboard ? 1180 : focusStyle ? 1310 : 1200;
-        const int infoW = dashboard ? 650 : focusStyle ? 520 : 640;
+        const int top = 365;
+        const int listX = focusStyle ? 675 : 500;
+        const int listW = focusStyle ? 670 : 750;
+        const int infoX = focusStyle ? 1385 : 1290;
+        const int infoW = focusStyle ? 455 : 550;
         const int cardH = 500;
-        if (dashboard) {
-            c.rounded(75, top, 390, cardH, 14, 0x112a43, 245);
-            c.image(cover, 90, top+15, 360, 340);
-            c.rounded(90, top+375, 360, 82, 9, 0x1a3b59);
-            c.text("BASE GAME", 110, top+408, 18, Accent, 320);
-            c.text(packageStatus(game), 110, top+442, 23, White, 320);
-            c.rounded(listX, top, listW, cardH, 14, 0x112a43, 245);
-            c.rounded(infoX, top, infoW, cardH, 14, 0x112a43, 245);
-        } else if (library) {
-            c.rounded(infoX, top-65, infoW, cardH+65, 14, 0x112a43, 245);
-        } else if (focusStyle) {
-            c.rectangle(infoX-25, top, 2, cardH, 0x64859a, 150);
-        } else {
-            c.rectangle(infoX-25, top, 2, cardH, 0x64859a, 150);
-        }
+        if (!focusStyle) {
+            panel(listX, top, listW, cardH);
+            panel(infoX, top, infoW, cardH);
+        } else c.rectangle(infoX-24, top, 1, cardH, theme.border, 150);
 
-        const int padding = dashboard ? 20 : 10;
+        const int padding = 20;
         const int rowsX = listX + padding, rowsW = listW - 2*padding;
         if (ui.gameTab == 4) {
             const auto rows = ui.detailRows();
             ui.detailScroll = std::min(ui.detailScroll, rows.size() > 9 ? rows.size() - 9 : size_t(0));
             for (size_t i = ui.detailScroll; i < std::min(rows.size(), ui.detailScroll+9); ++i) {
                 int y = top+55 + int(i-ui.detailScroll)*43;
-                if (i == ui.detailIndex) c.rounded(rowsX, y-28, rowsW, 37, 6, Blue, 180);
+                if (i == ui.detailIndex) c.rounded(rowsX, y-28, rowsW, 37, 6, theme.glow, 200);
                 c.text((rows[i].key.empty() ? "" : rows[i].key + ": ") + rows[i].value, rowsX+12, y, 22,
-                       rows[i].action ? Accent : White, rowsW-24);
+                       rows[i].action ? theme.primary : White, rowsW-24);
             }
         } else if (ui.gameTab == 3) {
             c.text("Screenshots & videos", rowsX+12, top+52, 28, White, rowsW-24);
@@ -323,13 +342,13 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         } else {
             const auto packages = ui.gamePackages();
             if (ui.gameTab == 0) {
-                c.text("SYNOPSIS", rowsX+12, top+45, 20, Accent, rowsW-24);
+                c.text("SYNOPSIS", rowsX+12, top+45, 20, theme.primary, rowsW-24);
                 const auto synopsis = displayDescription(game);
                 wrapped(c, synopsis.empty() ? "No synopsis available." : synopsis, rowsX+12, top+85,
                         rowsW-24, 23, 4, White);
-                c.text("GENRE", rowsX+12, top+247, 17, Accent, 180);
+                c.text("GENRE", rowsX+12, top+247, 17, theme.primary, 180);
                 c.text(genres.empty() ? "Unknown" : genres, rowsX+12, top+278, 22, White, rowsW-24);
-                c.text("DEVELOPER", rowsX+12, top+318, 17, Accent, 200);
+                c.text("DEVELOPER", rowsX+12, top+318, 17, theme.primary, 200);
                 c.text(game.igdb.developers.empty() ? "Unknown" : joinedNames(game.igdb.developers),
                        rowsX+12, top+350, 22, White, rowsW-24);
             } else c.text(ui.gameTab == 1 ? "Available updates" : "Available add-ons", rowsX+12, top+48, 28, White, rowsW-24);
@@ -342,8 +361,18 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     const auto& item = ui.available[packages[i]];
                     const int y = listY + int(i-start)*55;
                     const bool selectedRow = i == ui.gamePackageIndex;
-                    c.rounded(rowsX, y-32, rowsW, 49, 8, selectedRow ? 0x4abde9 : 0x28455d, selectedRow ? 255 : 180);
-                    c.rounded(rowsX+2, y-30, rowsW-4, 45, 7, selectedRow ? 0x176ba6 : 0x102b42, 255);
+                    if (focusStyle) {
+                        if (selectedRow) c.rectangle(rowsX, y-29, 3, 40, theme.primary);
+                        c.rectangle(rowsX+10, y+15, rowsW-20, 1, 0x60656c, 90);
+                    } else if (library) {
+                        c.chamfered(rowsX, y-32, rowsW, 49, 8, selectedRow ? theme.border : 0x384657, selectedRow ? 255 : 130);
+                        c.chamfered(rowsX+2, y-30, rowsW-4, 45, 6, 0x101925, 255);
+                        if (selectedRow) c.rectangle(rowsX+3, y-25, 3, 35, theme.primary);
+                    } else {
+                        c.rounded(rowsX, y-32, rowsW, 49, 9, selectedRow ? theme.border : 0x344354, selectedRow ? 230 : 100);
+                        c.rounded(rowsX+2, y-30, rowsW-4, 45, 7, selectedRow ? theme.glow : 0x101721, 235);
+                        if (selectedRow && dashboard) c.rectangle(rowsX+3, y-24, 3, 34, theme.primary);
+                    }
                     std::string badge;
                     const auto* job = findJob(ui.downloads, item.url);
                     if (job && job->stage == QueueStage::Ready) badge = "Downloaded";
@@ -351,18 +380,20 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     else if (item.installed) badge = "Installed";
                     else if (newerUpdate(item)) badge = "Newer";
                     else badge = "Available";
+                    if (dashboard && badge == "Newer") badge = "* Newer";
+                    else if (dashboard && badge == "Downloaded") badge = "+ Ready";
                     const int badgeWidth = 150;
                     c.rounded(rowsX+rowsW-badgeWidth-10, y-23, badgeWidth, 31, 6, selectedRow ? 0x235b78 : 0x213c50);
-                    c.text(badge, rowsX+rowsW-badgeWidth, y-1, 17, selectedRow ? White : Accent, badgeWidth-18);
+                    c.text(badge, rowsX+rowsW-badgeWidth, y-1, 17, selectedRow ? White : theme.primary, badgeWidth-18);
                     c.text(packageKindName(item) + (item.version.empty() ? "" : "  " + item.version) + "   " + shortSize(item.size),
                            rowsX+15, y, 22, White, rowsW-badgeWidth-40);
                 }
             }
         }
 
-        const int infoTextX = infoX + (dashboard || library ? 30 : 10);
-        const int infoTextW = infoW - (dashboard || library ? 60 : 20);
-        c.text(ui.gameTab < 3 ? "SELECTED PACKAGE" : "GAME INFO", infoTextX, top+48, 20, Accent, infoTextW);
+        const int infoTextX = infoX + (focusStyle ? 10 : 30);
+        const int infoTextW = infoW - (focusStyle ? 20 : 60);
+        c.text(ui.gameTab < 3 ? "SELECTED PACKAGE" : "GAME INFO", infoTextX, top+48, 20, theme.primary, infoTextW);
         if (ui.gameTab < 3) {
             const auto packages = ui.gamePackages();
             if (!packages.empty()) {
@@ -377,14 +408,32 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     shortSize(drive.freeBytes) + (destination == InstallDestination::External ? " free (external)" : " free (internal)") :
                     std::string("free space unknown");
                 c.text(shortSize(item.size) + "  /  " + free, infoTextX, top+205, 21, White, infoTextW);
+                const int barY = top+218, barWidth = infoTextW;
+                const bool known = ui.storageChecked && drive.available && drive.sizeKnown && item.size;
+                const double ratio = known && drive.freeBytes ? std::min(1.0, double(item.size)/double(drive.freeBytes)) : 0;
+                if (library) {
+                    for (int segment=0; segment<12; ++segment)
+                        c.rectangle(infoTextX+segment*(barWidth/12), barY, barWidth/12-3, 6,
+                                    known && double(segment)/12 < ratio ? theme.primary : 0x334456);
+                } else {
+                    c.rounded(infoTextX, barY, barWidth, 6, 3, 0x334456);
+                    if (known) c.rounded(infoTextX, barY, std::max(3,int(barWidth*ratio)), 6, 3, theme.primary);
+                }
                 if (!item.minFirmware.empty()) c.text("Min FW  " + item.minFirmware, infoTextX, top+249, 21, Muted, infoTextW);
-                c.text(packageStatus(item), infoTextX, top+288, 20, Accent, infoTextW);
+                c.text(packageStatus(item), infoTextX, top+288, 20, theme.primary, infoTextW);
                 const auto check=installationRequirements(item,ui.installed);
                 if (!check.blockers.empty()) wrapped(c, check.blockers.front(), infoTextX, top+323, infoTextW, 18, 2, White);
                 const int buttonY = top+405;
-                c.rounded(infoTextX, buttonY, infoTextW, 62, 9, check.blockers.empty() ? 0x157cbd : 0x384957, 245);
-                buttonIcon(c, Button::Cross, infoTextX+13, buttonY+40, 36);
-                c.text(check.blockers.empty() ? "Review & add to queue" : "Base game required", infoTextX+62, buttonY+39, 20, White, infoTextW-75);
+                const auto buttonColor = check.blockers.empty() ? theme.primary : 0x384957;
+                if (library) c.chamfered(infoTextX, buttonY, infoTextW, 62, 8, buttonColor);
+                else c.rounded(infoTextX, buttonY, infoTextW, 62, focusStyle ? 8 : 31, buttonColor);
+                const auto labelColor = check.blockers.empty() ? theme.onPrimary : White;
+                for (int d=0; d<18; ++d) {
+                    c.rectangle(infoTextX+23+d, buttonY+22+d, 2, 2, labelColor);
+                    c.rectangle(infoTextX+23+d, buttonY+39-d, 2, 2, labelColor);
+                }
+                c.text(check.blockers.empty() ? (library ? "QUEUE INSTALL" : "Review & add to queue") : "Requirements not met",
+                       infoTextX+60, buttonY+40, 20, labelColor, infoTextW-72);
             }
         } else {
             c.text(ratingText(game), infoTextX, top+105, 25, White, infoTextW);
@@ -397,8 +446,9 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             }
         }
         c.text(ui.featureNotice, 75, 930, 21, Accent, 1750);
-        c.rectangle(70, 965, 1780, 1, 0x638aad, 100);
-        hints(c, 75, 1020, {{Button::Cross,ui.gameTab == 3 ? "Open media" : ui.gameTab == 4 ? "Expand" : "Install selected"}, {Button::Circle,"Back"}, {Button::L1,"Tabs"}}, 23);
+        c.rectangle(70, 965, 1780, 1, library ? theme.border : 0x638aad, 100);
+        if (dashboard) c.rounded(65, 980, 1780, 72, 30, 0x0d1017, 245);
+        hints(c, 75, 1020, {{Button::Cross,ui.gameTab == 3 ? "Open media" : ui.gameTab == 4 ? "Expand" : "Install selected"}, {Button::Triangle,"Queue"}, {Button::Circle,"Back"}, {Button::L1,"Tabs"}}, 23);
         return;
     }
     if (ui.settings.layout == Layout::Summary && selected) {
@@ -533,14 +583,17 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             hints(c, 570, 862, {{Button::Cross, "Select"}, {Button::Circle, "Back"}}); break;
         case Screen::GameStyle: {
             panel(c, 200, 80, 1520, 920, "Game page style");
-            const char* names[] = {"01  Cinematic", "02  Library", "03  Focus", "04  Dashboard"};
+            const char* names[] = {"01  Cinematic Glassmorphism", "02  Tactical Cyber-HUD", "03  Editorial Minimalist", "04  Adaptive OLED Glow"};
             for (size_t i = 0; i < 4; ++i) {
                 const int y = 265 + int(i) * 100;
                 if (i == ui.gameStyleIndex) c.rounded(245, y-37, 400, 65, 9, Blue, 220);
-                c.text(names[i], 265, y+5, 28, White, 355);
+                c.text(names[i], 265, y+5, 22, White, 355);
                 if (i == static_cast<size_t>(ui.draft.gamePageStyle)) c.text("Selected", 265, y+30, 17, Accent, 300);
             }
-            if (stylePreview) {
+            if (themePreviews[ui.gameStyleIndex]) {
+                c.rounded(690, 195, 950, 542, 10, 0x42627a);
+                c.image(*themePreviews[ui.gameStyleIndex], 700, 205, 930, 522);
+            } else if (stylePreview) {
                 c.image(*stylePreview, 700, 205, 930, 522);
                 const int x = 700 + int(ui.gameStyleIndex % 2) * 465;
                 const int y = 205 + int(ui.gameStyleIndex / 2) * 261;
