@@ -1,13 +1,227 @@
 #include "video_player.hpp"
+#include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <string>
+#include <vector>
 
 #ifndef PSGI_HOST
+#include <arpa/inet.h>
+#include <netdb.h>
+#include <netinet/in.h>
 #include <orbis/libkernel.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <unistd.h>
 
 namespace {
+struct HttpRangeReader {
+    std::string host;
+    std::string port = "80";
+    std::string path = "/";
+    uint64_t totalSize = 0;
+    bool opened = false;
+
+    static constexpr size_t CacheSize = 256 * 1024;
+    std::vector<uint8_t> cache;
+    uint64_t cacheStart = 0;
+
+    static bool parseUrl(const std::string& url, std::string& host, std::string& port, std::string& path) {
+        if (url.rfind("http://", 0) != 0) return false;
+        const size_t start = 7;
+        const size_t slash = url.find('/', start);
+        const std::string hostPort = slash == std::string::npos ? url.substr(start) : url.substr(start, slash - start);
+        path = slash == std::string::npos ? "/" : url.substr(slash);
+        if (hostPort.empty()) return false;
+        const size_t colon = hostPort.rfind(':');
+        if (colon != std::string::npos) {
+            host = hostPort.substr(0, colon);
+            port = hostPort.substr(colon + 1);
+        } else {
+            host = hostPort;
+            port = "80";
+        }
+        return !host.empty() && !port.empty();
+    }
+
+    int connectTcp() const {
+        struct addrinfo hints{};
+        hints.ai_family = AF_INET;
+        hints.ai_socktype = SOCK_STREAM;
+        struct addrinfo* res = nullptr;
+        if (getaddrinfo(host.c_str(), port.c_str(), &hints, &res) != 0 || !res) return -1;
+        int fd = -1;
+        for (auto* p = res; p; p = p->ai_next) {
+            fd = socket(p->ai_family, p->ai_socktype, p->ai_protocol);
+            if (fd < 0) continue;
+            struct timeval tv{};
+            tv.tv_sec = 15;
+            tv.tv_usec = 0;
+            setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+            setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+            if (connect(fd, p->ai_addr, p->ai_addrlen) == 0) break;
+            ::close(fd);
+            fd = -1;
+        }
+        freeaddrinfo(res);
+        return fd;
+    }
+
+    static bool sendAll(int fd, const char* data, size_t len) {
+        size_t sent = 0;
+        while (sent < len) {
+            const ssize_t n = send(fd, data + sent, len - sent, 0);
+            if (n <= 0) return false;
+            sent += static_cast<size_t>(n);
+        }
+        return true;
+    }
+
+    static int readHeaders(int fd, std::string& headers, std::string& leftover) {
+        headers.clear();
+        leftover.clear();
+        char buf[1024];
+        while (headers.size() < 16384) {
+            const ssize_t n = recv(fd, buf, sizeof(buf), 0);
+            if (n <= 0) return -1;
+            headers.append(buf, static_cast<size_t>(n));
+            const size_t sep = headers.find("\r\n\r\n");
+            if (sep != std::string::npos) {
+                leftover = headers.substr(sep + 4);
+                headers.resize(sep);
+                return 0;
+            }
+        }
+        return -1;
+    }
+
+    static int parseStatus(const std::string& headers) {
+        const size_t sp = headers.find(' ');
+        if (sp == std::string::npos) return 0;
+        return std::atoi(headers.c_str() + sp + 1);
+    }
+
+    static uint64_t parseHeaderUint64(const std::string& headers, const char* name) {
+        std::string low = headers;
+        std::string key = name;
+        std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+        std::transform(key.begin(), key.end(), key.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+        size_t pos = low.find(key);
+        while (pos != std::string::npos) {
+            if (pos == 0 || low[pos - 1] == '\n') {
+                size_t valStart = pos + key.size();
+                while (valStart < low.size() && (low[valStart] == ' ' || low[valStart] == '\t')) ++valStart;
+                return std::strtoull(headers.c_str() + valStart, nullptr, 10);
+            }
+            pos = low.find(key, pos + 1);
+        }
+        return 0;
+    }
+
+    int openUrl(const char* url) {
+        closeUrl();
+        if (!url || !parseUrl(url, host, port, path)) return -1;
+        const int fd = connectTcp();
+        if (fd < 0) return -1;
+        const std::string req = "HEAD " + path + " HTTP/1.1\r\nHost: " + host + ":" + port +
+                                "\r\nUser-Agent: Playarr-PS4\r\nConnection: close\r\n\r\n";
+        std::string headers, leftover;
+        const bool ok = sendAll(fd, req.data(), req.size()) && readHeaders(fd, headers, leftover) == 0;
+        ::close(fd);
+        if (!ok) return -1;
+        const int st = parseStatus(headers);
+        if (st < 200 || st >= 300) return -1;
+        totalSize = parseHeaderUint64(headers, "content-length:");
+        if (totalSize == 0) return -1;
+        opened = true;
+        return 0;
+    }
+
+    void closeUrl() {
+        opened = false;
+        totalSize = 0;
+        cache.clear();
+        cacheStart = 0;
+    }
+
+    int fetchRange(uint64_t offset, size_t want, std::vector<uint8_t>& out) {
+        out.clear();
+        if (!opened || offset >= totalSize || want == 0) return 0;
+        const uint64_t end = std::min<uint64_t>(totalSize - 1, offset + want - 1);
+        const int fd = connectTcp();
+        if (fd < 0) return -1;
+        char reqBuf[768];
+        const int reqLen = std::snprintf(reqBuf, sizeof(reqBuf),
+                                         "GET %s HTTP/1.1\r\nHost: %s:%s\r\nUser-Agent: Playarr-PS4\r\nRange: bytes=%llu-%llu\r\nConnection: close\r\n\r\n",
+                                         path.c_str(), host.c_str(), port.c_str(),
+                                         static_cast<unsigned long long>(offset),
+                                         static_cast<unsigned long long>(end));
+        if (reqLen <= 0 || reqLen >= int(sizeof(reqBuf))) { ::close(fd); return -1; }
+        std::string headers, leftover;
+        if (!sendAll(fd, reqBuf, static_cast<size_t>(reqLen)) || readHeaders(fd, headers, leftover) != 0) {
+            ::close(fd);
+            return -1;
+        }
+        const int st = parseStatus(headers);
+        if (st != 206 && st != 200) { ::close(fd); return -1; }
+        const size_t expected = static_cast<size_t>(end - offset + 1);
+        out.reserve(expected);
+        if (!leftover.empty()) {
+            const size_t take = std::min(expected, leftover.size());
+            out.insert(out.end(), leftover.begin(), leftover.begin() + static_cast<std::ptrdiff_t>(take));
+        }
+        uint8_t buf[16384];
+        while (out.size() < expected) {
+            const size_t remain = expected - out.size();
+            const ssize_t n = recv(fd, buf, std::min(remain, sizeof(buf)), 0);
+            if (n <= 0) break;
+            out.insert(out.end(), buf, buf + n);
+        }
+        ::close(fd);
+        return static_cast<int>(out.size());
+    }
+
+    int readAt(uint8_t* dst, uint64_t offset, uint32_t size) {
+        if (!opened || !dst) return -1;
+        if (offset >= totalSize || size == 0) return 0;
+        const size_t req = std::min<size_t>(size, static_cast<size_t>(totalSize - offset));
+        // Serve from read-ahead cache if completely covered
+        if (!cache.empty() && offset >= cacheStart && offset + req <= cacheStart + cache.size()) {
+            std::memcpy(dst, cache.data() + (offset - cacheStart), req);
+            return static_cast<int>(req);
+        }
+        // For small reads (MP4 box parsing), fill the 256 KiB read-ahead cache
+        if (req < CacheSize) {
+            const size_t want = std::min<size_t>(CacheSize, static_cast<size_t>(totalSize - offset));
+            if (fetchRange(offset, want, cache) <= 0) return -1;
+            cacheStart = offset;
+            const size_t got = std::min(req, cache.size());
+            std::memcpy(dst, cache.data(), got);
+            return static_cast<int>(got);
+        }
+        std::vector<uint8_t> tmp;
+        const int got = fetchRange(offset, req, tmp);
+        if (got <= 0) return got;
+        std::memcpy(dst, tmp.data(), static_cast<size_t>(got));
+        return got;
+    }
+};
+
+HttpRangeReader& rangeReader() {
+    static HttpRangeReader r;
+    return r;
+}
+
+int fileOpen(void*, const char* filename) { return rangeReader().openUrl(filename); }
+int fileClose(void*) { rangeReader().closeUrl(); return 0; }
+int fileReadOffset(void*, uint8_t* buffer, uint64_t position, uint32_t length) {
+    return rangeReader().readAt(buffer, position, length);
+}
+uint64_t fileSize(void*) { return rangeReader().totalSize; }
+
 struct AvPlayerAlloc {
     void* objectPtr;
     void* (*alloc)(void*, uint32_t, uint32_t);
@@ -41,6 +255,7 @@ static_assert(sizeof(AvPlayerAlloc) == 40, "64-bit AvPlayerAlloc");
 static_assert(sizeof(AvPlayerFileReplacement) == 40, "64-bit AvPlayerFileReplacement");
 static_assert(sizeof(AvPlayerEventReplacement) == 16, "64-bit AvPlayerEventReplacement");
 static_assert(sizeof(AvPlayerInitData) == 120, "64-bit AvPlayerInitData");
+
 struct AvPlayerApi {
     int module = -1;
     void* (*init)(AvPlayerInitData*) = nullptr;
@@ -111,6 +326,13 @@ bool NativeVideoPlayer::open(const std::string& streamUrl, std::string& error) {
     init.memoryReplacement.free = avFree;
     init.memoryReplacement.allocTex = avAlloc;
     init.memoryReplacement.freeTex = avFree;
+    // Use HTTP Range fileReplacement for instant streaming without downloading the whole MP4.
+    if (streamUrl.rfind("http://", 0) == 0) {
+        init.fileReplacement.open = fileOpen;
+        init.fileReplacement.close = fileClose;
+        init.fileReplacement.readOffset = fileReadOffset;
+        init.fileReplacement.size = fileSize;
+    }
     init.numOutputVideoFrameBuffers = 2;
     init.autoStart = true;
     handle = api.init(&init);
@@ -120,14 +342,14 @@ bool NativeVideoPlayer::open(const std::string& streamUrl, std::string& error) {
     }
     const int32_t rc = api.addSource(handle, streamUrl.c_str());
     if (rc < 0) {
-        char buf[64];
-        std::snprintf(buf, sizeof(buf), "sceAvPlayerAddSource failed (0x%08X).", static_cast<unsigned>(rc));
+        char buf[96];
+        std::snprintf(buf, sizeof(buf), "sceAvPlayerAddSource failed (0x%08X, size=%llu).",
+                      static_cast<unsigned>(rc), static_cast<unsigned long long>(rangeReader().totalSize));
         error = buf;
         api.close(handle);
         handle = nullptr;
         return false;
     }
-    // autoStart=true begins playback automatically inside addSource; calling start() again returns 0x806A0002.
     active = true;
     return true;
 #endif
@@ -141,6 +363,7 @@ void NativeVideoPlayer::stop() {
         if (api.close) api.close(handle);
         handle = nullptr;
     }
+    rangeReader().closeUrl();
 #endif
     active = false;
 }
