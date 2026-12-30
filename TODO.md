@@ -1,3 +1,5 @@
+- Verify widescreen artwork, details and media playback on PS4 with a live server.
+
 - Verify game page styles, package navigation and installation guards on PS4 hardware.
 
 - Update existing host tests for the redesigned sidebar, settings sections and automatic saving.

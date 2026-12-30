@@ -92,10 +92,19 @@ void readIgdb(Entry& entry, const std::string& json) {
         data.userRating=score->valuedouble; data.userRatingKnown=true;
     }
     const auto* count=get(users,"count");if(cJSON_IsNumber(count)&&count->valuedouble>0&&count->valuedouble<=9007199254740991.0)data.ratingCount=uint64_t(count->valuedouble);
-    const auto* media=get(root.get(),"media");auto* shots=get(media,"screenshots");if(!shots)shots=get(root.get(),"screenshots");
+    const auto* media=get(root.get(),"media");
+    const auto* cover = get(media,"cover");
+    data.cover = mediaUrl(field(cover,"url"));
+    data.coverThumbnail = mediaUrl(field(cover,"thumbnail_url"));
+    const auto* artworks = get(media,"artworks");
+    if (cJSON_IsArray(artworks)) for (auto* item = artworks->child; item; item = item->next) {
+        data.backdrop = mediaUrl(field(item,"url")); if (!data.backdrop.empty()) break;
+    }
+    auto* shots=get(media,"screenshots");if(!shots)shots=get(root.get(),"screenshots");
     if(cJSON_IsArray(shots))for(auto* shot=shots->child;shot&&data.screenshots.size()<32;shot=shot->next){
         auto url=mediaUrl(field(shot,"url"));if(!url.empty())data.screenshots.push_back({"Screenshot "+std::to_string(data.screenshots.size()+1),url});
     }
+    if (data.backdrop.empty() && !data.screenshots.empty()) data.backdrop = data.screenshots.front().url;
     const auto* videos=get(root.get(),"videos");
     if(cJSON_IsArray(videos))for(auto* video=videos->child;video&&data.videos.size()<32;video=video->next){
         auto url=mediaUrl(field(video,"url"));const auto id=field(video,"video_id");

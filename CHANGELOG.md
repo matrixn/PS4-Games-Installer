@@ -1,3 +1,5 @@
+- Refreshed game pages with rich metadata, artwork, synopsis and media, and improved Summary artwork selection.
+
 - Added full-screen game pages, update/DLC tabs, package selection and four selectable presentation styles.
 
 - Moved settings into a dedicated sidebar page with sections and automatic saving.

@@ -52,6 +52,9 @@ void capture(App& app, Renderer& renderer, Canvas& canvas) {
     ui.settings.gamePageStyle = GamePageStyle::Focus; shot("104-game-page-focus");
     ui.settings.gamePageStyle = GamePageStyle::Dashboard; shot("105-game-page-dashboard");
     ui.settings.gamePageStyle = GamePageStyle::Cinematic;
+    ui.gameTab = 0; shot("106-game-page-synopsis");
+    ui.gameTab = 3; shot("107-game-page-media");
+    ui.gameTab = 4; ui.pending = ui.gameEntry; shot("108-game-page-all-info");
     ui.screen = Screen::Storage; shot("13-storage-available");
     ui.storage.external = {}; shot("14-storage-unavailable");
     ui.screen = Screen::Keyboard; ui.keyboardText = ui.draft.sources[0].url; shot("07-url-editor");

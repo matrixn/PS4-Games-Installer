@@ -5,7 +5,8 @@
 
 namespace psgi {
 void Ui::openGamePage(const Entry& entry) {
-    gameEntry = entry; gameTab = 0;
+    gameEntry = entry; pending = entry; gameTab = 0;
+    detailsExpanded = technicalExpanded = false; detailIndex = detailScroll = 0;
     gamePackageIndex = 0; featureNotice.clear(); screen = Screen::GamePage;
 }
 std::vector<size_t> Ui::gamePackages() const {
@@ -80,8 +81,32 @@ bool Ui::handleDetails(Button button) {
     if (screen == Screen::GamePage) {
         if (button == Button::Circle) { screen = Screen::Dashboard; return true; }
         if (button == Button::L1 || button == Button::R1) {
-            gameTab = (gameTab + (button == Button::L1 ? 2 : 1)) % 3;
-            gamePackageIndex = 0; featureNotice.clear(); return true;
+            gameTab = (gameTab + (button == Button::L1 ? 4 : 1)) % 5;
+            gamePackageIndex = detailIndex = detailScroll = 0; pending = gameEntry; featureNotice.clear(); return true;
+        }
+        if (gameTab == 3) {
+            const size_t count = gameEntry.igdb.screenshots.size() + gameEntry.igdb.videos.size();
+            moveMenuSelection(button, gamePackageIndex, count);
+            if (button == Button::Cross && count) {
+                pending = gameEntry; mediaReturn = Screen::GamePage;
+                const auto shots = gameEntry.igdb.screenshots.size();
+                if (gamePackageIndex < shots) { mediaIndex = gamePackageIndex; screen = Screen::Screenshots; }
+                else { mediaIndex = gamePackageIndex - shots; screen = Screen::Videos; }
+            }
+            return true;
+        }
+        if (gameTab == 4) {
+            pending = gameEntry;
+            const auto rows = detailRows(); moveMenuSelection(button, detailIndex, rows.size());
+            if (button == Button::Cross && !rows.empty()) {
+                const auto action = rows[detailIndex].action;
+                if (action == 1) detailsExpanded = !detailsExpanded;
+                else if (action == 2) technicalExpanded = !technicalExpanded;
+                else if (action == 3 || action == 4) { mediaReturn = Screen::GamePage; mediaIndex = 0; screen = action == 3 ? Screen::Screenshots : Screen::Videos; }
+            }
+            if (detailIndex < detailScroll) detailScroll = detailIndex;
+            if (detailIndex >= detailScroll + 9) detailScroll = detailIndex - 8;
+            return true;
         }
         const auto packages = gamePackages();
         moveMenuSelection(button, gamePackageIndex, packages.size());

@@ -1,3 +1,5 @@
+- Added panoramic artwork, cached thumbnail support, synopsis, ratings and media tabs. PS4 validation remains pending.
+
 - PS4 package validated. Existing full host suite still stops on sidebar assertions from the earlier settings redesign.
 - Added four game page styles, style selection previews and package tabs. Hardware validation remains pending.
 

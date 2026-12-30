@@ -1,8 +1,12 @@
 #include "ui.hpp"
+#include "metadata.hpp"
 #include <cassert>
 #include <cstdio>
 using namespace psgi;
 int main() {
+    Entry metadataEntry;
+    readIgdb(metadataEntry, R"({"media":{"cover":{"url":"http://nas/cover.jpg","thumbnail_url":"http://nas/cover-384.jpg"},"artworks":[{"url":"http://nas/hero.jpg"}],"screenshots":[{"url":"http://nas/shot.jpg"}]}})");
+    assert(metadataEntry.igdb.cover == "http://nas/cover.jpg" && metadataEntry.igdb.coverThumbnail == "http://nas/cover-384.jpg" && metadataEntry.igdb.backdrop == "http://nas/hero.jpg");
     Ui ui;
     ui.screen = Screen::Dashboard;
     ui.sidebar = true;
@@ -48,6 +52,13 @@ int main() {
     assert(command.entry.url == "http://nas/update");
     ui.handle(Button::R1); assert(ui.gameTab == 2 && ui.gamePackages().size() == 1);
     ui.handle(Button::Cross); assert(ui.screen == Screen::ConfirmInstall && ui.pending.url == "http://nas/dlc");
+    ui.gameEntry.igdb.screenshots.push_back({"Screenshot 1", "http://nas/shot.jpg"});
+    ui.gameEntry.igdb.videos.push_back({"Trailer", "http://nas/video"});
+    ui.screen = Screen::GamePage; ui.gameTab = 2; ui.handle(Button::R1);
+    assert(ui.gameTab == 3); ui.handle(Button::Cross); assert(ui.screen == Screen::Screenshots);
+    ui.handle(Button::Circle); assert(ui.screen == Screen::GamePage);
+    ui.gamePackageIndex = 1; ui.handle(Button::Cross); assert(ui.screen == Screen::Videos);
+    ui.handle(Button::Circle); ui.handle(Button::R1); assert(ui.gameTab == 4);
     assert(parseSettings(serializeSettings(ui.settings)).gamePageStyle == GamePageStyle::Cinematic);
     for (unsigned i = 0; i < 4; ++i) {
         ui.settings.gamePageStyle = static_cast<GamePageStyle>(i);

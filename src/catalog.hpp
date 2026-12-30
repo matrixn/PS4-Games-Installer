@@ -38,6 +38,7 @@ struct PlayerMode {
 struct RichMetadata {
     std::vector<std::string> genres, themes, publishers, developers, gameModes;
     std::string summary, storyline, releaseDate;
+    std::string cover, coverThumbnail, backdrop;
     PlayerMode offline, online;
     double userRating = 0;
     bool userRatingKnown = false;
