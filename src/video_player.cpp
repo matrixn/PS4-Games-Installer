@@ -196,7 +196,13 @@ struct HttpRangeReader {
             return -1;
         }
         const int st = parseStatus(headers);
-        if (st != 206 && st != 200) { ::close(fd); return -1; }
+        if (st != 206 && st != 200) {
+            char eb[96];
+            std::snprintf(eb, sizeof(eb), "[vp] range HTTP %d off=%llu", st, static_cast<unsigned long long>(offset));
+            vpLog(eb);
+            ::close(fd);
+            return -1;
+        }
         const size_t expected = static_cast<size_t>(end - offset + 1);
         out.reserve(expected);
         if (!leftover.empty()) {
@@ -229,7 +235,7 @@ struct HttpRangeReader {
         if (req < CacheSize) {
             const size_t want = std::min<size_t>(CacheSize, static_cast<size_t>(totalSize - offset));
             const int f = fetchRangeLocked(offset, want, cache);
-            if (readCalls <= 6) {
+            if (readCalls <= 12 || offset > 0) {
                 char rb[128];
                 std::snprintf(rb, sizeof(rb), "[vp] read#%d off=%llu req=%zu want=%zu got=%d",
                               readCalls, static_cast<unsigned long long>(offset), req, want, f);
@@ -244,7 +250,7 @@ struct HttpRangeReader {
         }
         std::vector<uint8_t> tmp;
         const int got = fetchRangeLocked(offset, req, tmp);
-        if (readCalls <= 6) {
+        if (readCalls <= 12 || offset > 0) {
             char rb[128];
             std::snprintf(rb, sizeof(rb), "[vp] readL#%d off=%llu req=%zu got=%d",
                           readCalls, static_cast<unsigned long long>(offset), req, got);
@@ -351,6 +357,7 @@ struct AvPlayerApi {
     bool (*isActive)(void*) = nullptr;
     bool (*getVideoData)(void*, AvPlayerFrameInfo*) = nullptr;
     bool (*getVideoDataEx)(void*, AvPlayerFrameInfo*) = nullptr;
+    bool (*getAudioData)(void*, AvPlayerFrameInfo*) = nullptr;
 
     template <typename T>
     bool bind(const char* name, T& fn) {
@@ -368,6 +375,7 @@ struct AvPlayerApi {
                         bind("sceAvPlayerIsActive", isActive);
         bind("sceAvPlayerGetVideoData", getVideoData);
         bind("sceAvPlayerGetVideoDataEx", getVideoDataEx);
+        bind("sceAvPlayerGetAudioData", getAudioData);
         return ok;
     }
 };
@@ -505,7 +513,7 @@ bool NativeVideoPlayer::open(const std::string& streamUrl, std::string& error) {
         init.fileReplacement.readOffset = fileReadOffset;
         init.fileReplacement.size = fileSize;
     }
-    init.numOutputVideoFrameBuffers = 2;
+    init.numOutputVideoFrameBuffers = 4;
     init.autoStart = true;
     vpLog("[vp] calling sceAvPlayerInit...");
     handle = api.init(&init);
@@ -551,18 +559,27 @@ bool NativeVideoPlayer::fetchVideoFrame(std::vector<uint32_t>& outRgba, int& out
         vpLog(sb);
     }
     static int pollCount = 0;
+    static uint32_t audioDrained = 0;
+    // Drain audio queue so libSceAvPlayer does not stall waiting for audio consumption.
+    if (api.getAudioData) {
+        AvPlayerFrameInfo ainfo{};
+        for (int i = 0; i < 8 && api.getAudioData(handle, &ainfo); ++i) ++audioDrained;
+    }
     AvPlayerFrameInfo info{};
     bool got = false;
     const bool usedEx = (api.getVideoDataEx != nullptr);
     if (api.getVideoDataEx) got = api.getVideoDataEx(handle, &info);
     else if (api.getVideoData) got = api.getVideoData(handle, &info);
-    if (++pollCount == 60 || (got && !loggedFirstFrame)) {
-        char pb[220];
-        const auto* words = reinterpret_cast<const uint32_t*>(&info);
-        std::snprintf(pb, sizeof(pb), "[vp] poll#%d ex=%d got=%d p=%llx w0=%u w1=%u w2=%u w3=%u w4=%u w5=%u w6=%u w7=%u w8=%u w9=%u",
-                      pollCount, usedEx ? 1 : 0, got ? 1 : 0,
+    ++pollCount;
+    if (pollCount == 15 || pollCount == 60 || pollCount == 120 || pollCount == 240 || (got && !loggedFirstFrame)) {
+        char pb[240];
+        std::snprintf(pb, sizeof(pb), "[vp] poll#%d ex=%d got=%d act=%d aud=%u reads=%d off=%llu rc=%d p=%llx w=%u h=%u err=%s",
+                      pollCount, usedEx ? 1 : 0, got ? 1 : 0, api.isActive ? (api.isActive(handle) ? 1 : 0) : -1,
+                      audioDrained, rangeReader().readCalls,
+                      static_cast<unsigned long long>(rangeReader().lastReadOff),
+                      rangeReader().lastReadRc,
                       static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(info.pData)),
-                      words[6], words[7], words[8], words[9], words[10], words[11], words[12], words[13], words[14], words[15]);
+                      info.video.width, info.video.height, rangeReader().lastErr.c_str());
         vpLog(pb);
     }
     if (!got || !info.pData) return false;
