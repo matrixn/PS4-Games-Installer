@@ -95,7 +95,13 @@ bool Ui::handleDetails(Button button) {
                 pending = gameEntry; mediaReturn = Screen::GamePage;
                 const auto shots = gameEntry.igdb.screenshots.size();
                 if (gamePackageIndex < shots) { mediaIndex = gamePackageIndex; screen = Screen::Screenshots; }
-                else { mediaIndex = gamePackageIndex - shots; screen = Screen::Videos; }
+                else {
+                    mediaIndex = gamePackageIndex - shots;
+                    if (mediaIndex < gameEntry.igdb.videos.size()) {
+                        commands.push_back({CommandType::OpenMedia, {}, mediaIndex, gameEntry.igdb.videos[mediaIndex].url});
+                        featureNotice = "Starting video in-app: " + gameEntry.igdb.videos[mediaIndex].name;
+                    }
+                }
             }
             return true;
         }

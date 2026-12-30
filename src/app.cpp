@@ -968,11 +968,9 @@ void App::tick(double elapsed, Video& video) {
                     const std::string streamUrl = buildServerVideoStreamUrl(feedUrl, command.text);
                     std::string err;
                     if (!streamUrl.empty() && avPlayer.open(streamUrl, err)) {
-                        ui.status = "Playing video in-app via Playarr stream";
+                        ui.featureNotice = ui.status = "Playing video in-app via Playarr stream";
                     } else {
-                        savePosition();
-                        openMediaUrl(command.text);
-                        ui.status = err.empty() ? "Video opened in PS4 browser" : ("In-app failed (" + err + "); opened in browser");
+                        ui.featureNotice = ui.status = err.empty() ? "Invalid YouTube URL or missing server URL" : ("In-app playback error: " + err);
                     }
                     break;
                 }
