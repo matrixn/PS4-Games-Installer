@@ -41,7 +41,7 @@ struct HttpRangeReader {
     int lastReadRc = 0;
     uint64_t lastReadOff = 0;
 
-    static constexpr size_t CacheSize = 256 * 1024;
+    static constexpr size_t CacheSize = 1024 * 1024;
     std::vector<uint8_t> cache;
     std::vector<uint8_t> scratch;
     uint64_t cacheStart = 0;
@@ -381,6 +381,12 @@ std::atomic<bool>& readyFlag() {
 }
 
 void avEventCallback(void*, int32_t eventId, int32_t sourceId, void* eventData) {
+    static int buffCount = 0;
+    if (eventId == 3 || eventId == 5) {
+        if (++buffCount > 6) return;
+    } else {
+        buffCount = 0;
+    }
     char eb[128];
     const uintptr_t dataVal = reinterpret_cast<uintptr_t>(eventData);
     std::snprintf(eb, sizeof(eb), "[vp] EVENT id=%d src=%d data=0x%llx",
@@ -544,16 +550,22 @@ bool NativeVideoPlayer::fetchVideoFrame(std::vector<uint32_t>& outRgba, int& out
         std::snprintf(sb, sizeof(sb), "[vp] start() on READY rc=0x%08X", static_cast<unsigned>(src));
         vpLog(sb);
     }
+    static int pollCount = 0;
     AvPlayerFrameInfo info{};
     bool got = false;
+    const bool usedEx = (api.getVideoDataEx != nullptr);
     if (api.getVideoDataEx) got = api.getVideoDataEx(handle, &info);
     else if (api.getVideoData) got = api.getVideoData(handle, &info);
-    if (!got || !info.pData) {
-        if (got && !loggedFirstFrame) {
-            vpLog("[vp] getVideoData returned true with null pData");
-        }
-        return false;
+    if (++pollCount == 60 || (got && !loggedFirstFrame)) {
+        char pb[220];
+        const auto* words = reinterpret_cast<const uint32_t*>(&info);
+        std::snprintf(pb, sizeof(pb), "[vp] poll#%d ex=%d got=%d p=%llx w0=%u w1=%u w2=%u w3=%u w4=%u w5=%u w6=%u w7=%u w8=%u w9=%u",
+                      pollCount, usedEx ? 1 : 0, got ? 1 : 0,
+                      static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(info.pData)),
+                      words[6], words[7], words[8], words[9], words[10], words[11], words[12], words[13], words[14], words[15]);
+        vpLog(pb);
     }
+    if (!got || !info.pData) return false;
     const uint32_t w = info.video.width;
     const uint32_t h = info.video.height;
     const uint32_t pitch = info.video.pitch ? info.video.pitch : w;
