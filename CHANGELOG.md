@@ -1,18 +1,77 @@
-- Added cover-based accent colors and redesigned the four game-page themes.
-
-- Added configurable status popups and hid the Updates sidebar entry.
-
-- Give each game-page style its own layout matching its preview.
-
-- Refreshed game pages with rich metadata, artwork, synopsis and media, and improved Summary artwork selection.
-
-- Added full-screen game pages, update/DLC tabs, package selection and four selectable presentation styles.
-
-- Moved settings into a dedicated sidebar page with sections and automatic saving.
-
-- Added storage diagnostics and recovery of damaged queues, and improved cache inspection on PS4.
-
 # Changelog
+
+## r50.17
+
+- Include the Playarr PNG icon in the PS4 package, so the header can load the asset introduced in r50.15.
+
+## r50.16
+
+- Add release-year and first-recorded-installed date tags to the Installed and Available game views.
+
+## r50.15
+
+- Add an anti-aliased Playarr PNG icon asset and a soft rotating rainbow glow in the application header.
+- At this revision, the package manifest did not include the new PNG. The renderer falls back to the existing icon when that asset is unavailable.
+
+## r50.14
+
+- Organize Dashboard selections around game genres, including fallback handling for uncategorized titles.
+- Update the Playarr header icon and its rotating rainbow border.
+
+## r50.13
+
+- Add a dedicated Dashboard view at startup with featured titles and genre navigation.
+- Separate Dashboard rendering from Installed and Available lists to avoid overlapping content.
+
+## r50.12
+
+- Unify Playarr naming and labels across the client interface.
+
+## r50.11
+
+- Add Playarr branding, an animated header border, a featured-game slider and top-category navigation.
+
+## r50.10
+
+- Add helpers for selecting Dashboard banner games and top categories.
+
+## r50.9 — local build
+
+- Add four adaptive game-page themes, named Cinematic Glassmorphism, Tactical Cyber-HUD, Editorial Minimalist and Adaptive OLED Glow.
+- Extract and cache an accent color from game cover art, with a fallback for neutral or unavailable covers and contrast-aware text colors.
+- Generate client-rendered screenshots for the theme selector and add a queue shortcut from game pages.
+- The local package manifest identifies r50.9 and matches the source fingerprint at commit 6133ecd. That commit retains r50.8 in revision.json, so the manifest records the build version.
+
+## r50.8
+
+- Give the four game-page styles distinct layouts and add a blurred cover or artwork backdrop, package counts, status badges and a prominent installation action.
+- Show selected-package version, available-space and minimum-firmware information when available.
+- Hide the separate Updates sidebar entry while retaining update and DLC tabs on each game page.
+- Move status messages to configurable temporary pop-ups with six screen positions.
+- Retain the Vintage2000.org attribution in About.
+
+## r50.7
+
+- Display panoramic artwork, cover art, synopsis, ratings and other available metadata on game pages and in Summary view.
+- Add media and extended-information sections, including access to screenshots and videos.
+- Use server-provided cover thumbnails when available and preserve artwork fallbacks.
+
+## r50.6
+
+- Open a full-screen game page with Details, Updates and DLC tabs, package selection and installation confirmation.
+- Add four selectable page layouts and a preview screen in Settings.
+- Require the matching base game to be installed before an update or DLC can be added for installation.
+
+## r50.5
+
+- Move Settings into a dedicated sidebar page with sections and automatic saving.
+- Reorganize library actions and keep game-list controller shortcuts separate from Settings controls.
+
+## r50.4
+
+- Add storage diagnostics and queue recovery from the Storage cleanup page.
+- Preserve damaged queue data and its temporary file before attempting recovery.
+- Update cache-directory inspection for PS4.
 
 ## r50.3
 

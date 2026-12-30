@@ -1,3 +1,5 @@
+- Reconciled changelog entries from r20 through r50.17 against revision history and local package manifests.
+
 - Added cached, contrast-aware cover accents and four adaptive game-page themes. PS4 hardware testing is pending.
 
 - r50.8 package validated and dedicated style, notification, persistence and rendering checks passed. The full host suite still stops at features_test.cpp, which uses the old Options menu indices. PS4 hardware testing remains outstanding.
