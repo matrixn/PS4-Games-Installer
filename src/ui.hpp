@@ -166,6 +166,8 @@ public:
     std::vector<std::string> letterRows() const;
     std::vector<std::string> profileRows() const;
     void pageJump(bool forward);
+    std::vector<size_t> dashboardBannerGames(size_t maxCount = 12) const;
+    std::vector<std::pair<std::string, std::vector<size_t>>> dashboardTopCategories(size_t maxCats = 5, size_t maxGamesPerCat = 5) const;
     bool localDirty() const { return !sameInfo(localDraft, pending.info); }
 };
 std::string layoutName(Layout layout);

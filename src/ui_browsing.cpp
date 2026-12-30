@@ -124,4 +124,45 @@ bool Ui::handleBrowsing(Button b) {
     }
     return false;
 }
+std::vector<size_t> Ui::dashboardBannerGames(size_t maxCount) const {
+    std::map<std::string, std::vector<size_t>> byCategory;
+    const auto& all = entries();
+    for (size_t i = all.size(); i-- > 0;) {
+        if (packageKind(all[i]) != 0) continue;
+        const std::string cat = all[i].category.empty() ? "games" : all[i].category;
+        byCategory[cat].push_back(i);
+    }
+    std::vector<size_t> result;
+    if (byCategory.empty()) return result;
+    for (size_t round = 0; result.size() < maxCount; ++round) {
+        bool added = false;
+        for (const auto& [cat, list] : byCategory) {
+            if (round < list.size()) {
+                result.push_back(list[round]);
+                added = true;
+                if (result.size() >= maxCount) break;
+            }
+        }
+        if (!added) break;
+    }
+    return result;
+}
+std::vector<std::pair<std::string, std::vector<size_t>>> Ui::dashboardTopCategories(size_t maxCats, size_t maxGamesPerCat) const {
+    std::map<std::string, std::vector<size_t>> byCategory;
+    const auto& all = entries();
+    for (size_t i = 0; i < all.size(); ++i) {
+        if (packageKind(all[i]) != 0) continue;
+        const std::string cat = all[i].category.empty() ? "games" : all[i].category;
+        byCategory[cat].push_back(i);
+    }
+    std::vector<std::pair<std::string, std::vector<size_t>>> sorted(byCategory.begin(), byCategory.end());
+    std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) {
+        return a.second.size() > b.second.size();
+    });
+    if (sorted.size() > maxCats) sorted.resize(maxCats);
+    for (auto& [cat, list] : sorted) {
+        if (list.size() > maxGamesPerCat) list.resize(maxGamesPerCat);
+    }
+    return sorted;
+}
 }
