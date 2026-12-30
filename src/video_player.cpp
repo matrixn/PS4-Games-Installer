@@ -1,10 +1,12 @@
 #include "video_player.hpp"
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cstdio>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -373,13 +375,24 @@ AvPlayerApi& avApi() {
     static AvPlayerApi api;
     return api;
 }
+std::atomic<bool>& readyFlag() {
+    static std::atomic<bool> flag{false};
+    return flag;
+}
+
 void avEventCallback(void*, int32_t eventId, int32_t sourceId, void* eventData) {
     char eb[128];
     const uintptr_t dataVal = reinterpret_cast<uintptr_t>(eventData);
     std::snprintf(eb, sizeof(eb), "[vp] EVENT id=%d src=%d data=0x%llx",
                   eventId, sourceId, static_cast<unsigned long long>(dataVal));
     vpLog(eb);
+    // SCE_AVPLAYER_STATE_READY == 1 -> signal main loop to call sceAvPlayerStart()
+    if (eventId == 1) readyFlag().store(true);
 }
+
+struct DirectAlloc { off_t phys; size_t size; bool direct; };
+std::mutex& allocMu() { static std::mutex m; return m; }
+std::map<void*, DirectAlloc>& directAllocs() { static std::map<void*, DirectAlloc> m; return m; }
 
 void* avAlloc(void*, uint32_t align, uint32_t size) {
     if (align < sizeof(void*)) align = sizeof(void*);
@@ -389,13 +402,52 @@ void* avAlloc(void*, uint32_t align, uint32_t size) {
     return rc == 0 ? ptr : nullptr;
 }
 void* avAllocTex(void*, uint32_t align, uint32_t size) {
-    if (align < 256) align = 256;
-    void* ptr = nullptr;
-    const int rc = posix_memalign(&ptr, align, size);
-    char ab[96];
-    std::snprintf(ab, sizeof(ab), "[vp] avAllocTex align=%u size=%u rc=%d", align, size, rc);
+    if (align < 0x4000u) align = 0x4000u;
+    const size_t alignedSize = (size_t(size) + align - 1) & ~(size_t(align) - 1);
+    off_t phys = 0;
+    void* addr = nullptr;
+    const int allocRc = sceKernelAllocateDirectMemory(0, sceKernelGetDirectMemorySize(), alignedSize, align, 0 /*WB_ONION*/, &phys);
+    if (allocRc == 0) {
+        const int mapRc = sceKernelMapDirectMemory(&addr, alignedSize, 0x33 /*CPU_RW|GPU_RW*/, 0, phys, align);
+        if (mapRc == 0 && addr) {
+            std::lock_guard<std::mutex> lock(allocMu());
+            directAllocs()[addr] = {phys, alignedSize, true};
+            char ab[128];
+            std::snprintf(ab, sizeof(ab), "[vp] avAllocTex DMEM align=%u size=%zu addr=0x%llx",
+                          align, alignedSize, static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(addr)));
+            vpLog(ab);
+            return addr;
+        }
+        sceKernelReleaseDirectMemory(phys, alignedSize);
+    }
+    // Fallback to posix_memalign if direct memory unavailable
+    const int rc = posix_memalign(&addr, align, alignedSize);
+    char ab[128];
+    std::snprintf(ab, sizeof(ab), "[vp] avAllocTex fallback align=%u size=%zu allocRc=0x%08X rc=%d",
+                  align, alignedSize, static_cast<unsigned>(allocRc), rc);
     vpLog(ab);
-    return rc == 0 ? ptr : nullptr;
+    if (rc == 0 && addr) {
+        std::lock_guard<std::mutex> lock(allocMu());
+        directAllocs()[addr] = {0, alignedSize, false};
+        return addr;
+    }
+    return nullptr;
+}
+void avFreeTex(void*, void* ptr) {
+    if (!ptr) return;
+    DirectAlloc info{};
+    bool found = false;
+    {
+        std::lock_guard<std::mutex> lock(allocMu());
+        auto it = directAllocs().find(ptr);
+        if (it != directAllocs().end()) { info = it->second; directAllocs().erase(it); found = true; }
+    }
+    if (found && info.direct) {
+        sceKernelMunmap(ptr, info.size);
+        sceKernelReleaseDirectMemory(info.phys, info.size);
+    } else {
+        std::free(ptr);
+    }
 }
 void avFree(void*, void* ptr) { std::free(ptr); }
 }
@@ -434,7 +486,7 @@ bool NativeVideoPlayer::open(const std::string& streamUrl, std::string& error) {
     init.memoryReplacement.alloc = avAlloc;
     init.memoryReplacement.free = avFree;
     init.memoryReplacement.allocTex = avAllocTex;
-    init.memoryReplacement.freeTex = avFree;
+    init.memoryReplacement.freeTex = avFreeTex;
     init.eventReplacement.eventCallback = avEventCallback;
     const bool isHttp = (streamUrl.rfind("http://", 0) == 0);
     if (isHttp) {
@@ -486,11 +538,22 @@ bool NativeVideoPlayer::fetchVideoFrame(std::vector<uint32_t>& outRgba, int& out
 #else
     if (!active || !handle) return false;
     auto& api = avApi();
+    if (readyFlag().exchange(false) && api.start) {
+        const int32_t src = api.start(handle);
+        char sb[64];
+        std::snprintf(sb, sizeof(sb), "[vp] start() on READY rc=0x%08X", static_cast<unsigned>(src));
+        vpLog(sb);
+    }
     AvPlayerFrameInfo info{};
     bool got = false;
     if (api.getVideoDataEx) got = api.getVideoDataEx(handle, &info);
     else if (api.getVideoData) got = api.getVideoData(handle, &info);
-    if (!got || !info.pData) return false;
+    if (!got || !info.pData) {
+        if (got && !loggedFirstFrame) {
+            vpLog("[vp] getVideoData returned true with null pData");
+        }
+        return false;
+    }
     const uint32_t w = info.video.width;
     const uint32_t h = info.video.height;
     const uint32_t pitch = info.video.pitch ? info.video.pitch : w;
@@ -546,6 +609,7 @@ void NativeVideoPlayer::stop() {
     }
     rangeReader().closeUrl();
 #endif
+    readyFlag().store(false);
     loggedFirstFrame = false;
     active = false;
 }
