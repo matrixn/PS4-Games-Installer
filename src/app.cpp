@@ -976,27 +976,29 @@ void App::tick(double elapsed, Video& video) {
                     ui.videoDebugLogs.clear();
                     ui.videoDebugScroll = 0;
                     const std::string feedUrl = ui.settings.sources.empty() ? "" : ui.settings.sources[0].url;
-                    const std::string streamUrl = buildServerVideoStreamUrl(feedUrl, command.text);
+                    const std::string watchUrl = buildServerWatchUrl(feedUrl, command.text);
                     vlog("[video] Requested: " + command.text);
-                    vlog("[video] Proxy URL: " + (streamUrl.empty() ? "(failed)" : streamUrl));
-                    if (streamUrl.empty()) {
+                    vlog("[video] Watch modal URL: " + (watchUrl.empty() ? "(failed)" : watchUrl));
+                    if (watchUrl.empty()) {
                         ui.featureNotice = ui.status = "Invalid YouTube URL or missing Playarr server URL";
                         vlog("[error] Invalid YouTube URL or missing server URL");
                         break;
                     }
-                    ui.featureNotice = ui.status = "Starting instant stream from Playarr...";
-                    vlog("[video] Opening direct stream: " + streamUrl);
-                    worker->start([streamUrl] {
-                        Result res;
-                        res.kind = ResultKind::Maintenance;
-                        std::string err;
-                        if (sharedVideoPlayer().open(streamUrl, err)) {
-                            res.message = "[ok] Streaming video: " + streamUrl;
-                        } else {
-                            res.message = "[error] Stream failed: " + err;
+                    std::string err;
+                    if (sharedVideoPlayer().open(watchUrl, video.userId, err)) {
+                        ui.videoPlaying = true;
+                        ui.featureNotice = ui.status = "Opened Playarr video player modal.";
+                        vlog("[ok] WebBrowserDialog modal opened: " + watchUrl);
+                    } else {
+                        vlog("[warn] WebBrowserDialog failed (" + err + "); opening Playarr HTML5 player");
+                        try {
+                            openMediaUrl(watchUrl);
+                            ui.featureNotice = ui.status = "Opened Playarr HTML5 player.";
+                        } catch (const std::exception& e) {
+                            ui.featureNotice = ui.status = std::string("Video error: ") + e.what();
+                            vlog("[error] " + std::string(e.what()));
                         }
-                        return res;
-                    });
+                    }
                     break;
                 }
                 case CommandType::Launch: {
@@ -1086,19 +1088,10 @@ void App::tick(double elapsed, Video& video) {
         }
     }
     if (sharedVideoPlayer().isActive()) {
-        if (ui.screen != Screen::GamePage || ui.gameTab != 3) {
-            sharedVideoPlayer().stop();
-            ui.videoPlaying = false;
-            ui.videoFrame.clear();
-            ui.videoFrameW = ui.videoFrameH = 0;
-        } else {
-            ui.videoPlaying = true;
-            sharedVideoPlayer().fetchVideoFrame(ui.videoFrame, ui.videoFrameW, ui.videoFrameH);
-        }
+        sharedVideoPlayer().poll();
+        ui.videoPlaying = sharedVideoPlayer().isActive();
     } else if (ui.videoPlaying) {
         ui.videoPlaying = false;
-        ui.videoFrame.clear();
-        ui.videoFrameW = ui.videoFrameH = 0;
     }
     static double lastBannerTick = 0.0;
     const double bannerDt = (lastBannerTick > 0.0 && elapsed >= lastBannerTick) ? std::min(elapsed - lastBannerTick, 0.5) : 0.0;

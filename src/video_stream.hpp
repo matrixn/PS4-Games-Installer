@@ -29,4 +29,13 @@ inline std::string buildServerVideoStreamUrl(const std::string& feedUrl, const s
     const std::string origin = slash == std::string::npos ? feedUrl : feedUrl.substr(0, slash);
     return origin + "/video/play/" + id + ".mp4";
 }
+inline std::string buildServerWatchUrl(const std::string& feedUrl, const std::string& videoUrl) {
+    const std::string id = extractYouTubeId(videoUrl);
+    if (id.empty() || feedUrl.empty()) return {};
+    const auto scheme = feedUrl.find("://");
+    if (scheme == std::string::npos) return {};
+    const auto slash = feedUrl.find('/', scheme + 3);
+    const std::string origin = slash == std::string::npos ? feedUrl : feedUrl.substr(0, slash);
+    return origin + "/watch/" + id;
+}
 }
