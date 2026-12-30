@@ -989,9 +989,8 @@ void App::tick(double elapsed, Video& video) {
                     worker->start([streamUrl] {
                         Result res;
                         res.kind = ResultKind::Maintenance;
-                        static NativeVideoPlayer avPlayer;
                         std::string err;
-                        if (avPlayer.open(streamUrl, err)) {
+                        if (sharedVideoPlayer().open(streamUrl, err)) {
                             res.message = "[ok] Streaming video: " + streamUrl;
                         } else {
                             res.message = "[error] Stream failed: " + err;
@@ -1085,6 +1084,21 @@ void App::tick(double elapsed, Video& video) {
             try { startNextDownload(video.userId); } catch (const std::exception& e) { ui.status = e.what(); log(ui.status); }
             if (!worker->busy() && elapsed - lastLocalScan >= 1200) refresh(false);
         }
+    }
+    if (sharedVideoPlayer().isActive()) {
+        if (ui.screen != Screen::GamePage || ui.gameTab != 3) {
+            sharedVideoPlayer().stop();
+            ui.videoPlaying = false;
+            ui.videoFrame.clear();
+            ui.videoFrameW = ui.videoFrameH = 0;
+        } else {
+            ui.videoPlaying = true;
+            sharedVideoPlayer().fetchVideoFrame(ui.videoFrame, ui.videoFrameW, ui.videoFrameH);
+        }
+    } else if (ui.videoPlaying) {
+        ui.videoPlaying = false;
+        ui.videoFrame.clear();
+        ui.videoFrameW = ui.videoFrameH = 0;
     }
     static double lastBannerTick = 0.0;
     const double bannerDt = (lastBannerTick > 0.0 && elapsed >= lastBannerTick) ? std::min(elapsed - lastBannerTick, 0.5) : 0.0;

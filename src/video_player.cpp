@@ -227,6 +227,12 @@ struct HttpRangeReader {
         if (req < CacheSize) {
             const size_t want = std::min<size_t>(CacheSize, static_cast<size_t>(totalSize - offset));
             const int f = fetchRangeLocked(offset, want, cache);
+            if (readCalls <= 6) {
+                char rb[128];
+                std::snprintf(rb, sizeof(rb), "[vp] read#%d off=%llu req=%zu want=%zu got=%d",
+                              readCalls, static_cast<unsigned long long>(offset), req, want, f);
+                vpLog(rb);
+            }
             if (f <= 0) { lastErr = "range fetch failed at " + std::to_string(offset); lastReadRc = -1; return -1; }
             cacheStart = offset;
             const size_t got = std::min(req, cache.size());
@@ -236,6 +242,12 @@ struct HttpRangeReader {
         }
         std::vector<uint8_t> tmp;
         const int got = fetchRangeLocked(offset, req, tmp);
+        if (readCalls <= 6) {
+            char rb[128];
+            std::snprintf(rb, sizeof(rb), "[vp] readL#%d off=%llu req=%zu got=%d",
+                          readCalls, static_cast<unsigned long long>(offset), req, got);
+            vpLog(rb);
+        }
         if (got <= 0) { lastErr = "large range fetch failed at " + std::to_string(offset); lastReadRc = got; return got; }
         std::memcpy(dst, tmp.data(), static_cast<size_t>(got));
         lastReadRc = got;
@@ -304,6 +316,29 @@ static_assert(sizeof(AvPlayerFileReplacement) == 40, "64-bit AvPlayerFileReplace
 static_assert(sizeof(AvPlayerEventReplacement) == 16, "64-bit AvPlayerEventReplacement");
 static_assert(sizeof(AvPlayerInitData) == 120, "64-bit AvPlayerInitData");
 
+struct AvPlayerVideoInfo {
+    uint32_t width;
+    uint32_t height;
+    float aspectRatio;
+    uint8_t cropLeftOffset;
+    uint8_t cropRightOffset;
+    uint8_t cropTopOffset;
+    uint8_t cropBottomOffset;
+    uint32_t pitch;
+    uint32_t lumaPitch;
+    uint32_t chromaPitch;
+    uint32_t reserved0;
+    uint64_t lumaAddress;
+    uint64_t chromaAddress;
+    uint32_t pad[8];
+};
+struct AvPlayerFrameInfo {
+    uint8_t* pData;
+    uint64_t reserved;
+    uint64_t timeStamp;
+    AvPlayerVideoInfo video;
+};
+
 struct AvPlayerApi {
     int module = -1;
     void* (*init)(AvPlayerInitData*) = nullptr;
@@ -312,6 +347,8 @@ struct AvPlayerApi {
     int32_t (*start)(void*) = nullptr;
     int32_t (*stop)(void*) = nullptr;
     bool (*isActive)(void*) = nullptr;
+    bool (*getVideoData)(void*, AvPlayerFrameInfo*) = nullptr;
+    bool (*getVideoDataEx)(void*, AvPlayerFrameInfo*) = nullptr;
 
     template <typename T>
     bool bind(const char* name, T& fn) {
@@ -321,12 +358,15 @@ struct AvPlayerApi {
         if (module >= 0 && init && close && addSource && start && stop && isActive) return true;
         module = sceKernelLoadStartModule("/system/common/lib/libSceAvPlayer.sprx", 0, nullptr, 0, nullptr, nullptr);
         if (module < 0) return false;
-        return bind("sceAvPlayerInit", init) &&
-               bind("sceAvPlayerClose", close) &&
-               bind("sceAvPlayerAddSource", addSource) &&
-               bind("sceAvPlayerStart", start) &&
-               bind("sceAvPlayerStop", stop) &&
-               bind("sceAvPlayerIsActive", isActive);
+        const bool ok = bind("sceAvPlayerInit", init) &&
+                        bind("sceAvPlayerClose", close) &&
+                        bind("sceAvPlayerAddSource", addSource) &&
+                        bind("sceAvPlayerStart", start) &&
+                        bind("sceAvPlayerStop", stop) &&
+                        bind("sceAvPlayerIsActive", isActive);
+        bind("sceAvPlayerGetVideoData", getVideoData);
+        bind("sceAvPlayerGetVideoDataEx", getVideoDataEx);
+        return ok;
     }
 };
 AvPlayerApi& avApi() {
@@ -419,6 +459,63 @@ bool NativeVideoPlayer::open(const std::string& streamUrl, std::string& error) {
 #endif
 }
 
+bool NativeVideoPlayer::fetchVideoFrame(std::vector<uint32_t>& outRgba, int& outW, int& outH) {
+#ifdef PSGI_HOST
+    (void)outRgba; (void)outW; (void)outH;
+    return false;
+#else
+    if (!active || !handle) return false;
+    auto& api = avApi();
+    AvPlayerFrameInfo info{};
+    bool got = false;
+    if (api.getVideoDataEx) got = api.getVideoDataEx(handle, &info);
+    else if (api.getVideoData) got = api.getVideoData(handle, &info);
+    if (!got || !info.pData) return false;
+    const uint32_t w = info.video.width;
+    const uint32_t h = info.video.height;
+    const uint32_t pitch = info.video.pitch ? info.video.pitch : w;
+    if (!loggedFirstFrame) {
+        loggedFirstFrame = true;
+        char fb[160];
+        std::snprintf(fb, sizeof(fb), "[vp] FIRST FRAME w=%u h=%u pitch=%u lp=%u cp=%u ts=%llu",
+                      w, h, pitch, info.video.lumaPitch, info.video.chromaPitch,
+                      static_cast<unsigned long long>(info.timeStamp));
+        vpLog(fb);
+    }
+    if (w == 0 || h == 0 || w > 1920 || h > 1080) return false;
+    const uint8_t* yPlane = info.pData;
+    const uint32_t yStride = info.video.lumaPitch ? info.video.lumaPitch : pitch;
+    const uint8_t* uvPlane = info.video.chromaAddress ? reinterpret_cast<const uint8_t*>(info.video.chromaAddress)
+                                                      : (yPlane + size_t(h) * yStride);
+    const uint32_t uvStride = info.video.chromaPitch ? info.video.chromaPitch : yStride;
+    outRgba.resize(size_t(w) * h);
+    outW = static_cast<int>(w);
+    outH = static_cast<int>(h);
+    auto clamp8 = [](int v) -> uint32_t { return static_cast<uint32_t>(v < 0 ? 0 : (v > 255 ? 255 : v)); };
+    for (uint32_t row = 0; row < h; ++row) {
+        const uint8_t* yRow = yPlane + size_t(row) * yStride;
+        const uint8_t* uvRow = uvPlane + size_t(row >> 1) * uvStride;
+        uint32_t* dst = outRgba.data() + size_t(row) * w;
+        for (uint32_t col = 0; col < w; ++col) {
+            const int Y = int(yRow[col]) - 16;
+            const int U = int(uvRow[(col & ~1u)]) - 128;
+            const int V = int(uvRow[(col & ~1u) + 1]) - 128;
+            const int c = 298 * (Y < 0 ? 0 : Y);
+            const uint32_t r = clamp8((c + 409 * V + 128) >> 8);
+            const uint32_t g = clamp8((c - 100 * U - 208 * V + 128) >> 8);
+            const uint32_t b = clamp8((c + 516 * U + 128) >> 8);
+            dst[col] = 0xff000000u | (r << 16) | (g << 8) | b;
+        }
+    }
+    return true;
+#endif
+}
+
+NativeVideoPlayer& sharedVideoPlayer() {
+    static NativeVideoPlayer player;
+    return player;
+}
+
 void NativeVideoPlayer::stop() {
 #ifndef PSGI_HOST
     if (handle) {
@@ -429,6 +526,7 @@ void NativeVideoPlayer::stop() {
     }
     rangeReader().closeUrl();
 #endif
+    loggedFirstFrame = false;
     active = false;
 }
 }

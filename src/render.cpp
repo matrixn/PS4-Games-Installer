@@ -530,6 +530,19 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             }
         }
         c.text(ui.featureNotice, 75, 930, 21, Accent, 1750);
+        if (ui.videoPlaying && ui.gameTab == 3) {
+            const int vx = 260, vy = 160, vw = 1400, vh = 760;
+            c.rounded(vx, vy, vw, vh, 16, 0x05080f, 248);
+            c.strokeRounded(vx, vy, vw, vh, 16, 2, Accent, 210);
+            c.text("PLAYARR VIDEO STREAM  •  Press O or switch tab to close", vx + 28, vy + 40, 19, Accent, vw - 56);
+            if (!ui.videoFrame.empty() && ui.videoFrameW > 0 && ui.videoFrameH > 0) {
+                Image frameImg{ui.videoFrameW, ui.videoFrameH, ui.videoFrame};
+                c.imageRounded(frameImg, vx + 28, vy + 62, vw - 56, vh - 90, 10, 255, false);
+            } else {
+                c.text("Buffering video stream from Playarr...", vx + 460, vy + 390, 26, White, 600);
+                c.text("libSceAvPlayer HTTP Range active", vx + 510, vy + 432, 18, Muted, 500);
+            }
+        }
         if (ui.settings.debugMode && ui.gameTab == 3 && !ui.videoDebugLogs.empty()) {
             const int tx = 260, ty = 190, tw = 1400, th = 690;
             c.rounded(tx, ty, tw, th, 14, 0x070a10, 246);

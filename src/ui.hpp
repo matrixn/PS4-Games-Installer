@@ -176,6 +176,9 @@ public:
     size_t bannerIndex = 0;
     std::vector<std::string> videoDebugLogs;
     size_t videoDebugScroll = 0;
+    bool videoPlaying = false;
+    int videoFrameW = 0, videoFrameH = 0;
+    std::vector<uint32_t> videoFrame;
     bool localDirty() const { return !sameInfo(localDraft, pending.info); }
 };
 std::string layoutName(Layout layout);
