@@ -468,13 +468,67 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         c.rectangle(0, 0, Canvas::Width, Canvas::Height, 0x061a30, 130);
     }
     {
-        const uint32_t aiColors[] = {0x4285f4, 0x9b72cb, 0xd96570, 0x0070d1};
-        const size_t idx = static_cast<size_t>(time * 2.0) % 4;
-        const uint32_t c1 = aiColors[idx], c2 = aiColors[(idx + 1) % 4];
-        c.rounded(51, 49, 64, 64, 16, c1, 235);
-        c.rounded(53, 51, 60, 60, 14, c2, 180);
-        c.rounded(55, 53, 56, 56, 12, 0x0a1628, 255);
-        c.image(*placeholder, 58, 56, 50, 50);
+        // Playarr icon with rotating Google AI-style rainbow border
+        auto hsvToRgb = [](float h) -> uint32_t {
+            h = h - std::floor(h);
+            float r = 0, g = 0, b = 0;
+            float s = h * 6.0f;
+            int i = int(s);
+            float f = s - i;
+            switch (i % 6) {
+                case 0: r = 1; g = f; b = 0; break;
+                case 1: r = 1 - f; g = 1; b = 0; break;
+                case 2: r = 0; g = 1; b = f; break;
+                case 3: r = 0; g = 1 - f; b = 1; break;
+                case 4: r = f; g = 0; b = 1; break;
+                case 5: r = 1; g = 0; b = 1 - f; break;
+            }
+            return (uint32_t(r * 255) << 16) | (uint32_t(g * 255) << 8) | uint32_t(b * 255);
+        };
+        const int bx = 51, by = 49, bw = 64, bh = 64, br = 16;
+        const float cx = bx + bw * 0.5f, cy = by + bh * 0.5f;
+        const float spin = static_cast<float>(time * 0.45);
+        for (int py = by; py < by + bh; ++py) {
+            for (int px = bx; px < bx + bw; ++px) {
+                if (px < 0 || px >= Canvas::Width || py < 0 || py >= Canvas::Height) continue;
+                float qx = std::fabs(px + 0.5f - cx) - (bw * 0.5f - br);
+                float qy = std::fabs(py + 0.5f - cy) - (bh * 0.5f - br);
+                float dist = std::hypot(std::max(qx, 0.0f), std::max(qy, 0.0f)) + std::min(std::max(qx, qy), 0.0f) - br;
+                if (dist <= 0.5f && dist >= -3.5f) {
+                    float ang = std::atan2(py + 0.5f - cy, px + 0.5f - cx) / 6.2831853f + spin;
+                    c.pixels[py * Canvas::Width + px] = 0xFF000000u | hsvToRgb(ang);
+                }
+            }
+        }
+        c.rounded(bx + 4, by + 4, bw - 8, bh - 8, br - 4, 0x0A2D6B, 255);
+        // Reconstructed Playarr server SVG logo (triangle, circle, square, cross)
+        auto drawLine = [&](float x1, float y1, float x2, float y2, float thick, uint32_t col) {
+            int steps = int(std::max(std::fabs(x2 - x1), std::fabs(y2 - y1)) * 2.0f) + 1;
+            for (int i = 0; i <= steps; ++i) {
+                float t = float(i) / float(steps);
+                float lx = x1 + (x2 - x1) * t, ly = y1 + (y2 - y1) * t;
+                c.rounded(int(lx - thick * 0.5f), int(ly - thick * 0.5f), int(thick + 1), int(thick + 1), int(thick * 0.5f), col, 255);
+            }
+        };
+        const float ox = bx + 11.0f, oy = by + 11.0f, sc = 1.75f; // maps 0..24 -> 42x42 inside box
+        // Triangle (12,3)-(15,8)-(9,8)
+        drawLine(ox + 12 * sc, oy + 3 * sc, ox + 15.5f * sc, oy + 8.5f * sc, 2.2f, White);
+        drawLine(ox + 15.5f * sc, oy + 8.5f * sc, ox + 8.5f * sc, oy + 8.5f * sc, 2.2f, White);
+        drawLine(ox + 8.5f * sc, oy + 8.5f * sc, ox + 12 * sc, oy + 3 * sc, 2.2f, White);
+        // Circle (17.5, 13.5, r=2.6)
+        for (int a = 0; a < 24; ++a) {
+            float a1 = a * 6.2831853f / 24.0f, a2 = (a + 1) * 6.2831853f / 24.0f;
+            drawLine(ox + (17.5f + 2.6f * std::cos(a1)) * sc, oy + (13.5f + 2.6f * std::sin(a1)) * sc,
+                     ox + (17.5f + 2.6f * std::cos(a2)) * sc, oy + (13.5f + 2.6f * std::sin(a2)) * sc, 2.0f, White);
+        }
+        // Square (4,11,5,5)
+        drawLine(ox + 4 * sc, oy + 11 * sc, ox + 9 * sc, oy + 11 * sc, 2.2f, White);
+        drawLine(ox + 9 * sc, oy + 11 * sc, ox + 9 * sc, oy + 16 * sc, 2.2f, White);
+        drawLine(ox + 9 * sc, oy + 16 * sc, ox + 4 * sc, oy + 16 * sc, 2.2f, White);
+        drawLine(ox + 4 * sc, oy + 16 * sc, ox + 4 * sc, oy + 11 * sc, 2.2f, White);
+        // Cross (10,18)-(14,22) and (14,18)-(10,22)
+        drawLine(ox + 10 * sc, oy + 17.5f * sc, ox + 14 * sc, oy + 21.5f * sc, 2.2f, White);
+        drawLine(ox + 14 * sc, oy + 17.5f * sc, ox + 10 * sc, oy + 21.5f * sc, 2.2f, White);
     }
     c.text("Playarr", 132, 94, 39, White);
     c.text(PSGI_VERSION, 290, 127, 18, Muted);
@@ -497,7 +551,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
     }
     scrollIndicator(c,sidebarRows.size(),sidebarStart,9,311,230,525);
     c.text(ui.homeDashboard ? "Dashboard" : ui.library == Library::Installed ? "Installed games" : ui.updatesOnly ? "Updates / DLC" : ui.serverFavoritesOnly ? "Server favorites" : "Available games", 368, 206, 32, White);
-    c.text(ui.homeDashboard ? "Featured & Top Categories" : ui.filterDescription(), 750, 205, 20, Accent, 850);
+    c.text(ui.homeDashboard ? "Featured & Top Genres" : ui.filterDescription(), 750, 205, 20, Accent, 850);
     c.text(ui.homeDashboard ? std::to_string(ui.available.size()) + " pkgs" : std::to_string(ui.shownGames()) + (ui.shownGames() == 1 ? " title" : " titles"), 1640, 204, 23, Muted, 220);
     if (ui.bulkMode) c.text("SELECTING: " + std::to_string(ui.markedTitles.size()) + " games", 75, 665, 21, Accent, 250);
 
@@ -516,9 +570,10 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             c.image(*(img ? img : placeholder), 392, 252, 230, 248);
             c.rounded(648, 250, 206, 30, 15, Blue, 220);
             c.text("FEATURED  " + std::to_string(idx + 1) + " / " + std::to_string(banner.size()), 664, 271, 15, White, 180);
-            if (!g.category.empty()) {
-                c.rounded(866, 250, 160, 30, 15, 0x0d2847, 235);
-                c.text(g.category, 882, 271, 15, Accent, 130);
+            const auto gGenres = displayCategories(g);
+            if (!gGenres.empty()) {
+                c.rounded(866, 250, 220, 30, 15, 0x0d2847, 235);
+                c.text(gGenres.front(), 882, 271, 15, Accent, 190);
             }
             c.text("L1 / R1 Slide  •  X Open  •  □ Details", 1455, 271, 17, Accent, 390);
             c.scrollingText(g.name, 648, 330, 38, White, 1180, textTime, bannerFocus && ui.settings.animations);
@@ -548,7 +603,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
 
         const auto topCats = ui.dashboardTopCategories(4, 4);
         if (!topCats.empty()) {
-            c.text("TOP CATEGORIES", 368, 558, 18, Muted, 400);
+            c.text("TOP GENRES", 368, 558, 18, Muted, 400);
             for (size_t ci = 0; ci < topCats.size(); ++ci) {
                 const auto& [cat, list] = topCats[ci];
                 const int cx = 366 + int(ci) * 377;

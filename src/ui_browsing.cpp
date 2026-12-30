@@ -1,4 +1,5 @@
 #include "ui.hpp"
+#include "metadata.hpp"
 #include "text.hpp"
 #include <algorithm>
 #include <map>
@@ -181,17 +182,18 @@ bool Ui::handleBrowsing(Button b) {
     return false;
 }
 std::vector<size_t> Ui::dashboardBannerGames(size_t maxCount) const {
-    std::map<std::string, std::vector<size_t>> byCategory;
+    std::map<std::string, std::vector<size_t>> byGenre;
     for (size_t i = available.size(); i-- > 0;) {
         if (packageKind(available[i]) != 0) continue;
-        const std::string cat = available[i].category.empty() ? "games" : available[i].category;
-        byCategory[cat].push_back(i);
+        const auto cats = displayCategories(available[i]);
+        const std::string genre = cats.empty() ? "Uncategorized" : cats.front();
+        byGenre[genre].push_back(i);
     }
     std::vector<size_t> result;
-    if (byCategory.empty()) return result;
+    if (byGenre.empty()) return result;
     for (size_t round = 0; result.size() < maxCount; ++round) {
         bool added = false;
-        for (const auto& [cat, list] : byCategory) {
+        for (const auto& [genre, list] : byGenre) {
             if (round < list.size()) {
                 result.push_back(list[round]);
                 added = true;
@@ -203,18 +205,23 @@ std::vector<size_t> Ui::dashboardBannerGames(size_t maxCount) const {
     return result;
 }
 std::vector<std::pair<std::string, std::vector<size_t>>> Ui::dashboardTopCategories(size_t maxCats, size_t maxGamesPerCat) const {
-    std::map<std::string, std::vector<size_t>> byCategory;
+    std::map<std::string, std::vector<size_t>> byGenre;
     for (size_t i = 0; i < available.size(); ++i) {
         if (packageKind(available[i]) != 0) continue;
-        const std::string cat = available[i].category.empty() ? "games" : available[i].category;
-        byCategory[cat].push_back(i);
+        const auto cats = displayCategories(available[i]);
+        if (cats.empty()) {
+            byGenre["Uncategorized"].push_back(i);
+        } else {
+            for (const auto& genre : cats) byGenre[genre].push_back(i);
+        }
     }
-    std::vector<std::pair<std::string, std::vector<size_t>>> sorted(byCategory.begin(), byCategory.end());
+    if (byGenre.size() > 1) byGenre.erase("Uncategorized");
+    std::vector<std::pair<std::string, std::vector<size_t>>> sorted(byGenre.begin(), byGenre.end());
     std::sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) {
         return a.second.size() > b.second.size();
     });
     if (sorted.size() > maxCats) sorted.resize(maxCats);
-    for (auto& [cat, list] : sorted) {
+    for (auto& [genre, list] : sorted) {
         if (list.size() > maxGamesPerCat) list.resize(maxGamesPerCat);
     }
     return sorted;
