@@ -1,3 +1,5 @@
+- Verify storage diagnostics, queue recovery and cache scanning on PS4 hardware.
+
 # Work tracker
 
 ## r50.3

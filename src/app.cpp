@@ -663,6 +663,46 @@ void App::tick(double elapsed, Video& video) {
                     artwork.clear(); ui.featureNotice = ui.status = "Artwork cache cleared";
                     if (ui.screen == Screen::Cleanup) ui.usage = scanStorageUsage(directory, protectedStaging(), queueWritable);
                     break;
+                case CommandType::RunStorageDiagnostics: {
+                    ui.storageRepairAvailable = !queueWritable;
+                    std::string problems;
+                    if (!queueWritable) problems = "Queue file is damaged. Press X to recover it.";
+                    try { ui.usage = scanStorageUsage(directory, protectedStaging(), queueWritable); }
+                    catch (const std::exception& e) { if (!problems.empty()) problems += "  "; problems += e.what(); }
+                    ui.featureNotice = problems.empty() ? "No storage problems found." : problems;
+                    break;
+                }
+                case CommandType::RepairStorage: {
+                    if (worker->busy() || monitor->busy()) throw std::runtime_error("Wait for current operations before repairing");
+                    if (queueWritable) { ui.featureNotice = "Queue is already healthy."; break; }
+                    const auto path = directory + "/queue.json";
+                    const auto original = readFile(path);
+                    std::string backup;
+                    for (int i = 0; i < 1000; ++i) {
+                        auto candidate = directory + "/queue.recovery-" + std::to_string(i) + ".json";
+                        if (access(candidate.c_str(), F_OK) && errno == ENOENT) { backup = candidate; break; }
+                    }
+                    if (backup.empty()) throw std::runtime_error("Cannot create queue backup");
+                    atomicWrite(backup, original);
+                    if (readFile(backup) != original) throw std::runtime_error("Queue backup verification failed");
+                    std::vector<QueueItem> recovered = ui.downloads;
+                    std::string temporary;
+                    try { temporary = readFile(path + ".tmp"); } catch (const std::exception&) {}
+                    if (!temporary.empty()) {
+                        atomicWrite(backup + ".temporary", temporary);
+                        if (readFile(backup + ".temporary") != temporary) throw std::runtime_error("Temporary queue backup failed");
+                        try {
+                            auto candidate = parseQueue(temporary);
+                            for (const auto& job : candidate) if (!findJob(recovered, job.entry.url)) recovered.push_back(job);
+                            parseQueue(serializeQueue(recovered));
+                        } catch (const std::exception&) { recovered = ui.downloads; }
+                    }
+                    saveQueue(directory, recovered);
+                    ui.downloads = loadQueue(directory);
+                    queueWritable = true; ui.storageRepairAvailable = false; syncQueued();
+                    ui.featureNotice = "Queue repaired. Original saved as " + backup;
+                    break;
+                }
                 case CommandType::ScanUsage:
                 case CommandType::CleanStaging: {
                     if (demo) { ui.featureNotice = "Preview: sample usage; no real files deleted"; break; }

@@ -63,6 +63,9 @@ int main() {
     ui.pending=games[1]; ui.installed.clear(); ui.screen=Screen::ConfirmInstall;drain(ui);ui.handle(Button::Cross);Command command;assert(!ui.take(command) && ui.screen==Screen::ConfirmInstall);
     ui.downloads={loaded[0]};ui.handle(Button::Cross);assert(ui.take(command) && command.type==CommandType::Install);
     ui.screen=Screen::Options;ui.menuIndex=17;ui.handle(Button::Cross);assert(ui.screen==Screen::Cleanup);drain(ui);
+    ui.handle(Button::L1); assert(ui.storageDiagnostics && ui.take(command) && command.type==CommandType::RunStorageDiagnostics);
+    ui.storageRepairAvailable=true; ui.handle(Button::Cross); assert(ui.take(command) && command.type==CommandType::RepairStorage);
+    ui.handle(Button::Circle); assert(!ui.storageDiagnostics);
     ui.handle(Button::Cross);ui.handle(Button::Circle);assert(ui.screen==Screen::Cleanup && !ui.take(command));
     ui.handle(Button::Cross);ui.handle(Button::Cross);assert(ui.take(command) && command.type==CommandType::CleanStaging);ui.handle(Button::Circle);assert(ui.screen==Screen::Options);
     ui.menuIndex=18;ui.handle(Button::Cross);drain(ui);ui.backupDevices={{"/mnt/usb0",{}}};ui.handle(Button::Cross);assert(ui.take(command) && command.type==CommandType::ExportDiagnostics && command.text=="/mnt/usb0");

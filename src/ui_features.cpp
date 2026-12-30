@@ -84,7 +84,9 @@ InstallRequirements Ui::requirements() const {
 }
 bool Ui::handleFeatures(Button b) {
     if (screen == Screen::Cleanup || screen == Screen::ConfirmCleanup) {
-        if (b == Button::Circle) { screen = screen == Screen::Cleanup ? maintenanceReturn : Screen::Cleanup; return true; }
+        if (b == Button::Circle) { if (storageDiagnostics) storageDiagnostics = false; else screen = screen == Screen::Cleanup ? maintenanceReturn : Screen::Cleanup; return true; }
+        if (screen == Screen::Cleanup && b == Button::L1) { storageDiagnostics = true; emit(CommandType::RunStorageDiagnostics); return true; }
+        if (screen == Screen::Cleanup && storageDiagnostics) { if (b == Button::Cross && storageRepairAvailable) emit(CommandType::RepairStorage); return true; }
         if (screen == Screen::ConfirmCleanup) {
             if (b == Button::Cross) { emit(cleanupArtwork ? CommandType::ClearArtwork : CommandType::CleanStaging); screen = Screen::Cleanup; }
         } else if (b == Button::Triangle) emit(CommandType::ScanUsage);

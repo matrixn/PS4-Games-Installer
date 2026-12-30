@@ -1,3 +1,5 @@
+- Added storage diagnostics and queue recovery with backups. Console validation remains pending.
+
 # Implementation progress
 
 ## r50.3 direct network installation

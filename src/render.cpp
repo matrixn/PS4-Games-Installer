@@ -635,7 +635,12 @@ bool Renderer::featureDialog(Canvas& c, Ui& ui) {
             c.text("Return to Settings and Save settings to keep the change.",400,541,24,Muted,1120);
             hints(c,400,759,{{Button::Cross,"Delete profile"},{Button::Circle,"Cancel"}}); return true;
         case Screen::Cleanup: {
-            panel(c, 300, 130, 1320, 820, "Storage cleanup");
+            panel(c, 300, 130, 1320, 820, ui.storageDiagnostics ? "Storage diagnostics" : "Storage cleanup");
+            if (ui.storageDiagnostics) {
+                c.text(ui.featureNotice, 350, 340, 25, White, 1220);
+                c.text("A damaged queue is backed up before recovery.", 350, 440, 24, Muted, 1220);
+                hints(c, 350, 858, {{Button::Cross, "Repair"}, {Button::L1, "Run diagnostics"}, {Button::Circle, "Back"}}, 22); return true;
+            }
             c.text("Artwork cache: " + shortSize(ui.usage.artwork), 350, 290, 30, White, 1220);
             c.text("Package staging: " + shortSize(ui.usage.staging), 350, 352, 30, White, 1220);
             c.text("Safe to remove: " + shortSize(ui.usage.reclaimable) + " / " + std::to_string(ui.usage.removableFiles) + (ui.usage.removableFiles == 1 ? " file" : " files"), 350, 435, 28, Accent, 1220);
@@ -644,7 +649,7 @@ bool Renderer::featureDialog(Canvas& c, Ui& ui) {
             c.text("Artwork is downloaded again when needed. Your games and records stay.", 350, 625, 24, Muted, 1220);
             c.text(ui.usage.checked ? ui.featureNotice : "Press Triangle to check storage usage.", 350, 769, 21, Accent, 1220);
             hints(c, 350, 858, {{Button::Cross, "Clean staging"}, {Button::Square, "Clear artwork"}, {Button::Triangle, "Refresh"}}, 22);
-            hints(c, 350, 906, {{Button::Circle, "Back"}}, 22); return true;
+            hints(c, 350, 906, {{Button::L1, "Diagnostics"}, {Button::Circle, "Back"}}, 22); return true;
         }
         case Screen::ConfirmCleanup:
             panel(c, 350, 250, 1220, 570, ui.cleanupArtwork ? "Clear downloaded artwork?" : "Remove released package files?");

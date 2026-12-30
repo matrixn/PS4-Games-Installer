@@ -1,3 +1,5 @@
+- Added storage diagnostics and recovery of damaged queues, and improved cache inspection on PS4.
+
 # Changelog
 
 ## r50.3

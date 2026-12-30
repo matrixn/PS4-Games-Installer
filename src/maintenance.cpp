@@ -12,9 +12,19 @@
 #include <stdexcept>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <fcntl.h>
 
 namespace psgi {
 namespace {
+int inspectPath(const std::string& path, struct stat* st) {
+#ifdef PSGI_HOST
+    return lstat(path.c_str(), st);
+#else
+    int fd = open(path.c_str(), O_RDONLY | O_NOFOLLOW);
+    if (fd < 0) return -1;
+    int result = fstat(fd, st); close(fd); return result;
+#endif
+}
 struct File { std::string path; uint64_t bytes = 0; bool removable = false; };
 bool named(const std::string& name, const std::string& prefix, const std::string& suffix) {
     if (name.size() != prefix.size() + 16 + suffix.size() || name.compare(0, prefix.size(), prefix) || name.compare(prefix.size() + 16, suffix.size(), suffix)) return false;
@@ -24,7 +34,7 @@ std::vector<File> files(const std::string& directory, bool artwork, const std::s
     std::vector<File> found;
     // Do not follow a replaced directory or per-file symlinks.
     struct stat st{};
-    if (lstat(directory.c_str(), &st)) { if (errno == ENOENT) return found; throw std::runtime_error("Cannot inspect cache directory"); }
+    if (inspectPath(directory, &st)) { if (errno == ENOENT) return found; throw std::runtime_error("Cannot inspect cache directory"); }
     if (!S_ISDIR(st.st_mode)) throw std::runtime_error("Cache path is not a directory");
     auto closeDirectory = [](DIR* directory) { closedir(directory); };
     std::unique_ptr<DIR, decltype(closeDirectory)> dir(opendir(directory.c_str()), closeDirectory);
@@ -34,7 +44,7 @@ std::vector<File> files(const std::string& directory, bool artwork, const std::s
         const bool partial = named(name, "", ".pkg.part");
         if (!(artwork ? named(name, "art-", ".img") : (partial || named(name, "", ".pkg")))) continue;
         File file; file.path = directory + "/" + name;
-        if (lstat(file.path.c_str(), &st) || !S_ISREG(st.st_mode)) continue;
+        if (inspectPath(file.path, &st) || !S_ISREG(st.st_mode)) continue;
         FILE* input = std::fopen(file.path.c_str(), "rb");
         if (!input) { if (errno == ENOENT) continue; throw std::runtime_error("Cannot measure cache file"); }
         // The toolchain's stat size ABI differs from the PS4 kernel; use stdio.
@@ -44,7 +54,7 @@ std::vector<File> files(const std::string& directory, bool artwork, const std::s
         const auto base = partial ? file.path.substr(0, file.path.size() - 5) : file.path;
         bool released = false;
         struct stat lease{};
-        if (!lstat((base + ".lease").c_str(), &lease) && S_ISREG(lease.st_mode)) {
+        if (!inspectPath(base + ".lease", &lease) && S_ISREG(lease.st_mode)) {
             FILE* marker = std::fopen((base + ".lease").c_str(), "rb");
             if (marker) { char text[16]{}; const auto count = std::fread(text, 1, sizeof(text), marker); std::fclose(marker); released = std::string(text, count) == "released\n"; }
         }
