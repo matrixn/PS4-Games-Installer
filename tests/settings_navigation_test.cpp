@@ -2,6 +2,8 @@
 #include "metadata.hpp"
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
+#include <filesystem>
 using namespace psgi;
 int main() {
     Entry metadataEntry;
@@ -11,7 +13,11 @@ int main() {
     ui.screen = Screen::Dashboard;
     ui.sidebar = true;
     const auto rows = ui.sidebarRows();
-    assert(rows.back().name == "Settings" && rows[rows.size()-2].name == "Updates");
+    assert(rows.back().name == "Settings");
+    for (const auto& row : rows) assert(row.name != "Updates");
+    ViewState previousView; previousView.available = true; previousView.updatesOnly = true;
+    ui.restoreView(previousView); assert(!ui.updatesOnly && ui.library == Library::Available);
+    ui.sidebar = true;
     ui.sidebarIndex = rows.size()-1;
     ui.handle(Button::Cross);
     assert(ui.screen == Screen::Settings && ui.settingsTab == 0);
@@ -36,7 +42,7 @@ int main() {
     assert(ui.screen == Screen::Dashboard && ui.sidebar);
     ui = Ui{}; ui.screen = Screen::Settings; ui.settingsTab = 1; ui.settingsIndex = 7; ui.draft = ui.settings;
     ui.handle(Button::Cross); assert(ui.screen == Screen::GameStyle);
-    ui.handle(Button::Down); ui.handle(Button::Cross);
+    ui.handle(Button::Up); ui.handle(Button::Cross);
     assert(ui.take(command) && command.type == CommandType::Save && command.configuration->gamePageStyle == GamePageStyle::Library);
     ui.handle(Button::Circle); assert(ui.screen == Screen::Settings);
     ui = Ui{};
@@ -59,10 +65,29 @@ int main() {
     ui.handle(Button::Circle); assert(ui.screen == Screen::GamePage);
     ui.gamePackageIndex = 1; ui.handle(Button::Cross); assert(ui.screen == Screen::Videos);
     ui.handle(Button::Circle); ui.handle(Button::R1); assert(ui.gameTab == 4);
-    assert(parseSettings(serializeSettings(ui.settings)).gamePageStyle == GamePageStyle::Cinematic);
+    assert(parseSettings(serializeSettings(ui.settings)).gamePageStyle == GamePageStyle::Focus);
+    assert(parseSettings(R"({"content_urls":{"games":""}})").gamePageStyle == GamePageStyle::Focus);
     for (unsigned i = 0; i < 4; ++i) {
         ui.settings.gamePageStyle = static_cast<GamePageStyle>(i);
         assert(parseSettings(serializeSettings(ui.settings)).gamePageStyle == ui.settings.gamePageStyle);
     }
+    char tmp[] = "/tmp/psgi-style-XXXXXX"; assert(mkdtemp(tmp));
+    ui = Ui{}; ui.screen = Screen::GameStyle; ui.draft = ui.settings;
+    for (unsigned i = 1; i < 4; ++i) {
+        ui.gameStyleIndex = i; ui.handle(Button::Cross);
+        assert(ui.take(command) && command.type == CommandType::Save);
+        saveSettings(tmp, *command.configuration);
+        ui.settings = loadSettings(tmp); ui.draft = ui.settings;
+        assert(static_cast<unsigned>(ui.settings.gamePageStyle) == i);
+    }
+    for (unsigned i = 0; i < 6; ++i) {
+        ui.settings.notificationPosition = static_cast<NotificationPosition>(i);
+        saveSettings(tmp, ui.settings);
+        assert(static_cast<unsigned>(loadSettings(tmp).notificationPosition) == i);
+    }
+    ui = Ui{}; ui.screen = Screen::Settings; ui.settingsTab = 1; ui.settingsIndex = 8; ui.draft = ui.settings;
+    ui.handle(Button::Right);
+    assert(ui.take(command) && command.type == CommandType::Save && command.configuration->notificationPosition == NotificationPosition::TopLeft);
+    std::filesystem::remove_all(tmp);
     std::puts("Settings, game tabs, installation guards and automatic saving passed");
 }

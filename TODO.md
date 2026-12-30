@@ -1,3 +1,9 @@
+- Update remaining legacy host tests that assume the previous Options menu and game navigation.
+
+- Verify notification placement and hidden Updates navigation on PS4 hardware.
+
+- Verify the four game-page layouts and style persistence on PS4 hardware.
+
 - Verify widescreen artwork, details and media playback on PS4 with a live server.
 
 - Verify game page styles, package navigation and installation guards on PS4 hardware.

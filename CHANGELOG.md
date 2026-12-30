@@ -1,3 +1,7 @@
+- Added configurable status popups and hid the Updates sidebar entry.
+
+- Give each game-page style its own layout matching its preview.
+
 - Refreshed game pages with rich metadata, artwork, synopsis and media, and improved Summary artwork selection.
 
 - Added full-screen game pages, update/DLC tabs, package selection and four selectable presentation styles.

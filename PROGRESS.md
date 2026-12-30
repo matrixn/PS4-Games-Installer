@@ -1,3 +1,9 @@
+- r50.8 package validated and dedicated style, notification, persistence and rendering checks passed. The full host suite still stops at features_test.cpp, which uses the old Options menu indices. PS4 hardware testing remains outstanding.
+
+- Hid the Updates sidebar entry, limited the Vintage2000.org attribution to About and added configurable status popups.
+
+- Implemented separate cinematic, library, focus and dashboard layouts for every game-page tab. Hardware verification remains pending.
+
 - Added panoramic artwork, cached thumbnail support, synopsis, ratings and media tabs. PS4 validation remains pending.
 
 - PS4 package validated. Existing full host suite still stops on sidebar assertions from the earlier settings redesign.

@@ -54,11 +54,11 @@ which generates and hosts the JSON game library. Follow its setup guide, then us
 the generated library URL in the steps below.
 
 1. Enable GoldHEN and install `PS4Game_installer-rN.pkg` using your PS4 package installer.
-2. Open **PS4 Games Installer**, then **Options > Settings**.
+2. Open **PS4 Games Installer**, then **Settings** in the sidebar.
 3. Choose **Search Local Network**. Select a server with Up/Down and press X to save
    your settings and load the catalog. Circle cancels. Triangle repeats a finished search.
 4. For manual setup, enter the **Games JSON URL** below the search option, then choose
-   **Test connection** and **Save settings**.
+   **Test connection**. Changes are saved automatically.
 
 Discovery checks HTTP /games on ports 3000, 8080, 8081, 8090 and 8091 on the
 console's private IPv4 subnet (at most its local /24). Only valid catalogs appear.
@@ -69,6 +69,10 @@ Use manual setup for HTTPS, other subnets, ports or paths.
 Use the HTTP or HTTPS JSON address supplied by your catalog server. The server and its
 package/artwork URLs must be reachable from the PS4. Settings also lets you add
 other catalog sources, choose a layout, and turn background bubbles on or off.
+In Settings > Display, choose one of four game-page styles and the notification position.
+Focus is the default for new configurations, and existing saved style preferences are kept.
+Notifications appear temporarily in the selected corner or at the top or bottom center.
+The Updates sidebar page is hidden. Updates and DLC remain available inside each game page.
 
 HTTPS catalogs and packages use bundled trusted root certificates. Up to five
 redirects are supported; redirects from HTTPS to HTTP are rejected. HTTPS packages
@@ -94,12 +98,12 @@ read local files, so do not share this session file.
 | Button | Action |
 | --- | --- |
 | D-pad / left stick | Navigate games and menus |
-| X | Launch an Installed game; confirm installation on Available |
+| X | Open the game page, select a package or confirm an action |
 | Square | Game details |
 | Triangle | Game actions, ratings, categories, tags and Uninstall |
-| Options | Search, view/group/sort, Downloads, Collections and Settings |
+| Options | Search, Downloads, Collections and library actions |
 | O | Back or cancel; on the dashboard, open exit confirmation, then O exits |
-| L1 / R1 | Switch Installed / Available |
+| L1 / R1 | Switch Installed / Available, or change tabs on a game page |
 | L2 / R2 | Previous / next page |
 
 Move left from the first game column to reach the sidebar. Menus wrap at both
@@ -108,15 +112,14 @@ X to select characters or Done, and O to cancel.
 
 ## Browse, install and play
 
-- **Installed:** select a game and press **X** to launch. Your selected game and
-  library are remembered when you reopen the installer.
-- **Available:** press **X** to install a game. On the sidebar, **Right** expands
-  genres from your catalog; **Left** collapses them.
-- **Server favorites:** appears in the sidebar when the server marks games with
-  `is_favorite: true`. Games marked `is_excluded: true` stay out of catalog lists.
-- **Updates:** browse update and DLC packages; their matching base game is required.
-- **Triangle > Game packages:** find a title's base game, updates and DLC together.
-- **Triangle > Show screenshots:** open the gallery when the catalog supplies images.
+- **Installed and Available:** press **X** to open a full-screen game page.
+  Browse Details, Updates, DLC, Media and All Info with **L1/R1**.
+- **Available sidebar:** press **Right** to expand genres and **Left** to collapse them.
+- **Server favorites:** appears when the server marks games as favorites.
+  Excluded games stay out of catalog lists.
+- **Updates and DLC:** select a package on its game page. Install the matching base game first.
+- **Triangle:** open actions for the selected game, including launch, ratings and local information.
+- **Media:** open screenshots or videos supplied by the catalog.
 
 **Square** opens Game Details. Local notes replace the remote description;
 Genres and assigned Tags are separate, followed by game modes, player counts
@@ -130,8 +133,8 @@ X there retries a failed/cancelled item. Triangle offers **Cancel task** for an
 active task or **Remove entry** for inactive history, with confirmation.
 Removing history keeps the installed game.
 
-Open **Options > Settings > Installation mode**. Use Left/Right to choose a mode,
-then **Save settings**. New jobs and retries use the saved mode.
+Open **Settings > Storage > Installation mode**. Use Left/Right to choose a mode,
+Changes save automatically. New jobs and retries use the saved mode.
 
 - **Automatic** (default) checks the PKG header and HTTP byte ranges. Compatible
   HTTP URLs go to the PS4 download service. HTTPS and servers that ignore ranges
@@ -157,7 +160,7 @@ The dialog shows free space and estimates installation size from the catalog.
 In staged mode the temporary package also needs internal space, even with a USB destination.
 The installer checks actual space again after downloading. The PS4 can require
 additional space for updates. To change the default separately, open
-**Options > Settings > Installation destination**.
+**Settings > Storage > Installation destination**.
 External USB installation requires a connected **PS4 Extended Storage** drive;
 an ordinary USB file-storage drive is used for backups instead. Changing the
 destination also changes the PS4's default location for new installations.

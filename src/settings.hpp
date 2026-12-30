@@ -5,6 +5,7 @@
 namespace psgi {
 enum class Layout { Tiles, Summary };
 enum class GamePageStyle { Cinematic, Library, Focus, Dashboard };
+enum class NotificationPosition { TopRight, TopLeft, BottomRight, BottomLeft, TopCenter, BottomCenter };
 enum class Grouping { None, Category, Region, Letter, LocalCategory, Tag, Title };
 enum class SortField { Name, Size, Rating, LastLaunch, FirstInstalled };
 struct ServerProfile { std::string name; std::vector<Source> sources; };
@@ -16,7 +17,8 @@ struct Settings {
     InstallMode installMode = InstallMode::Automatic;
     InstallDestination installPreference = InstallDestination::Unknown;
     Layout layout = Layout::Tiles;
-    GamePageStyle gamePageStyle = GamePageStyle::Cinematic;
+    GamePageStyle gamePageStyle = GamePageStyle::Focus;
+    NotificationPosition notificationPosition = NotificationPosition::TopRight;
     Grouping grouping = Grouping::None;
     SortField sort = SortField::Name;
     bool descending = false, notInstalledOnly = false, animations = true, refreshOnStart = true;

@@ -66,7 +66,7 @@ int main(){
     assert(reopened.remoteGenre=="Adventure"&&reopened.sidebarIndex==2&&reopened.genresExpanded);
     reopened.handle(Button::Left);assert(!reopened.genresExpanded&&reopened.remoteGenre.empty()&&reopened.sidebarIndex==1);
     ui.handle(Button::Up);assert(ui.remoteGenre.empty());ui.handle(Button::Up);assert(ui.library==Library::Installed);
-    ui.handle(Button::Up);assert(ui.updatesOnly&&ui.visible.size()==2&&ui.sidebarIndex==4);
+    ui.handle(Button::Up);assert(!ui.updatesOnly&&ui.sidebarIndex==4&&ui.sidebarRows()[ui.sidebarIndex].name=="Settings");
     ui.handle(Button::Down);assert(ui.library==Library::Installed);
     ui.pending=e;ui.openDetails(Screen::Actions);
     assert(!ui.detailsExpanded&&!ui.technicalExpanded);

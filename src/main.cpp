@@ -47,7 +47,7 @@ void capture(App& app, Renderer& renderer, Canvas& canvas) {
     ui.discovered = {"http://192.168.0.10:3000/games", "http://192.168.0.23:8081/games"};
     shot("network-discovery"); ui.discovered.clear(); ui.screen = Screen::Settings;
     ui.screen = Screen::GameStyle; ui.gameStyleIndex = 0; shot("101-game-style");
-    ui.openGamePage(ui.available[0]); ui.gameTab = 1; shot("102-game-page-cinematic");
+    ui.openGamePage(ui.available[0]); ui.gameTab = 1; ui.settings.gamePageStyle = GamePageStyle::Cinematic; shot("102-game-page-cinematic");
     ui.settings.gamePageStyle = GamePageStyle::Library; shot("103-game-page-library");
     ui.settings.gamePageStyle = GamePageStyle::Focus; shot("104-game-page-focus");
     ui.settings.gamePageStyle = GamePageStyle::Dashboard; shot("105-game-page-dashboard");
@@ -224,7 +224,6 @@ static int runApplication(int argc, char** argv) {
         Video video(screenshots);
         canvas.background(0, true);
         canvas.centered("Loading PS4 Games Installer", 560, 48, 0xf2f7ff);
-        canvas.centered("Created by e1z0 (c) 2026 Vintage2000.org", 1016, 23, 0x9bbdd8);
         video.present(canvas);
         // Animation time starts at the first presented frame.
         const auto start = std::chrono::steady_clock::now();

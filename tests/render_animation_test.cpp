@@ -50,6 +50,31 @@ int main() {
             std::printf("%s: %zu exposed pixels moved; peak channel contrast %u; disabled animation stays still\n",
                         layout == Layout::Tiles ? "Tiles" : "Summary", visibleChanges, contrast);
         }
+        ui.screen = Screen::GamePage; ui.gameEntry = entry; ui.gameTab = 1; ui.settings.animations = false; ui.status.clear();
+        std::vector<std::vector<uint32_t>> styles;
+        for (unsigned i = 0; i < 4; ++i) {
+            ui.settings.gamePageStyle = static_cast<GamePageStyle>(i);
+            renderer.draw(canvas, ui, artwork, 31); styles.push_back(canvas.pixels);
+        }
+        for (size_t i = 0; i < styles.size(); ++i) for (size_t j = i+1; j < styles.size(); ++j) {
+            size_t changed = 0;
+            for (size_t k = 0; k < styles[i].size(); ++k) if (styles[i][k] != styles[j][k]) ++changed;
+            assert(changed > 100000);
+        }
+        ui.screen = Screen::Dashboard;
+        const int xs[] = {1245,55,1245,55,650,650};
+        const int ys[] = {55,55,901,901,55,901};
+        for (unsigned i = 0; i < 6; ++i) {
+            ui.settings.notificationPosition = static_cast<NotificationPosition>(i);
+            const double moment = 100 + i*10;
+            renderer.draw(canvas, ui, artwork, moment); const auto before = canvas.pixels;
+            ui.status = "Position test " + std::to_string(i);
+            renderer.draw(canvas, ui, artwork, moment+1);
+            const size_t pixel = size_t(ys[i]+10)*Canvas::Width+xs[i]+10;
+            assert(canvas.pixels[pixel] != before[pixel]);
+            renderer.draw(canvas, ui, artwork, moment+7);
+            assert(canvas.pixels[pixel] == before[pixel]);
+        }
         ui.screen = Screen::Settings; ui.draft = ui.settings;
         ui.settings.animations = true; ui.draft.animations = false;
         renderer.draw(canvas, ui, artwork, 40); const auto paused = canvas.pixels;

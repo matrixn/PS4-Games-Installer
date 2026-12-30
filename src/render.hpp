@@ -5,7 +5,9 @@
 namespace psgi {
 class Renderer {
     std::shared_ptr<Image> placeholder, previousBackground, currentBackground, backgroundSource, stylePreview;
-    std::string backgroundKey;
+    std::string backgroundKey, lastStatus, notificationText;
+    double notificationStarted = -100;
+    void drawNotification(Canvas& canvas, const Ui& ui, double time);
     double backgroundChanged = 0, textFocusChanged = 0;
     std::string textFocus;
     void panel(Canvas& canvas, int x, int y, int w, int h, const std::string& title);

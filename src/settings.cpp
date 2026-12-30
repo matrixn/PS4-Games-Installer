@@ -89,6 +89,13 @@ Settings parseSettings(const std::string& text) {
         if (i == 4) throw std::runtime_error("Invalid game page style");
         s.gamePageStyle = static_cast<GamePageStyle>(i);
     }
+    const auto notification = stringField(root.get(), "notification_position");
+    const char* positions[] = {"top_right", "top_left", "bottom_right", "bottom_left", "top_center", "bottom_center"};
+    if (!notification.empty()) {
+        size_t i = 0; for (; i < 6 && notification != positions[i]; ++i) {}
+        if (i == 6) throw std::runtime_error("Invalid notification position");
+        s.notificationPosition = static_cast<NotificationPosition>(i);
+    }
     auto layout = stringField(root.get(), "layout");
     if (!layout.empty() && layout != "tiles" && layout != "summary") throw std::runtime_error("Invalid layout");
     s.layout = layout == "summary" ? Layout::Summary : Layout::Tiles;
@@ -137,6 +144,10 @@ std::string serializeSettings(const Settings& input) {
     const auto styleIndex = static_cast<unsigned>(s.gamePageStyle);
     if (styleIndex >= 4) throw std::runtime_error("Invalid game page style");
     cJSON_AddStringToObject(root.get(), "game_page_style", pageStyles[styleIndex]);
+    const char* positions[] = {"top_right", "top_left", "bottom_right", "bottom_left", "top_center", "bottom_center"};
+    const auto positionIndex = static_cast<unsigned>(s.notificationPosition);
+    if (positionIndex >= 6) throw std::runtime_error("Invalid notification position");
+    cJSON_AddStringToObject(root.get(), "notification_position", positions[positionIndex]);
     cJSON_AddStringToObject(root.get(), "layout", s.layout == Layout::Tiles ? "tiles" : "summary");
     const char* groups[] = {"none", "category", "region", "letter", "local_category", "tag", "title"};
     cJSON_AddStringToObject(root.get(), "grouping", groups[static_cast<int>(s.grouping)]);
