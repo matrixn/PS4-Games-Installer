@@ -15,10 +15,21 @@ struct AvPlayerAlloc {
     void* (*allocTex)(void*, uint32_t, uint32_t);
     void (*freeTex)(void*, void*);
 };
+struct AvPlayerFileReplacement {
+    void* objectPtr;
+    int (*open)(void*, const char*);
+    int (*close)(void*);
+    int (*readOffset)(void*, uint8_t*, uint64_t, uint32_t);
+    uint64_t (*size)(void*);
+};
+struct AvPlayerEventReplacement {
+    void* objectPtr;
+    void (*eventCallback)(void*, int32_t, int32_t, void*);
+};
 struct AvPlayerInitData {
     AvPlayerAlloc memoryReplacement;
-    void* fileReplacement[3];
-    void* eventReplacement[2];
+    AvPlayerFileReplacement fileReplacement;
+    AvPlayerEventReplacement eventReplacement;
     int32_t debugLevel;
     uint32_t basePriority;
     int32_t numOutputVideoFrameBuffers;
@@ -26,6 +37,10 @@ struct AvPlayerInitData {
     uint8_t reserved[3];
     const char* defaultLanguage;
 };
+static_assert(sizeof(AvPlayerAlloc) == 40, "64-bit AvPlayerAlloc");
+static_assert(sizeof(AvPlayerFileReplacement) == 40, "64-bit AvPlayerFileReplacement");
+static_assert(sizeof(AvPlayerEventReplacement) == 16, "64-bit AvPlayerEventReplacement");
+static_assert(sizeof(AvPlayerInitData) == 120, "64-bit AvPlayerInitData");
 struct AvPlayerApi {
     int module = -1;
     void* (*init)(AvPlayerInitData*) = nullptr;
@@ -91,11 +106,38 @@ bool NativeVideoPlayer::open(const std::string& streamUrl, std::string& error) {
         error = "Could not load libSceAvPlayer.sprx on this console.";
         return false;
     }
-    // Note: Calling sceAvPlayerInit/Start with posix_memalign instead of PS4 DirectMemory
-    // and unverified SceAvPlayerInitData struct offsets triggers CE-34878-0 on 11.00.
-    // Keep the module probe verified while avoiding crashing the console app.
-    error = "MP4 ready on disk (" + streamUrl + "); libSceAvPlayer DirectMemory renderer pending.";
-    return false;
+    AvPlayerInitData init{};
+    init.memoryReplacement.alloc = avAlloc;
+    init.memoryReplacement.free = avFree;
+    init.memoryReplacement.allocTex = avAlloc;
+    init.memoryReplacement.freeTex = avFree;
+    init.numOutputVideoFrameBuffers = 2;
+    init.autoStart = true;
+    handle = api.init(&init);
+    if (!handle) {
+        error = "sceAvPlayerInit returned null.";
+        return false;
+    }
+    const int32_t rc = api.addSource(handle, streamUrl.c_str());
+    if (rc < 0) {
+        char buf[64];
+        std::snprintf(buf, sizeof(buf), "sceAvPlayerAddSource failed (0x%08X).", static_cast<unsigned>(rc));
+        error = buf;
+        api.close(handle);
+        handle = nullptr;
+        return false;
+    }
+    const int32_t startRc = api.start(handle);
+    if (startRc < 0) {
+        char buf[64];
+        std::snprintf(buf, sizeof(buf), "sceAvPlayerStart failed (0x%08X).", static_cast<unsigned>(startRc));
+        error = buf;
+        api.close(handle);
+        handle = nullptr;
+        return false;
+    }
+    active = true;
+    return true;
 #endif
 }
 
