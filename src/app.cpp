@@ -1,4 +1,6 @@
 #include "app.hpp"
+#include "video_stream.hpp"
+#include "video_player.hpp"
 #include "discovery.hpp"
 #include "video.hpp"
 #include "platform.hpp"
@@ -960,8 +962,20 @@ void App::tick(double elapsed, Video& video) {
                     });
                     ui.status = "Uninstalling " + entry.name + "..."; ui.loading = true; log(ui.status); break;
                 }
-                case CommandType::OpenMedia:
-                    savePosition(); openMediaUrl(command.text); ui.status = "Video opened in PS4 browser"; break;
+                case CommandType::OpenMedia: {
+                    static NativeVideoPlayer avPlayer;
+                    const std::string feedUrl = ui.settings.sources.empty() ? "" : ui.settings.sources[0].url;
+                    const std::string streamUrl = buildServerVideoStreamUrl(feedUrl, command.text);
+                    std::string err;
+                    if (!streamUrl.empty() && avPlayer.open(streamUrl, err)) {
+                        ui.status = "Playing video in-app via Playarr stream";
+                    } else {
+                        savePosition();
+                        openMediaUrl(command.text);
+                        ui.status = err.empty() ? "Video opened in PS4 browser" : ("In-app failed (" + err + "); opened in browser");
+                    }
+                    break;
+                }
                 case CommandType::Launch: {
                     if (demo) ui.status = "Desktop preview cannot launch PS4 games";
                     else {

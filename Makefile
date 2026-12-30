@@ -70,7 +70,7 @@ CROSSFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -D_POSIX_C_
 	-isysroot $(SDK) -isystem $(SDK)/include -Isrc -Ithird_party/cjson -Ithird_party/stb -Ibuild/generated -O2 -g -Wall -Wextra -MMD -MP
 COMMON := catalog metadata settings archive_auth library sfo installed storage userdata package queue backup source maintenance ui ui_features ui_browsing ui_details browser log
 UI_SOURCES := controller canvas artwork render app discovery download demo video main
-CONSOLE := $(UI_SOURCES) http install console lifecycle storage_native filesystem_native
+CONSOLE := $(UI_SOURCES) http install video_player console lifecycle storage_native filesystem_native
 PS4_OBJECTS := $(addprefix build/ps4/,$(addsuffix .o,$(COMMON) $(CONSOLE))) build/ps4/cJSON.o
 PS4_CDB_SRCS := $(addprefix src/,$(addsuffix .cpp,$(COMMON) $(CONSOLE))) third_party/cjson/cJSON.c
 HOST_CDB_SRCS := $(addprefix src/,$(addsuffix .cpp,$(COMMON) $(UI_SOURCES) http desktop)) $(wildcard tests/*.cpp)
