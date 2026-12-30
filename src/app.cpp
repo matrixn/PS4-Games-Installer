@@ -975,7 +975,12 @@ void App::tick(double elapsed, Video& video) {
                         mkdir(tmpDir.c_str(), 0700);
                         const std::string mp4Path = tmpDir + "/video.mp4";
                         ui.featureNotice = ui.status = "Buffering video from Playarr...";
-                        const std::string data = httpGet(streamUrl, 48 * 1024 * 1024);
+                        std::string data;
+                        httpTransfer(streamUrl, [&](const void* chunk, size_t n, uint64_t) {
+                            if (data.size() + n > 48 * 1024 * 1024) return false;
+                            data.append(static_cast<const char*>(chunk), n);
+                            return true;
+                        }, false, &worker->cancelled);
                         atomicWrite(mp4Path, data);
                         std::string err;
                         if (avPlayer.open(mp4Path, err)) {
