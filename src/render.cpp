@@ -454,6 +454,23 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 Entry image; image.coverUrl=game.igdb.screenshots[ui.gamePackageIndex].url;
                 const auto shot=artwork.request(image, true);
                 if (shot) c.image(*shot, infoTextX, top+245, infoTextW, 190, 255, true);
+            } else if (ui.gameTab == 3 && !game.igdb.videos.empty()) {
+                const size_t vi = ui.gamePackageIndex - game.igdb.screenshots.size();
+                if (vi < game.igdb.videos.size()) {
+                    const auto& vid = game.igdb.videos[vi];
+                    const std::string low = lower(vid.name);
+                    std::string vtype = "VIDEO";
+                    if (low.find("walkthrough") != std::string::npos) vtype = "WALKTHROUGH";
+                    else if (low.find("gameplay") != std::string::npos) vtype = "GAMEPLAY";
+                    else if (low.find("teaser") != std::string::npos) vtype = "TEASER";
+                    else if (low.find("trailer") != std::string::npos) vtype = "TRAILER";
+                    else if (low.find("review") != std::string::npos) vtype = "REVIEW";
+                    c.rounded(infoTextX, top+250, 148, 28, 14, Blue, 220);
+                    c.text(vtype, infoTextX + 14, top+270, 14, White, 124);
+                    c.text(vid.name, infoTextX, top+308, 20, White, infoTextW);
+                    c.text("YouTube  •  Press X for Video Modal", infoTextX, top+342, 16, Accent, infoTextW);
+                    c.text(vid.url, infoTextX, top+374, 14, Muted, infoTextW);
+                }
             }
         }
         c.text(ui.featureNotice, 75, 930, 21, Accent, 1750);
