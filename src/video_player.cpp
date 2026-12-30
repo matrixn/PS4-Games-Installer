@@ -402,8 +402,8 @@ void avEventCallback(void*, int32_t eventId, int32_t sourceId, void* eventData) 
     std::snprintf(eb, sizeof(eb), "[vp] EVENT id=%d src=%d data=0x%llx",
                   eventId, sourceId, static_cast<unsigned long long>(dataVal));
     vpLog(eb);
-    // SCE_AVPLAYER_STATE_READY == 1 -> signal main loop to call sceAvPlayerStart()
-    if (eventId == 1) readyFlag().store(true);
+    // SCE_AVPLAYER_STATE_READY == 2 (autoStart=false) or 1 -> signal main loop to call sceAvPlayerStart()
+    if (eventId == 1 || eventId == 2) readyFlag().store(true);
 }
 
 struct DirectAlloc { off_t phys; size_t size; bool direct; };
@@ -561,6 +561,7 @@ bool NativeVideoPlayer::fetchVideoFrame(std::vector<uint32_t>& outRgba, int& out
         std::snprintf(sb, sizeof(sb), "[vp] start() on READY rc=0x%08X", static_cast<unsigned>(src));
         vpLog(sb);
     }
+    static uint32_t framesShown = 0;
     static int pollCount = 0;
     static uint32_t audioDrained = 0;
     // Drain audio queue so libSceAvPlayer does not stall waiting for audio consumption.
@@ -594,9 +595,13 @@ bool NativeVideoPlayer::fetchVideoFrame(std::vector<uint32_t>& outRgba, int& out
     if (!loggedFirstFrame) {
         loggedFirstFrame = true;
         char fb[160];
-        std::snprintf(fb, sizeof(fb), "[vp] FIRST FRAME w=%u h=%u pitch=%u lp=%u cp=%u ts=%llu",
-                      w, h, pitch, info.video.lumaPitch, info.video.chromaPitch,
-                      static_cast<unsigned long long>(info.timeStamp));
+        std::snprintf(fb, sizeof(fb), "[vp] FIRST FRAME w=%u h=%u pitch=%u ts=%llu",
+                      w, h, pitch, static_cast<unsigned long long>(info.timeStamp));
+        vpLog(fb);
+    } else if (++framesShown == 30 || framesShown == 120) {
+        char fb[96];
+        std::snprintf(fb, sizeof(fb), "[vp] FRAME#%u ts=%llu aud=%u",
+                      framesShown, static_cast<unsigned long long>(info.timeStamp), audioDrained);
         vpLog(fb);
     }
     if (w == 0 || h == 0 || w > 1920 || h > 1080) return false;
