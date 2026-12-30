@@ -373,10 +373,29 @@ AvPlayerApi& avApi() {
     static AvPlayerApi api;
     return api;
 }
+void avEventCallback(void*, int32_t eventId, int32_t sourceId, void* eventData) {
+    char eb[128];
+    const uintptr_t dataVal = reinterpret_cast<uintptr_t>(eventData);
+    std::snprintf(eb, sizeof(eb), "[vp] EVENT id=%d src=%d data=0x%llx",
+                  eventId, sourceId, static_cast<unsigned long long>(dataVal));
+    vpLog(eb);
+}
+
 void* avAlloc(void*, uint32_t align, uint32_t size) {
     if (align < sizeof(void*)) align = sizeof(void*);
     void* ptr = nullptr;
-    return posix_memalign(&ptr, align, size) == 0 ? ptr : nullptr;
+    const int rc = posix_memalign(&ptr, align, size);
+    if (rc != 0) vpLog("[vp] avAlloc FAILED");
+    return rc == 0 ? ptr : nullptr;
+}
+void* avAllocTex(void*, uint32_t align, uint32_t size) {
+    if (align < 256) align = 256;
+    void* ptr = nullptr;
+    const int rc = posix_memalign(&ptr, align, size);
+    char ab[96];
+    std::snprintf(ab, sizeof(ab), "[vp] avAllocTex align=%u size=%u rc=%d", align, size, rc);
+    vpLog(ab);
+    return rc == 0 ? ptr : nullptr;
 }
 void avFree(void*, void* ptr) { std::free(ptr); }
 }
@@ -414,8 +433,9 @@ bool NativeVideoPlayer::open(const std::string& streamUrl, std::string& error) {
     AvPlayerInitData init{};
     init.memoryReplacement.alloc = avAlloc;
     init.memoryReplacement.free = avFree;
-    init.memoryReplacement.allocTex = avAlloc;
+    init.memoryReplacement.allocTex = avAllocTex;
     init.memoryReplacement.freeTex = avFree;
+    init.eventReplacement.eventCallback = avEventCallback;
     const bool isHttp = (streamUrl.rfind("http://", 0) == 0);
     if (isHttp) {
         if (rangeReader().openUrl(streamUrl.c_str()) != 0) {
