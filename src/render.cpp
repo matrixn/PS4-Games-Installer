@@ -474,6 +474,21 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             }
         }
         c.text(ui.featureNotice, 75, 930, 21, Accent, 1750);
+        if (ui.settings.debugMode && ui.gameTab == 3 && !ui.videoDebugLogs.empty()) {
+            const int tx = 260, ty = 190, tw = 1400, th = 690;
+            c.rounded(tx - 2, ty - 2, tw + 4, th + 4, 12, Accent, 210);
+            c.rounded(tx, ty, tw, th, 10, 0x070a10, 245);
+            c.rectangle(tx + 2, ty + 2, tw - 4, 44, 0x101828, 255);
+            c.text("VIDEO DEBUG CONSOLE  (L2 / R2 scroll  •  Disable Debug mode in Settings to hide)", tx + 20, ty + 31, 18, Accent, tw - 40);
+            const size_t maxLines = 18;
+            const size_t start = std::min(ui.videoDebugScroll, ui.videoDebugLogs.size() > maxLines ? ui.videoDebugLogs.size() - maxLines : 0);
+            for (size_t i = start; i < std::min(start + maxLines, ui.videoDebugLogs.size()); ++i) {
+                const auto& line = ui.videoDebugLogs[i];
+                const uint32_t col = line.find("[error]") != std::string::npos || line.find("[exception]") != std::string::npos ? 0xff6b6b :
+                                     line.find("[ok]") != std::string::npos ? 0x4ade80 : 0xd6e2f0;
+                c.text(line, tx + 20, ty + 78 + int(i - start) * 32, 17, col, tw - 40);
+            }
+        }
         c.rectangle(70, 965, 1780, 1, library ? theme.border : 0x638aad, 100);
         if (dashboard) c.rounded(65, 980, 1780, 72, 30, 0x0d1017, 245);
         hints(c, 75, 1020, {{Button::Cross,ui.gameTab == 3 ? "Open media" : ui.gameTab == 4 ? "Expand" : "Install selected"}, {Button::Triangle,"Queue"}, {Button::Circle,"Back"}, {Button::L1,"Tabs"}}, 23);

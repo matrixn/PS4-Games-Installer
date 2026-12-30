@@ -89,6 +89,10 @@ bool Ui::handleDetails(Button button) {
             gamePackageIndex = detailIndex = detailScroll = 0; pending = gameEntry; featureNotice.clear(); return true;
         }
         if (gameTab == 3) {
+            if (settings.debugMode && !videoDebugLogs.empty()) {
+                if (button == Button::L2 && videoDebugScroll > 0) { videoDebugScroll = videoDebugScroll > 4 ? videoDebugScroll - 4 : 0; return true; }
+                if (button == Button::R2 && videoDebugScroll + 1 < videoDebugLogs.size()) { videoDebugScroll = std::min(videoDebugScroll + 4, videoDebugLogs.size() - 1); return true; }
+            }
             const size_t count = gameEntry.igdb.screenshots.size() + gameEntry.igdb.videos.size();
             moveMenuSelection(button, gamePackageIndex, count);
             if (button == Button::Cross && count) {

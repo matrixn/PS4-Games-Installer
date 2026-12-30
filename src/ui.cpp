@@ -262,7 +262,7 @@ std::vector<std::string> Ui::options() const {
 }
 std::vector<size_t> Ui::settingIndices() const {
     static const std::vector<std::vector<size_t>> groups{
-        {0,1,2,9,13,17}, {3,4,5,6,7,8,14,20,21,22}, {12,19,10,15,16}, {18}
+        {0,1,2,9,13,17}, {3,4,5,6,7,8,14,20,21,22,23}, {12,19,10,15,16}, {18}
     };
     return groups.at(settingsTab % groups.size());
 }
@@ -276,7 +276,8 @@ std::vector<std::string> Ui::settingRows() const {
         "Test connection", "Clear artwork cache", "", "Installation destination", "Connection setup helper", draft.descending ? "Order: Descending" : "Order: Ascending", "Storage cleanup", "Export diagnostics to USB", "Server profiles", "Archive.org account",
         std::string("Installation mode: ") + installModeName(draft.installMode), "Game page style",
         std::string("Notifications: ") + positions[static_cast<unsigned>(draft.notificationPosition)],
-        draft.language == "ro" ? "Limba: Romana" : "Language: English"};
+        draft.language == "ro" ? "Limba: Romana" : "Language: English",
+        draft.debugMode ? "Debug mode: On" : "Debug mode: Off"};
     std::vector<std::string> rows;
     for (auto index : settingIndices()) rows.push_back(all.at(index));
     return rows;
@@ -602,7 +603,7 @@ void Ui::handle(Button b) {
             return;
         }
         const size_t field = selectedSetting - 1;
-        if (b != Button::Cross && (field < 2 || (field > 7 && field != 13 && field != 18 && field != 20 && field != 21))) return;
+        if (b != Button::Cross && (field < 2 || (field > 7 && field != 13 && field != 18 && field != 20 && field != 21 && field != 22))) return;
         settingsNotice.clear();
         switch (field) {
             case 0: beginEdit(EditKind::SourceUrl, 0, draft.sources[0].url); break;
@@ -630,6 +631,7 @@ void Ui::handle(Button b) {
             case 19: gameStyleIndex = static_cast<size_t>(draft.gamePageStyle); screen = Screen::GameStyle; break;
             case 20: draft.notificationPosition = static_cast<NotificationPosition>((static_cast<int>(draft.notificationPosition) + (b == Button::Left ? 5 : 1)) % 6); break;
             case 21: draft.language = draft.language == "ro" ? "en" : "ro"; settings.language = draft.language; break;
+            case 22: draft.debugMode = !draft.debugMode; settings.debugMode = draft.debugMode; break;
         }
         return;
     }

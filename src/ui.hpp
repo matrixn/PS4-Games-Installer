@@ -172,6 +172,8 @@ public:
     std::vector<std::pair<std::string, std::vector<size_t>>> dashboardTopCategories(size_t maxCats = 5, size_t maxGamesPerCat = 5) const;
     std::pair<size_t, size_t> relatedPackageCounts(const std::string& titleId) const;
     size_t bannerIndex = 0;
+    std::vector<std::string> videoDebugLogs;
+    size_t videoDebugScroll = 0;
     bool localDirty() const { return !sameInfo(localDraft, pending.info); }
 };
 std::string layoutName(Layout layout);
