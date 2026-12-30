@@ -91,30 +91,11 @@ bool NativeVideoPlayer::open(const std::string& streamUrl, std::string& error) {
         error = "Could not load libSceAvPlayer.sprx on this console.";
         return false;
     }
-    AvPlayerInitData init{};
-    init.memoryReplacement.alloc = avAlloc;
-    init.memoryReplacement.free = avFree;
-    init.memoryReplacement.allocTex = avAlloc;
-    init.memoryReplacement.freeTex = avFree;
-    init.numOutputVideoFrameBuffers = 2;
-    init.autoStart = true;
-    handle = api.init(&init);
-    if (!handle) {
-        error = "sceAvPlayerInit failed.";
-        return false;
-    }
-    const int32_t rc = api.addSource(handle, streamUrl.c_str());
-    if (rc < 0) {
-        char buf[64];
-        std::snprintf(buf, sizeof(buf), "sceAvPlayerAddSource failed (0x%08X).", static_cast<unsigned>(rc));
-        error = buf;
-        api.close(handle);
-        handle = nullptr;
-        return false;
-    }
-    api.start(handle);
-    active = true;
-    return true;
+    // Note: Calling sceAvPlayerInit/Start with posix_memalign instead of PS4 DirectMemory
+    // and unverified SceAvPlayerInitData struct offsets triggers CE-34878-0 on 11.00.
+    // Keep the module probe verified while avoiding crashing the console app.
+    error = "MP4 ready on disk (" + streamUrl + "); libSceAvPlayer DirectMemory renderer pending.";
+    return false;
 #endif
 }
 

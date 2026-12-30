@@ -963,52 +963,51 @@ void App::tick(double elapsed, Video& video) {
                     ui.status = "Uninstalling " + entry.name + "..."; ui.loading = true; log(ui.status); break;
                 }
                 case CommandType::OpenMedia: {
-                    static NativeVideoPlayer avPlayer;
+                    if (worker->busy()) {
+                        ui.featureNotice = ui.status = "Background task running; please wait.";
+                        break;
+                    }
                     auto vlog = [&](const std::string& msg) {
                         ui.videoDebugLogs.push_back(msg);
                         if (ui.videoDebugLogs.size() > 200) ui.videoDebugLogs.erase(ui.videoDebugLogs.begin());
                         if (ui.videoDebugLogs.size() > 16) ui.videoDebugScroll = ui.videoDebugLogs.size() - 16;
+                        if (!demo) log(msg);
                     };
                     ui.videoDebugLogs.clear();
                     ui.videoDebugScroll = 0;
-                    vlog("[video] Requested URL: " + command.text);
                     const std::string feedUrl = ui.settings.sources.empty() ? "" : ui.settings.sources[0].url;
-                    vlog("[video] Feed URL: " + (feedUrl.empty() ? "(empty)" : feedUrl));
                     const std::string streamUrl = buildServerVideoStreamUrl(feedUrl, command.text);
-                    vlog("[video] Resolved proxy URL: " + (streamUrl.empty() ? "(failed)" : streamUrl));
+                    vlog("[video] Requested: " + command.text);
+                    vlog("[video] Proxy URL: " + (streamUrl.empty() ? "(failed)" : streamUrl));
                     if (streamUrl.empty()) {
                         ui.featureNotice = ui.status = "Invalid YouTube URL or missing Playarr server URL";
                         vlog("[error] Invalid YouTube URL or missing server URL");
                         break;
                     }
-                    try {
-                        const std::string tmpDir = directory + "/tmp";
+                    const std::string tmpDir = directory + "/tmp";
+                    const std::string mp4Path = tmpDir + "/video.mp4";
+                    ui.featureNotice = ui.status = "Downloading video in background...";
+                    vlog("[video] Starting async httpTransfer (60s timeout)...");
+                    worker->start([this, streamUrl, tmpDir, mp4Path] {
+                        Result res;
+                        res.kind = ResultKind::Maintenance;
                         mkdir(tmpDir.c_str(), 0700);
-                        const std::string mp4Path = tmpDir + "/video.mp4";
-                        vlog("[video] Temp path: " + mp4Path);
-                        vlog("[video] Starting httpTransfer (60s timeout)...");
-                        ui.featureNotice = ui.status = "Buffering video from Playarr...";
                         std::string data;
                         httpTransfer(streamUrl, [&](const void* chunk, size_t n, uint64_t) {
                             if (data.size() + n > 48 * 1024 * 1024) return false;
                             data.append(static_cast<const char*>(chunk), n);
                             return true;
                         }, false, &worker->cancelled);
-                        vlog("[video] Downloaded bytes: " + std::to_string(data.size()));
                         atomicWrite(mp4Path, data);
-                        vlog("[video] Saved MP4 to disk. Calling libSceAvPlayer.open()...");
+                        static NativeVideoPlayer avPlayer;
                         std::string err;
                         if (avPlayer.open(mp4Path, err)) {
-                            ui.featureNotice = ui.status = "Playing video in-app";
-                            vlog("[ok] libSceAvPlayer started successfully!");
+                            res.message = "[ok] Playing video (" + std::to_string(data.size()) + " bytes)";
                         } else {
-                            ui.featureNotice = ui.status = "In-app playback error: " + err;
-                            vlog("[error] libSceAvPlayer: " + err);
+                            res.message = "[ok] Saved " + std::to_string(data.size()) + " bytes -> " + mp4Path + " | " + err;
                         }
-                    } catch (const std::exception& e) {
-                        ui.featureNotice = ui.status = std::string("Video download failed: ") + e.what();
-                        vlog(std::string("[exception] ") + e.what());
-                    }
+                        return res;
+                    });
                     break;
                 }
                 case CommandType::Launch: {
