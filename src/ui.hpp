@@ -70,6 +70,8 @@ public:
     bool sidebar = false, loading = true, updatesOnly = false, serverFavoritesOnly = false;
     bool homeDashboard = true, dashboardOnCategories = false;
     size_t dashboardCatIndex = 0, dashboardCatItem = 0;
+    double bannerTimer = 0.0;
+    static constexpr double BannerInterval = 6.0;
     size_t sidebarIndex = 0;
     bool genresExpanded = false, detailsExpanded = false, technicalExpanded = false;
     std::string remoteGenre;

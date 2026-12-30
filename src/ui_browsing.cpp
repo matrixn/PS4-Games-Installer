@@ -71,19 +71,14 @@ bool Ui::handleBrowsing(Button b) {
         if (homeDashboard && !sidebar) {
             const auto banner = dashboardBannerGames(12);
             const auto cats = dashboardTopCategories(4, 4);
-            if (b==Button::L1 || b==Button::R1) {
-                if (!banner.empty()) {
-                    bannerIndex = (b==Button::R1) ? (bannerIndex + 1) % banner.size() : (bannerIndex ? bannerIndex - 1 : banner.size() - 1);
-                }
-                return true;
-            }
             if (!dashboardOnCategories) {
                 if (b==Button::Left) {
+                    bannerTimer = 0.0;
                     if (banner.empty() || bannerIndex == 0) { sidebar = true; sidebarIndex = 0; }
                     else --bannerIndex;
                     return true;
                 }
-                if (b==Button::Right && !banner.empty()) { bannerIndex = (bannerIndex + 1) % banner.size(); return true; }
+                if (b==Button::Right && !banner.empty()) { bannerTimer = 0.0; bannerIndex = (bannerIndex + 1) % banner.size(); return true; }
                 if (b==Button::Down && !cats.empty()) { dashboardOnCategories = true; dashboardCatIndex = 0; dashboardCatItem = 0; return true; }
                 if ((b==Button::Cross || b==Button::Square) && !banner.empty()) {
                     library = Library::Available; updatesOnly = false; serverFavoritesOnly = false; remoteGenre.clear();

@@ -25,6 +25,7 @@ public:
     Canvas(const Canvas&) = delete;
     void rectangle(int x, int y, int w, int h, uint32_t color, uint8_t alpha = 255);
     void rounded(int x, int y, int w, int h, int radius, uint32_t color, uint8_t alpha = 255);
+    void strokeRounded(int x, int y, int w, int h, int radius, int thickness, uint32_t color, uint8_t alpha = 255);
     void chamfered(int x, int y, int w, int h, int cut, uint32_t color, uint8_t alpha = 255);
     void text(const std::string& value, int x, int baseline, int size, uint32_t color,
               int maxWidth = Width, uint8_t alpha = 255);

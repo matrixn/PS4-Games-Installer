@@ -242,14 +242,26 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         const bool dashboard = style == GamePageStyle::Dashboard;
 
         if (glass) {
-            c.rectangle(0, 0, 1920, 1080, 0x080c16);
-            if (currentBackground) c.image(*currentBackground, 0, 0, 1920, 1080, 110, true);
-            c.rectangle(0, 0, 1920, 1080, 0x080c16, 185);
-            for (int i=0; i<5; ++i) c.rounded(400-i*35, -210-i*25, 1000+i*70, 400+i*50, 180, theme.glow, 8);
+            // 01: Aurora Cinema — deep atmospheric backdrop with dual soft blooms & frosted glass cards
+            c.rectangle(0, 0, 1920, 1080, 0x070b14);
+            if (currentBackground) c.image(*currentBackground, 0, 0, 1920, 1080, 130, true);
+            c.rectangle(0, 0, 1920, 1080, 0x070b14, 155);
+            for (int i=0; i<6; ++i) c.rounded(320-i*55, -240-i*30, 1200+i*110, 500+i*60, 260, theme.glow, 10);
+            for (int i=0; i<5; ++i) c.rounded(-120-i*35, 360-i*30, 720+i*70, 560+i*60, 260, theme.primary, 6);
+            for (int i=0; i<24; ++i) c.rectangle(0, 740+i*14, 1920, 15, 0x050810, uint8_t(std::min(220, i*10)));
         } else if (library) {
-            c.rectangle(0, 0, 1920, 1080, 0x070b12);
-            for (int x=0; x<1920; x+=80) c.rectangle(x, 0, 1, 1080, 0xffffff, 8);
-            for (int y=0; y<1080; y+=80) c.rectangle(0, y, 1920, 1, 0xffffff, 8);
+            // 02: Horizon Showcase — next-gen PS5-inspired wide cinematic top banner fading into deep navy
+            c.rectangle(0, 0, 1920, 1080, 0x080e1a);
+            if (currentBackground) c.image(*currentBackground, 0, 0, 1920, 390, 190, true);
+            else c.image(cover, 0, 0, 1920, 390, 85, true);
+            c.rectangle(0, 0, 1920, 390, 0x080e1a, 105);
+            // Smooth cinematic gradient fade into main dark surface
+            for (int i=0; i<32; ++i) {
+                const uint8_t fade = uint8_t(std::min(255, i * 8 + 4));
+                c.rectangle(0, 135 + i * 8, 1920, 9, 0x080e1a, fade);
+            }
+            for (int i=0; i<4; ++i) c.rounded(1180-i*40, -140-i*30, 820+i*80, 380+i*60, 190, theme.glow, 9);
+            c.rectangle(0, 336, 1920, 1, 0xffffff, 22);
         } else if (focusStyle) {
             c.rectangle(0, 0, 1920, 1080, 0x111317);
             c.image(cover, 0, 0, 630, 960, 255, true);
@@ -259,31 +271,46 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             for (int i=5; i>0; --i) c.rounded(25-i*25, 280-i*20, 485+i*50, 450+i*40, 220, theme.glow, 9);
         }
         auto panel = [&](int x, int y, int w, int h) {
-            if (library) {
-                c.chamfered(x, y, w, h, 8, theme.border, 220);
-                c.chamfered(x+1, y+1, w-2, h-2, 7, 0x0d1520, 245);
-                c.rectangle(x+10, y, w-20, 2, theme.primary);
+            if (glass) {
+                c.rounded(x+4, y+8, w, h, 20, 0x00030a, 95);
+                c.rounded(x, y, w, h, 20, 0x0d1526, 206);
+                c.strokeRounded(x, y, w, h, 20, 1, theme.border, 155);
+            } else if (library) {
+                c.rounded(x+3, y+6, w, h, 18, 0x00040c, 85);
+                c.rounded(x, y, w, h, 18, 0x0f1726, 232);
+                c.strokeRounded(x, y, w, h, 18, 1, 0xffffff, 34);
             } else {
-                const auto edge = glass ? theme.border : dashboard ? 0x56606d : 0x31343b;
-                const auto fill = glass ? 0x101828 : dashboard ? 0x0d1017 : 0x111317;
-                c.rounded(x, y, w, h, glass ? 12 : 8, edge, glass ? 170 : 100);
-                c.rounded(x+1, y+1, w-2, h-2, glass ? 11 : 7, fill, glass ? 194 : 245);
+                const auto edge = dashboard ? theme.border : 0x31343b;
+                const auto fill = dashboard ? 0x0c1018 : 0x111317;
+                c.rounded(x, y, w, h, 14, fill, 240);
+                c.strokeRounded(x, y, w, h, 14, 1, edge, dashboard ? 120 : 100);
             }
         };
         // Enum values retain their on-disk meaning across releases.
         const int titleX = focusStyle ? 680 : 510;
-        const int titleY = 130;
+        const int titleY = library ? 138 : 130;
         if (focusStyle) {
             c.rectangle(0, 850, 630, 80, 0x090b0e, 215);
             c.text(packageStatus(game) + (game.version.empty() ? "" : "  /  v" + game.version), 55, 900, 22, White, 530);
+        } else if (library) {
+            panel(65, 92, 385, 773);
+            c.imageRounded(cover, 81, 108, 353, 470, 14);
+            c.strokeRounded(81, 108, 353, 470, 14, 1, 0xffffff, 38);
+            const std::string st = packageStatus(game);
+            c.rounded(93, 604, 156, 30, 15, theme.primary, 42);
+            c.strokeRounded(93, 604, 156, 30, 15, 1, theme.primary, 175);
+            c.text(st, 110, 625, 15, theme.primary, 130);
+            c.text("BASE GAME", 95, 672, 16, Muted, 330);
+            c.text(game.version.empty() ? "Version unknown" : "Version " + game.version, 95, 706, 23, White, 330);
+            c.text(game.titleId, 95, 742, 19, Muted, 330);
+            if (game.size) c.text(shortSize(game.size), 95, 778, 19, Muted, 330);
         } else {
             panel(65, 75, 385, 665);
-            if (glass) c.imageRounded(cover, 78, 88, 360, 480, 12);
-            else c.image(cover, 78, 88, 360, 480);
-            c.text(library ? "BASE STATUS" : "BASE GAME", 95, 610, 19, theme.primary, 330);
-            c.text(packageStatus(game), 95, 647, 24, White, 330);
-            c.text(game.version.empty() ? "Version unknown" : "Version " + game.version, 95, 686, 21, Muted, 330);
-            if (library) c.text(game.titleId, 95, 721, 19, Muted, 330);
+            c.imageRounded(cover, 80, 90, 355, 475, glass ? 14 : 10);
+            if (glass) c.strokeRounded(80, 90, 355, 475, 14, 1, 0xffffff, 42);
+            c.text("BASE GAME", 95, 608, 17, theme.primary, 330);
+            c.text(packageStatus(game), 95, 646, 25, White, 330);
+            c.text(game.version.empty() ? "Version unknown" : "Version " + game.version, 95, 686, 20, Muted, 330);
         }
         c.boldText(game.name, titleX, titleY, 48, White, 1330);
         const auto genres = joinedNames(displayCategories(game));
@@ -293,8 +320,9 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         c.text(ratingText(game), titleX+135, titleY+82, 19, White, 520);
 
         const int tabX = focusStyle ? 675 : 500;
-        const int tabY = 260;
-        const int tabWidth = focusStyle ? 150 : 190;
+        const int tabY = library ? 268 : 260;
+        const int tabWidth = focusStyle ? 155 : 200;
+        const int tabGap = 12;
         size_t updateCount = 0, dlcCount = 0;
         for (auto index : relatedPackages(ui.available, game.titleId)) {
             const auto kind = packageKind(ui.available[index]);
@@ -302,14 +330,43 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         }
         const std::string tabs[] = {"i  DETAILS", "v  UPDATES (" + std::to_string(updateCount) + ")",
                                     "+  DLC (" + std::to_string(dlcCount) + ")", ">  MEDIA", "ALL INFO"};
+        if (glass) {
+            // Subtle floating glass rail behind the tab pills
+            const int railW = 5 * tabWidth + 4 * tabGap + 16;
+            c.rounded(tabX - 8, tabY - 7, railW, 60, 30, 0x0b1220, 175);
+            c.strokeRounded(tabX - 8, tabY - 7, railW, 60, 30, 1, 0xffffff, 28);
+        }
         for (size_t i = 0; i < 5; ++i) {
-            const int x = tabX + int(i) * (tabWidth+12);
-            if (i == ui.gameTab) {
-                if (!focusStyle) c.rounded(x, tabY, tabWidth, 48, 24, theme.primary, dashboard ? 200 : 245);
-                c.rectangle(x, tabY+47, tabWidth, 3, theme.primary);
+            const int x = tabX + int(i) * (tabWidth + tabGap);
+            const bool active = (i == ui.gameTab);
+            uint32_t tabTextCol = active ? White : 0xb5c4d6;
+            if (active) {
+                if (glass) {
+                    c.rounded(x, tabY, tabWidth, 46, 23, theme.primary, 240);
+                    tabTextCol = theme.onPrimary;
+                } else if (library) {
+                    c.rounded(x, tabY, tabWidth, 46, 12, 0x1a2840, 240);
+                    c.strokeRounded(x, tabY, tabWidth, 46, 12, 2, theme.primary, 225);
+                    tabTextCol = White;
+                } else if (focusStyle) {
+                    c.rounded(x + 8, tabY + 46, tabWidth - 16, 4, 2, theme.primary, 255);
+                    tabTextCol = theme.primary;
+                } else {
+                    // Dashboard / Adaptive OLED Glow: crisp pill with clean SDF ring, NO flat cut-through line
+                    c.rounded(x, tabY, tabWidth, 46, 23, theme.glow, 185);
+                    c.strokeRounded(x, tabY, tabWidth, 46, 23, 2, theme.primary, 235);
+                    tabTextCol = White;
+                }
+            } else if (dashboard) {
+                c.rounded(x, tabY, tabWidth, 46, 23, 0xffffff, 12);
+                c.strokeRounded(x, tabY, tabWidth, 46, 23, 1, 0xffffff, 24);
+            } else if (library) {
+                c.rounded(x, tabY, tabWidth, 46, 12, 0xffffff, 10);
             }
-            c.text(tabs[i], x+12, tabY+33, focusStyle ? 18 : 20,
-                   i == ui.gameTab ? (focusStyle ? theme.primary : theme.onPrimary) : 0xb7d0e0, tabWidth-20);
+            const int labelSize = focusStyle ? 18 : 19;
+            const int tw = c.textWidth(tabs[i], labelSize);
+            const int tx = x + std::max(10, (tabWidth - tw) / 2);
+            c.text(tabs[i], tx, tabY + 30, labelSize, tabTextCol, tabWidth - 16);
         }
 
         const int top = 365;
@@ -368,15 +425,13 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                         if (selectedRow) c.rectangle(rowsX, y-29, 3, 40, theme.primary);
                         c.rectangle(rowsX+10, y+15, rowsW-20, 1, 0x60656c, 90);
                     } else if (library) {
-                        rowFill = 0x101925;
-                        c.chamfered(rowsX, y-32, rowsW, 49, 8, selectedRow ? theme.border : 0x384657, selectedRow ? 255 : 130);
-                        c.chamfered(rowsX+2, y-30, rowsW-4, 45, 6, rowFill, 255);
-                        if (selectedRow) c.rectangle(rowsX+3, y-25, 3, 35, theme.primary);
+                        rowFill = selectedRow ? 0x1b2c48 : 0x121c2e;
+                        c.rounded(rowsX, y-32, rowsW, 49, 10, rowFill, 240);
+                        c.strokeRounded(rowsX, y-32, rowsW, 49, 10, selectedRow ? 2 : 1, selectedRow ? theme.primary : 0xffffff, selectedRow ? 220 : 26);
                     } else {
                         rowFill = selectedRow ? theme.glow : 0x101721;
-                        c.rounded(rowsX, y-32, rowsW, 49, 9, selectedRow ? theme.border : 0x344354, selectedRow ? 230 : 100);
-                        c.rounded(rowsX+2, y-30, rowsW-4, 45, 7, rowFill, 235);
-                        if (selectedRow && dashboard) c.rectangle(rowsX+3, y-24, 3, 34, theme.primary);
+                        c.rounded(rowsX, y-32, rowsW, 49, 10, rowFill, 235);
+                        c.strokeRounded(rowsX, y-32, rowsW, 49, 10, selectedRow ? 2 : 1, selectedRow ? theme.border : 0x344354, selectedRow ? 235 : 95);
                     }
                     auto contrastText = [](uint32_t bg) -> uint32_t {
                         auto lin = [](double v) { v /= 255.0; return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
@@ -436,8 +491,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 if (!check.blockers.empty()) wrapped(c, check.blockers.front(), infoTextX, top+323, infoTextW, 18, 2, White);
                 const int buttonY = top+405;
                 const auto buttonColor = check.blockers.empty() ? theme.primary : 0x384957;
-                if (library) c.chamfered(infoTextX, buttonY, infoTextW, 62, 8, buttonColor);
-                else c.rounded(infoTextX, buttonY, infoTextW, 62, focusStyle ? 8 : 31, buttonColor);
+                c.rounded(infoTextX, buttonY, infoTextW, 62, focusStyle ? 10 : 31, buttonColor);
                 const auto labelColor = check.blockers.empty() ? theme.onPrimary : White;
                 for (int d=0; d<18; ++d) {
                     c.rectangle(infoTextX+23+d, buttonY+22+d, 2, 2, labelColor);
@@ -595,12 +649,11 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             const size_t idx = ui.bannerIndex % banner.size();
             const auto& g = ui.available[banner[idx]];
             const auto [updCount, dlcCount] = ui.relatedPackageCounts(g.titleId);
-            if (bannerFocus) c.rounded(363, 225, 1498, 304, 16, Accent, 200);
-            c.rounded(366, 228, 1492, 298, 14, Panel, 230);
-            c.rectangle(366, 228, 5, 298, Accent);
+            c.rounded(366, 228, 1492, 298, 18, Panel, 232);
+            c.strokeRounded(366, 228, 1492, 298, 18, bannerFocus ? 2 : 1, bannerFocus ? Accent : 0xffffff, bannerFocus ? 210 : 32);
             auto img = artwork.request(coverArtwork(g), bannerFocus, true);
             if (!img) img = artwork.request(g, bannerFocus);
-            c.image(*(img ? img : placeholder), 392, 252, 230, 248);
+            c.imageRounded(*(img ? img : placeholder), 392, 252, 230, 246, 14);
             c.rounded(648, 250, 206, 30, 15, Blue, 220);
             c.text("FEATURED  " + std::to_string(idx + 1) + " / " + std::to_string(banner.size()), 664, 271, 15, White, 180);
             const auto gGenres = displayCategories(g);
@@ -608,7 +661,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 c.rounded(866, 250, 220, 30, 15, 0x0d2847, 235);
                 c.text(gGenres.front(), 882, 271, 15, Accent, 190);
             }
-            c.text("L1 / R1 Slide  •  X Open  •  □ Details", 1455, 271, 17, Accent, 390);
+            c.text("◄ / ► Slide  •  X Open  •  □ Details", 1468, 271, 17, Accent, 370);
             c.scrollingText(g.name, 648, 330, 38, White, 1180, textTime, bannerFocus && ui.settings.animations);
             std::string meta = g.titleId.empty() ? "Homebrew" : g.titleId;
             if (g.size) meta += "  •  " + shortSize(g.size);
@@ -621,15 +674,21 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             for (auto& ch : desc) if (ch == '\n' || ch == '\r' || ch == '\t') ch = ' ';
             if (!desc.empty()) c.text(desc, 648, 456, 20, Muted, 1160);
             // Slide dots
-            const int dotsW = int(banner.size()) * 20;
             const int dotsX = 648;
             for (size_t d = 0; d < banner.size(); ++d) {
                 const bool activeDot = (d == idx);
-                c.rounded(dotsX + int(d) * 20, 492, activeDot ? 14 : 8, 8, 4, activeDot ? Accent : 0x455a73, activeDot ? 255 : 180);
+                c.rounded(dotsX + int(d) * 20, 488, activeDot ? 16 : 8, 8, 4, activeDot ? Accent : 0x455a73, activeDot ? 255 : 180);
             }
-            (void)dotsW;
+            // Subtle auto-advance progress bar along bottom of slider card
+            const int barX = 392, barW = 1440, barY = 516;
+            c.rounded(barX, barY, barW, 4, 2, 0xffffff, 28);
+            if (banner.size() > 1) {
+                const double progress = std::clamp(ui.bannerTimer / Ui::BannerInterval, 0.0, 1.0);
+                const int fillW = std::max(6, int(barW * progress));
+                c.rounded(barX, barY, fillW, 4, 2, Accent, 210);
+            }
         } else {
-            c.rounded(366, 228, 1492, 298, 14, Panel, 210);
+            c.rounded(366, 228, 1492, 298, 18, Panel, 210);
             c.text(ui.loading ? "Loading catalog..." : "No available games loaded yet", 850, 365, 30, White, 600);
             c.text("Open Settings to configure your Playarr server URL.", 790, 412, 21, Muted, 720);
         }
@@ -641,8 +700,8 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 const auto& [cat, list] = topCats[ci];
                 const int cx = 366 + int(ci) * 377;
                 const bool catFocus = !ui.sidebar && ui.dashboardOnCategories && ui.dashboardCatIndex == ci;
-                if (catFocus) c.rounded(cx - 2, 574, 364, 354, 12, Accent, 190);
-                c.rounded(cx, 576, 360, 350, 10, Panel, 220);
+                c.rounded(cx, 576, 360, 350, 14, Panel, 224);
+                c.strokeRounded(cx, 576, 360, 350, 14, catFocus ? 2 : 1, catFocus ? Accent : 0xffffff, catFocus ? 210 : 28);
                 c.text(trTaxonomy(ui.settings.language, cat), cx + 18, 610, 22, White, 250);
                 c.rounded(cx + 286, 588, 56, 28, 14, Blue, 210);
                 c.text(std::to_string(list.size()), cx + 306, 608, 15, White, 30);
@@ -683,7 +742,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             const time_t t = static_cast<time_t>(e.firstSeenInstalled);
             struct tm buf{};
             if (!gmtime_r(&t, &buf)) return {};
-            char out[16];
+            char out[40];
             std::snprintf(out, sizeof(out), "%04d-%02d-%02d", buf.tm_year + 1900, buf.tm_mon + 1, buf.tm_mday);
             return out;
         };
@@ -750,7 +809,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 const time_t t = static_cast<time_t>(entry.firstSeenInstalled);
                 struct tm buf{};
                 if (gmtime_r(&t, &buf)) {
-                    char out[24];
+                    char out[48];
                     std::snprintf(out, sizeof(out), "  /  [+%04d-%02d-%02d]", buf.tm_year + 1900, buf.tm_mon + 1, buf.tm_mday);
                     meta += out;
                 }
@@ -795,7 +854,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             hints(c, 570, 862, {{Button::Cross, "Select"}, {Button::Circle, "Back"}}); break;
         case Screen::GameStyle: {
             panel(c, 200, 80, 1520, 920, "Game page style");
-            const char* names[] = {"01  Cinematic Glassmorphism", "02  Tactical Cyber-HUD", "03  Editorial Minimalist", "04  Adaptive OLED Glow"};
+            const char* names[] = {"01  Aurora Cinema", "02  Horizon Showcase", "03  Editorial Minimalist", "04  Adaptive OLED Glow"};
             for (size_t i = 0; i < 4; ++i) {
                 const int y = 265 + int(i) * 100;
                 if (i == ui.gameStyleIndex) c.rounded(245, y-37, 400, 65, 9, Blue, 220);
