@@ -579,10 +579,9 @@ bool NativeVideoPlayer::fetchVideoFrame(std::vector<uint32_t>& outRgba, int& out
     }
     if (w == 0 || h == 0 || w > 1920 || h > 1080) return false;
     const uint8_t* yPlane = info.pData;
-    const uint32_t yStride = info.video.lumaPitch ? info.video.lumaPitch : pitch;
-    const uint8_t* uvPlane = info.video.chromaAddress ? reinterpret_cast<const uint8_t*>(info.video.chromaAddress)
-                                                      : (yPlane + size_t(h) * yStride);
-    const uint32_t uvStride = info.video.chromaPitch ? info.video.chromaPitch : yStride;
+    const uint32_t yStride = w;
+    const uint8_t* uvPlane = yPlane + size_t(h) * yStride;
+    const uint32_t uvStride = w;
     outRgba.resize(size_t(w) * h);
     outW = static_cast<int>(w);
     outH = static_cast<int>(h);
