@@ -95,7 +95,7 @@ App::App(const std::string& data, bool preview)
     : worker(new Worker), monitor(new Worker), discovery(new Worker), directory(ensureDirectory(data)), demo(preview), artwork(directory + "/artwork") {
     try { ui.settings = loadSettings(directory); }
     catch (const std::exception& e) { ui.status = std::string("Settings: ") + e.what(); }
-    if(!demo)log(std::string("Starting PS4 Games Installer ")+PSGI_VERSION);
+    if(!demo)log(std::string("Starting Playarr ")+PSGI_VERSION);
     saved = ui.settings; ui.draft = saved;
     if (!demo) {
         try { archiveSession = loadArchiveSession(directory); ui.archiveSignedIn = !archiveSession.empty(); }

@@ -225,7 +225,7 @@ static int runApplication(int argc, char** argv) {
         Canvas canvas(assets + "/font.ttf");
         Video video(screenshots);
         canvas.background(0, true);
-        canvas.centered("Loading PS4 Games Installer", 560, 48, 0xf2f7ff);
+        canvas.centered("Loading Playarr", 560, 48, 0xf2f7ff);
         video.present(canvas);
         // Animation time starts at the first presented frame.
         const auto start = std::chrono::steady_clock::now();
@@ -265,7 +265,7 @@ static int runApplication(int argc, char** argv) {
             video.flushInput();
             while (stay) {
                 canvas.background(0, false);
-                canvas.centered("PS4 Games Installer could not continue", 430, 40, 0xf2f7ff);
+                canvas.centered("Playarr could not continue", 430, 40, 0xf2f7ff);
                 canvas.text(e.what(), 200, 520, 27, 0x9bbdd8, 1520);
                 canvas.centered("Check GoldHEN and application storage, then try again.", 600, 26, 0x9bbdd8);
                 canvas.centered("O Exit", 750, 28, 0x7ae5e0);
@@ -277,7 +277,7 @@ static int runApplication(int argc, char** argv) {
 #endif
         }
     } catch (const std::exception& e) {
-        std::fprintf(stderr, "PS4 Games Installer: %s\n", e.what());
+        std::fprintf(stderr, "Playarr: %s\n", e.what());
         return 1;
     }
     return 0;

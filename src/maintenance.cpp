@@ -125,7 +125,7 @@ std::string diagnosticEvent(const std::string& message) {
 std::string diagnosticReport(const DiagnosticSnapshot& s, uint64_t now) {
     std::unique_ptr<cJSON, decltype(&cJSON_Delete)> root(cJSON_CreateObject(), cJSON_Delete);
     numeric(root.get(), "schema", 1); numeric(root.get(), "revision", s.revision); numeric(root.get(), "created", now);
-    cJSON_AddStringToObject(root.get(), "application", "PS4 Games Installer");
+    cJSON_AddStringToObject(root.get(), "application", "Playarr");
     cJSON_AddStringToObject(root.get(), "privacy", "Selected counts, stages and error codes only. Raw logs, URLs, names, config and personal records omitted.");
     numeric(root.get(), "installed_count", s.installed); numeric(root.get(), "available_count", s.available);
     auto* storage = cJSON_AddObjectToObject(root.get(), "storage");

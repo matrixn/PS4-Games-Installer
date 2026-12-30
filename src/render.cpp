@@ -1068,14 +1068,14 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             c.text("Your saved configuration will be kept.", 545, 502, 26, Muted, 830);
             hints(c, 545, 652, {{Button::Circle, "Discard"}, {Button::Cross, "Keep editing"}}, 28); break;
         case Screen::About:
-            panel(c, 290, 210, 1340, 660, "About PS4 Games Installer");
+            panel(c, 290, 210, 1340, 660, "About Playarr");
             c.image(*placeholder, 345, 334, 180, 180);
-            c.text("PS4 Games Installer " PSGI_VERSION, 570, 365, 37, White, 1000);
+            c.text("Playarr " PSGI_VERSION, 570, 365, 37, White, 1000);
             c.text(Copyright, 570, 420, 25, Accent, 1000);
             c.text("An OpenOrbis game library, launcher and package installer.", 570, 477, 24, Muted, 1000);
             c.text("Works with a companion catalog and package server.", 345, 580, 27, White, 1230);
             c.text("Browse its library, view game artwork and install packages.", 345, 625, 24, Muted, 1230);
-            c.text("https://github.com/e1z0/PS4-Games-Installer", 345, 700, 24, Accent, 1230);
+            c.text("https://github.com/matrixn/PS4-Games-Installer", 345, 700, 24, Accent, 1230);
             c.text("Native PS4 dashboard built with the OpenOrbis toolchain.", 345, 745, 24, Muted, 1230);
             hints(c, 345, 827, {{Button::Circle, "Back"}}); break;
         case Screen::Keyboard:
