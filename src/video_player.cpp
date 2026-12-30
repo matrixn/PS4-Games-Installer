@@ -358,6 +358,7 @@ struct AvPlayerApi {
     bool (*getVideoData)(void*, AvPlayerFrameInfo*) = nullptr;
     bool (*getVideoDataEx)(void*, AvPlayerFrameInfo*) = nullptr;
     bool (*getAudioData)(void*, AvPlayerFrameInfo*) = nullptr;
+    uint64_t (*currentTime)(void*) = nullptr;
 
     template <typename T>
     bool bind(const char* name, T& fn) {
@@ -376,6 +377,7 @@ struct AvPlayerApi {
         bind("sceAvPlayerGetVideoData", getVideoData);
         bind("sceAvPlayerGetVideoDataEx", getVideoDataEx);
         bind("sceAvPlayerGetAudioData", getAudioData);
+        bind("sceAvPlayerCurrentTime", currentTime);
         return ok;
     }
 };
@@ -513,8 +515,9 @@ bool NativeVideoPlayer::open(const std::string& streamUrl, std::string& error) {
         init.fileReplacement.readOffset = fileReadOffset;
         init.fileReplacement.size = fileSize;
     }
-    init.numOutputVideoFrameBuffers = 4;
-    init.autoStart = true;
+    init.basePriority = 700;
+    init.numOutputVideoFrameBuffers = 2;
+    init.autoStart = false;
     vpLog("[vp] calling sceAvPlayerInit...");
     handle = api.init(&init);
     if (!handle) {
@@ -567,14 +570,16 @@ bool NativeVideoPlayer::fetchVideoFrame(std::vector<uint32_t>& outRgba, int& out
     }
     AvPlayerFrameInfo info{};
     bool got = false;
-    const bool usedEx = (api.getVideoDataEx != nullptr);
-    if (api.getVideoDataEx) got = api.getVideoDataEx(handle, &info);
-    else if (api.getVideoData) got = api.getVideoData(handle, &info);
+    bool usedEx = false;
+    if (api.getVideoDataEx) { got = api.getVideoDataEx(handle, &info); usedEx = true; }
+    if (!got && api.getVideoData) { got = api.getVideoData(handle, &info); usedEx = false; }
     ++pollCount;
-    if (pollCount == 15 || pollCount == 60 || pollCount == 120 || pollCount == 240 || (got && !loggedFirstFrame)) {
-        char pb[240];
-        std::snprintf(pb, sizeof(pb), "[vp] poll#%d ex=%d got=%d act=%d aud=%u reads=%d off=%llu rc=%d p=%llx w=%u h=%u err=%s",
+    if (pollCount <= 3 || pollCount == 15 || pollCount == 60 || pollCount == 120 || pollCount == 240 || (got && !loggedFirstFrame)) {
+        const uint64_t ct = api.currentTime ? api.currentTime(handle) : 0;
+        char pb[256];
+        std::snprintf(pb, sizeof(pb), "[vp] poll#%d ex=%d got=%d act=%d ct=%llu aud=%u reads=%d off=%llu rc=%d p=%llx w=%u h=%u err=%s",
                       pollCount, usedEx ? 1 : 0, got ? 1 : 0, api.isActive ? (api.isActive(handle) ? 1 : 0) : -1,
+                      static_cast<unsigned long long>(ct),
                       audioDrained, rangeReader().readCalls,
                       static_cast<unsigned long long>(rangeReader().lastReadOff),
                       rangeReader().lastReadRc,
