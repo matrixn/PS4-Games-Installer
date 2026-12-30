@@ -224,11 +224,11 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
     if (ui.screen == Screen::GamePage) {
         const auto style = ui.settings.gamePageStyle;
         const auto& game = ui.gameEntry;
-        auto poster = artwork.request(coverArtwork(game), true);
-        if (!poster) poster = artwork.request(game, true);
+        auto poster = artwork.request(coverArtwork(game), true, true);
+        if (!poster) poster = artwork.request(game, true, true);
         auto backgroundEntry = backdropArtwork(game);
         if (backgroundEntry.coverUrl.empty()) backgroundEntry = coverArtwork(game);
-        auto background = artwork.request(backgroundEntry, true);
+        auto background = artwork.request(backgroundEntry, true, true);
         const auto key = artworkKey(backgroundEntry);
         if (key != backgroundKey || (background && background != backgroundSource)) {
             backgroundKey = key; backgroundSource = background;

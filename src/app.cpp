@@ -403,7 +403,20 @@ void App::tick(double elapsed, Video& video) {
             try { const auto cached=serializeCatalog(*result->remote); if (cached.size()<=CacheLimit) atomicWrite(directory+"/catalog.json",cached); }
             catch (const std::exception&) {} // Compatibility cache is optional; keyed cache is authoritative.
         }
-        ui.status = result->message;
+        if (result->local) {
+            if (!initialScan && !ui.installed.empty()) {
+                std::set<std::string> prevIds;
+                for (const auto& e : ui.installed) prevIds.insert(e.titleId);
+                std::vector<std::string> added;
+                for (const auto& e : *result->local) {
+                    if (!prevIds.count(e.titleId)) added.push_back(e.name.empty() ? e.titleId : e.name);
+                }
+                if (added.empty()) result->message.clear();
+                else if (added.size() == 1) result->message = "1 new game found installed - " + added.front();
+                else result->message = std::to_string(added.size()) + " new games found installed";
+            }
+        }
+        if (!result->message.empty()) ui.status = result->message;
         if (initialScan) { initialScan = false; bootReady = true; }
         if (result->local) { lastLocalScan = elapsed; ui.freeBytes = result->freeBytes; }
         if (result->storage) { ui.storage = *result->storage; ui.storageChecked = true; }
@@ -491,7 +504,20 @@ void App::tick(double elapsed, Video& video) {
                     ui.status = job->message;
                 } else {
                     job->stage = QueueStage::Installing; job->message = result->message;
-                    ui.status = result->message; // Retain ownership and staging on any service failure.
+                    if (result->local) {
+            if (!initialScan && !ui.installed.empty()) {
+                std::set<std::string> prevIds;
+                for (const auto& e : ui.installed) prevIds.insert(e.titleId);
+                std::vector<std::string> added;
+                for (const auto& e : *result->local) {
+                    if (!prevIds.count(e.titleId)) added.push_back(e.name.empty() ? e.titleId : e.name);
+                }
+                if (added.empty()) result->message.clear();
+                else if (added.size() == 1) result->message = "1 new game found installed - " + added.front();
+                else result->message = std::to_string(added.size()) + " new games found installed";
+            }
+        }
+        if (!result->message.empty()) ui.status = result->message; // Retain ownership and staging on any service failure.
                 }
                 ui.featureNotice = ui.status;
                 try { persistQueue(); saveTasks(); } catch (const std::exception& e) { log(e.what()); }
@@ -1019,7 +1045,7 @@ void App::tick(double elapsed, Video& video) {
         }
         if (!worker->busy()) {
             try { startNextDownload(video.userId); } catch (const std::exception& e) { ui.status = e.what(); log(ui.status); }
-            if (!worker->busy() && elapsed - lastLocalScan >= 30) refresh(false);
+            if (!worker->busy() && elapsed - lastLocalScan >= 1200) refresh(false);
         }
     }
 }

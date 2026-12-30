@@ -93,9 +93,26 @@ std::shared_ptr<Image> decodeImage(const std::string& bytes, int maximum) {
     out->width = std::max(1, static_cast<int>(w * scale));
     out->height = std::max(1, static_cast<int>(h * scale));
     out->pixels.resize(out->width * out->height);
-    for (int y = 0; y < out->height; ++y) for (int x = 0; x < out->width; ++x) {
-        const auto* p = decoded.get() + ((y * h / out->height) * w + (x * w / out->width)) * 4;
-        out->pixels[y * out->width + x] = uint32_t(p[3]) << 24 | uint32_t(p[0]) << 16 | uint32_t(p[1]) << 8 | p[2];
+    const unsigned char* src = decoded.get();
+    for (int y = 0; y < out->height; ++y) {
+        const float sy = (out->height > 1) ? float(y) * float(h - 1) / float(out->height - 1) : 0.0f;
+        const int y0 = int(sy), y1 = std::min(y0 + 1, h - 1);
+        const float fy = sy - float(y0);
+        for (int x = 0; x < out->width; ++x) {
+            const float sx = (out->width > 1) ? float(x) * float(w - 1) / float(out->width - 1) : 0.0f;
+            const int x0 = int(sx), x1 = std::min(x0 + 1, w - 1);
+            const float fx = sx - float(x0);
+            const unsigned char* p00 = src + (y0 * w + x0) * 4;
+            const unsigned char* p10 = src + (y0 * w + x1) * 4;
+            const unsigned char* p01 = src + (y1 * w + x0) * 4;
+            const unsigned char* p11 = src + (y1 * w + x1) * 4;
+            auto bilerp = [&](int c) -> uint32_t {
+                float top = p00[c] * (1.0f - fx) + p10[c] * fx;
+                float bot = p01[c] * (1.0f - fx) + p11[c] * fx;
+                return uint32_t(std::min(255.0f, std::max(0.0f, top * (1.0f - fy) + bot * fy + 0.5f)));
+            };
+            out->pixels[y * out->width + x] = (bilerp(3) << 24) | (bilerp(0) << 16) | (bilerp(1) << 8) | bilerp(2);
+        }
     }
     return out;
 }
@@ -197,11 +214,11 @@ void ArtworkCache::run() {
             std::shared_ptr<Image> image;
             std::string downloaded;
             if (!job.entry.localIcon.empty()) {
-                try { image = loadImage(job.entry.localIcon,job.fullSize ? 1920 : 384); } catch (const std::exception&) {}
+                try { image = loadImage(job.entry.localIcon,job.fullSize ? 1920 : 768); } catch (const std::exception&) {}
             }
             if (!image) {
-                try { image = loadImage(path,job.fullSize ? 1920 : 384); } catch (const std::exception&) { unlink(path.c_str()); }
-                if (!image) { downloaded = httpGetArtwork(job.entry.coverUrl, MaxCatalogBytes, &stopped); image = decodeImage(downloaded,job.fullSize ? 1920 : 384); }
+                try { image = loadImage(path,job.fullSize ? 1920 : 768); } catch (const std::exception&) { unlink(path.c_str()); }
+                if (!image) { downloaded = httpGetArtwork(job.entry.coverUrl, MaxCatalogBytes, &stopped); image = decodeImage(downloaded,job.fullSize ? 1920 : 768); }
             }
             std::lock_guard<std::mutex> lock(mutex);
             if (job.generation == generation) {
