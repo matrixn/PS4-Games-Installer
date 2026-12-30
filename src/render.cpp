@@ -202,7 +202,7 @@ void Renderer::drawNotification(Canvas& c, const Ui& ui, double time) {
     c.rounded(x+5, y+7, width, height, 14, 0x00040d, 140);
     c.rounded(x, y, width, height, 14, 0x102c49, 248);
     c.rectangle(x, y+15, 4, height-30, Accent);
-    c.text("PS4 Games Installer", x+24, y+33, 18, Accent, width-48);
+    c.text("Playarr", x+24, y+33, 18, Accent, width-48);
     wrapped(c, notificationText, x+24, y+69, width-48, 21, 2, White);
 }
 void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
@@ -214,7 +214,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
     const auto textTime=std::max(0.0,time-textFocusChanged);
     if (ui.screen == Screen::Splash) {
         c.image(*placeholder, 904, 330, 112, 112);
-        c.centered("Loading PS4 Games Installer", 560, 48, White);
+        c.centered("Loading Playarr", 560, 48, White);
         for (int i = 0; i < 3; ++i) c.rounded(925 + i * 28, 608, 10, 10, 5, Accent,
             uint8_t(100 + 150 * (.5 + .5 * std::sin(time * 3 - i))));
         return;
@@ -893,7 +893,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             hints(c, 380, 827, {{Button::Cross, "Retry"}, {Button::Circle, "Close"}}, 26); break;
         }
         case Screen::ConfirmExit:
-            panel(c, 495, 334, 930, 380, "Exit PS4 Games Installer?");
+            panel(c, 495, 334, 930, 380, "Exit Playarr?");
             c.text("Submitted PS4 installation tasks will continue.", 545, 502, 25, Muted, 830);
             c.text("An unfinished direct download will be cancelled.", 545, 549, 25, Muted, 830);
             hints(c, 545, 652, {{Button::Circle, "Confirm exit"}, {Button::Cross, "Stay"}}, 28); break;
