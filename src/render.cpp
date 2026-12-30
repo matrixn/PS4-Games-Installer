@@ -215,7 +215,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
     if(focus!=textFocus){textFocus=focus;textFocusChanged=time;}
     const auto textTime=std::max(0.0,time-textFocusChanged);
     if (ui.screen == Screen::Splash) {
-        c.image(*placeholder, 904, 330, 112, 112);
+        c.image(*(playarrIcon ? playarrIcon : placeholder), 904, 330, 112, 112);
         c.centered("Loading Playarr", 560, 48, White);
         for (int i = 0; i < 3; ++i) c.rounded(925 + i * 28, 608, 10, 10, 5, Accent,
             uint8_t(100 + 150 * (.5 + .5 * std::sin(time * 3 - i))));

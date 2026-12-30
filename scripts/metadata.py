@@ -26,7 +26,7 @@ files = {
     "assets/cJSON-LICENSE.txt": Path("third_party/cjson/LICENSE"),
     "assets/stb-LICENSE.txt": Path("third_party/stb/LICENSE"),
     "assets/THIRD_PARTY.txt": Path("THIRD_PARTY.md"),
-    "sce_sys/icon0.png": Path("assets/icon.png"),
+    "sce_sys/icon0.png": Path("assets/playarr-icon.png"),
     "sce_sys/about/right.sprx": sdk / "samples/hello_world/sce_sys/about/right.sprx",
     "sce_module/libc.prx": sdk / "samples/hello_world/sce_module/libc.prx",
     "sce_module/libSceFios2.prx": sdk / "samples/hello_world/sce_module/libSceFios2.prx",
@@ -45,7 +45,7 @@ for name, value, kind, size in [
     ("ATTRIBUTE", "2", "Integer", 4), ("ATTRIBUTE2", "2", "Integer", 4),
     ("CATEGORY", "gd", "Utf8", 4),
     ("CONTENT_ID", content_id, "Utf8", 48), ("DOWNLOAD_DATA_SIZE", "0", "Integer", 4),
-    ("SYSTEM_VER", "0", "Integer", 4), ("TITLE", "PS4 Games Installer", "Utf8", 128),
+    ("SYSTEM_VER", "0", "Integer", 4), ("TITLE", "Playarr", "Utf8", 128),
     ("TITLE_ID", title_id, "Utf8", 12), ("VERSION", version, "Utf8", 8),
 ]:
     subprocess.run([tool, "sfo_setentry", sfo, name, "--type", kind,
