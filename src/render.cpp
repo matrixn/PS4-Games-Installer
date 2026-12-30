@@ -363,18 +363,26 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     const auto& item = ui.available[packages[i]];
                     const int y = listY + int(i-start)*55;
                     const bool selectedRow = i == ui.gamePackageIndex;
+                    uint32_t rowFill = 0x101721;
                     if (focusStyle) {
                         if (selectedRow) c.rectangle(rowsX, y-29, 3, 40, theme.primary);
                         c.rectangle(rowsX+10, y+15, rowsW-20, 1, 0x60656c, 90);
                     } else if (library) {
+                        rowFill = 0x101925;
                         c.chamfered(rowsX, y-32, rowsW, 49, 8, selectedRow ? theme.border : 0x384657, selectedRow ? 255 : 130);
-                        c.chamfered(rowsX+2, y-30, rowsW-4, 45, 6, 0x101925, 255);
+                        c.chamfered(rowsX+2, y-30, rowsW-4, 45, 6, rowFill, 255);
                         if (selectedRow) c.rectangle(rowsX+3, y-25, 3, 35, theme.primary);
                     } else {
+                        rowFill = selectedRow ? theme.glow : 0x101721;
                         c.rounded(rowsX, y-32, rowsW, 49, 9, selectedRow ? theme.border : 0x344354, selectedRow ? 230 : 100);
-                        c.rounded(rowsX+2, y-30, rowsW-4, 45, 7, selectedRow ? theme.glow : 0x101721, 235);
+                        c.rounded(rowsX+2, y-30, rowsW-4, 45, 7, rowFill, 235);
                         if (selectedRow && dashboard) c.rectangle(rowsX+3, y-24, 3, 34, theme.primary);
                     }
+                    auto contrastText = [](uint32_t bg) -> uint32_t {
+                        auto lin = [](double v) { v /= 255.0; return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
+                        const double lum = 0.2126 * lin((bg >> 16) & 255) + 0.7152 * lin((bg >> 8) & 255) + 0.0722 * lin(bg & 255);
+                        return (lum + 0.05) / 0.05 >= 1.05 / (lum + 0.05) ? 0x0B1220u : 0xFFFFFFu;
+                    };
                     std::string badge;
                     const auto* job = findJob(ui.downloads, item.url);
                     if (job && job->stage == QueueStage::Ready) badge = "Downloaded";
@@ -385,10 +393,11 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     if (dashboard && badge == "Newer") badge = "* Newer";
                     else if (dashboard && badge == "Downloaded") badge = "+ Ready";
                     const int badgeWidth = 150;
-                    c.rounded(rowsX+rowsW-badgeWidth-10, y-23, badgeWidth, 31, 6, selectedRow ? 0x235b78 : 0x213c50);
-                    c.text(badge, rowsX+rowsW-badgeWidth, y-1, 17, selectedRow ? White : theme.primary, badgeWidth-18);
+                    const uint32_t badgeBg = selectedRow ? 0x235b78 : 0x213c50;
+                    c.rounded(rowsX+rowsW-badgeWidth-10, y-23, badgeWidth, 31, 6, badgeBg);
+                    c.text(badge, rowsX+rowsW-badgeWidth, y-1, 17, selectedRow ? contrastText(badgeBg) : theme.primary, badgeWidth-18);
                     c.text(packageKindName(item) + (item.version.empty() ? "" : "  " + item.version) + "   " + shortSize(item.size),
-                           rowsX+15, y, 22, White, rowsW-badgeWidth-40);
+                           rowsX+15, y, 22, contrastText(rowFill), rowsW-badgeWidth-40);
                 }
             }
         }

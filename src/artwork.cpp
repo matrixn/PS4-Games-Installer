@@ -49,8 +49,8 @@ ThemeAccent extractAccentColor(const Image& cover) {
     if (delta < .001) return fallback;
     double hue = hi==r ? std::fmod((g-b)/delta+6.0,6.0) : hi==g ? (b-r)/delta+2.0 : (r-g)/delta+4.0;
     auto hsl = [hue](double lightness) -> Color {
-        const double sat=.75, chroma=(1-std::abs(2*lightness-1))*sat;
-        const double z=chroma*(1-std::abs(std::fmod(hue,2.0)-1)), m=lightness-chroma/2;
+        const double sat=.75, chroma=(1-std::fabs(2*lightness-1))*sat;
+        const double z=chroma*(1-std::fabs(std::fmod(hue,2.0)-1)), m=lightness-chroma/2;
         double rr=0,gg=0,bb=0;
         if(hue<1){rr=chroma;gg=z;}else if(hue<2){rr=z;gg=chroma;}else if(hue<3){gg=chroma;bb=z;}
         else if(hue<4){gg=z;bb=chroma;}else if(hue<5){rr=z;bb=chroma;}else{rr=chroma;bb=z;}
