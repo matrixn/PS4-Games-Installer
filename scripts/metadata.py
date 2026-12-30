@@ -11,6 +11,7 @@ tool = str(sdk / "bin/linux/PkgTool.Core")
 files = {
     "assets/font.ttf": Path("assets/font.ttf"),
     "assets/icon.png": Path("assets/icon.png"),
+    "assets/playarr-icon.png": Path("assets/playarr-icon.png"),
     "assets/game-page-styles.png": Path("assets/game-page-styles.png"),
     "assets/theme-preview-0.png": Path("assets/theme-preview-0.png"),
     "assets/theme-preview-1.png": Path("assets/theme-preview-1.png"),
