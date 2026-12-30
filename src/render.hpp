@@ -5,7 +5,7 @@
 
 namespace psgi {
 class Renderer {
-    std::shared_ptr<Image> placeholder, previousBackground, currentBackground, backgroundSource, stylePreview;
+    std::shared_ptr<Image> placeholder, playarrIcon, previousBackground, currentBackground, backgroundSource, stylePreview;
     std::array<std::shared_ptr<Image>, 4> themePreviews;
     std::string backgroundKey, lastStatus, notificationText;
     double notificationStarted = -100;
