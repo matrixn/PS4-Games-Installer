@@ -626,6 +626,25 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         c.text(!ui.filterDescription().empty() ? "Options > Browse local categories or tags > All games clears local filters." : !ui.query.empty() ? "Options > Search lets you change or clear your search." : ui.library == Library::Installed ? "Refresh the library in Options, or browse Available." : ui.updatesOnly ? "Refresh the catalog to load updates and DLC. Install the matching base game first." : ui.serverFavoritesOnly ? "Check Available or refresh the server catalog for new favorites." : "Open Settings in the sidebar and enter your Games JSON URL.", 610, 641, 26, Muted, 1220);
         if (ui.loading) c.text("Loading...", 1020, 702, 25, Accent);
     } else if (ui.settings.layout == Layout::Tiles) {
+        auto tagYear = [](const Entry& e) -> std::string {
+            const std::string& src = !e.igdb.releaseDate.empty() ? e.igdb.releaseDate : e.release;
+            for (size_t i = 0; i + 4 <= src.size(); ++i) {
+                if ((src[i] == '1' || src[i] == '2') && src[i+1] >= '0' && src[i+1] <= '9' &&
+                    src[i+2] >= '0' && src[i+2] <= '9' && src[i+3] >= '0' && src[i+3] <= '9') {
+                    return src.substr(i, 4);
+                }
+            }
+            return {};
+        };
+        auto tagAdded = [](const Entry& e) -> std::string {
+            if (!e.firstSeenInstalled) return {};
+            const time_t t = static_cast<time_t>(e.firstSeenInstalled);
+            struct tm buf{};
+            if (!gmtime_r(&t, &buf)) return {};
+            char out[16];
+            std::snprintf(out, sizeof(out), "%04d-%02d-%02d", buf.tm_year + 1900, buf.tm_mon + 1, buf.tm_mday);
+            return out;
+        };
         const auto& rows = ui.tileRows();
         size_t rowIndex = ui.tileRowIndex();
         size_t begin = rowIndex / 2 * 2;
@@ -644,6 +663,19 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 if (!state(entry).empty()) {
                     c.rounded(x + 13, y + 16, ui.updatesOnly ? 304 : 148, 28, 6, 0x08283c, 235);
                     c.text(ui.updatesOnly ? packageKindName(entry) + " / v" + entry.version : state(entry), x + 22, y + 36, 15, Accent, ui.updatesOnly ? 286 : 132);
+                }
+                const std::string yr = tagYear(entry), ad = tagAdded(entry);
+                if (!yr.empty() || !ad.empty()) {
+                    int tx = x + 13;
+                    if (!yr.empty()) {
+                        c.rounded(tx, y + 186, 56, 22, 6, 0x0a2447, 230);
+                        c.text(yr, tx + 9, y + 202, 13, White, 44);
+                        tx += 62;
+                    }
+                    if (!ad.empty()) {
+                        c.rounded(tx, y + 186, 94, 22, 6, 0x103828, 230);
+                        c.text(ad, tx + 8, y + 202, 13, White, 80);
+                    }
                 }
                 c.scrollingText(entry.name,x+17,y+245,24,White,297,textTime,focus&&ui.settings.animations);
                 c.scrollingText(displayCategories(entry).empty() ? "Uncategorized" : joinedNames(displayCategories(entry)),x+17,y+270,17,Accent,297,textTime,focus&&ui.settings.animations);
@@ -670,6 +702,17 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             c.text(entry.name, 450, y + 3, 25, White, 645);
             std::string meta = entry.titleId + (entry.region.empty() ? "" : "  " + entry.region) + (ui.visible[i].group.empty() ? "" : "  /  " + ui.visible[i].group);
             if (!state(entry).empty()) meta += "  /  " + (ui.updatesOnly ? packageKindName(entry) + " / v" + entry.version : state(entry));
+            const std::string& rSrc = !entry.igdb.releaseDate.empty() ? entry.igdb.releaseDate : entry.release;
+            if (rSrc.size() >= 4) meta += "  /  [" + rSrc.substr(0, 4) + "]";
+            if (entry.firstSeenInstalled) {
+                const time_t t = static_cast<time_t>(entry.firstSeenInstalled);
+                struct tm buf{};
+                if (gmtime_r(&t, &buf)) {
+                    char out[24];
+                    std::snprintf(out, sizeof(out), "  /  [+%04d-%02d-%02d]", buf.tm_year + 1900, buf.tm_mon + 1, buf.tm_mday);
+                    meta += out;
+                }
+            }
             c.scrollingText(displayCategories(entry).empty() ? "Uncategorized" : joinedNames(displayCategories(entry)),451,y+26,17,Accent,640,textTime,focus&&ui.settings.animations);
             c.text(meta, 451, y + 46, 15, Muted, 640);
             c.text(shortSize(ui.library == Library::Installed ? entry.installedSize : entry.size), 1110, y + 13, 21, Muted, 165);
