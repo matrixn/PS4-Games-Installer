@@ -966,11 +966,25 @@ void App::tick(double elapsed, Video& video) {
                     static NativeVideoPlayer avPlayer;
                     const std::string feedUrl = ui.settings.sources.empty() ? "" : ui.settings.sources[0].url;
                     const std::string streamUrl = buildServerVideoStreamUrl(feedUrl, command.text);
-                    std::string err;
-                    if (!streamUrl.empty() && avPlayer.open(streamUrl, err)) {
-                        ui.featureNotice = ui.status = "Playing video in-app via Playarr stream";
-                    } else {
-                        ui.featureNotice = ui.status = err.empty() ? "Invalid YouTube URL or missing server URL" : ("In-app playback error: " + err);
+                    if (streamUrl.empty()) {
+                        ui.featureNotice = ui.status = "Invalid YouTube URL or missing Playarr server URL";
+                        break;
+                    }
+                    try {
+                        const std::string tmpDir = directory + "/tmp";
+                        mkdir(tmpDir.c_str(), 0700);
+                        const std::string mp4Path = tmpDir + "/video.mp4";
+                        ui.featureNotice = ui.status = "Buffering video from Playarr...";
+                        const std::string data = httpGet(streamUrl, 48 * 1024 * 1024);
+                        atomicWrite(mp4Path, data);
+                        std::string err;
+                        if (avPlayer.open(mp4Path, err)) {
+                            ui.featureNotice = ui.status = "Playing video in-app";
+                        } else {
+                            ui.featureNotice = ui.status = "In-app playback error: " + err;
+                        }
+                    } catch (const std::exception& e) {
+                        ui.featureNotice = ui.status = std::string("Video download failed: ") + e.what();
                     }
                     break;
                 }
