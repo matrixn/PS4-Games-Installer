@@ -27,6 +27,6 @@ inline std::string buildServerVideoStreamUrl(const std::string& feedUrl, const s
     if (scheme == std::string::npos) return {};
     const auto slash = feedUrl.find('/', scheme + 3);
     const std::string origin = slash == std::string::npos ? feedUrl : feedUrl.substr(0, slash);
-    return origin + "/video/stream?id=" + id + "&redirect=1";
+    return origin + "/video/play/" + id + ".mp4";
 }
 }

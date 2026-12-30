@@ -984,27 +984,17 @@ void App::tick(double elapsed, Video& video) {
                         vlog("[error] Invalid YouTube URL or missing server URL");
                         break;
                     }
-                    const std::string tmpDir = directory + "/tmp";
-                    const std::string mp4Path = tmpDir + "/video.mp4";
-                    ui.featureNotice = ui.status = "Downloading video in background...";
-                    vlog("[video] Starting async httpTransfer (60s timeout)...");
-                    worker->start([this, streamUrl, tmpDir, mp4Path] {
+                    ui.featureNotice = ui.status = "Starting instant stream from Playarr...";
+                    vlog("[video] Opening direct stream: " + streamUrl);
+                    worker->start([streamUrl] {
                         Result res;
                         res.kind = ResultKind::Maintenance;
-                        mkdir(tmpDir.c_str(), 0700);
-                        std::string data;
-                        httpTransfer(streamUrl, [&](const void* chunk, size_t n, uint64_t) {
-                            if (data.size() + n > 48 * 1024 * 1024) return false;
-                            data.append(static_cast<const char*>(chunk), n);
-                            return true;
-                        }, false, &worker->cancelled);
-                        atomicWrite(mp4Path, data);
                         static NativeVideoPlayer avPlayer;
                         std::string err;
-                        if (avPlayer.open(mp4Path, err)) {
-                            res.message = "[ok] Playing video (" + std::to_string(data.size()) + " bytes)";
+                        if (avPlayer.open(streamUrl, err)) {
+                            res.message = "[ok] Streaming video: " + streamUrl;
                         } else {
-                            res.message = "[ok] Saved " + std::to_string(data.size()) + " bytes -> " + mp4Path + " | " + err;
+                            res.message = "[error] Stream failed: " + err;
                         }
                         return res;
                     });

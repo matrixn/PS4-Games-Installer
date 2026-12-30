@@ -127,15 +127,7 @@ bool NativeVideoPlayer::open(const std::string& streamUrl, std::string& error) {
         handle = nullptr;
         return false;
     }
-    const int32_t startRc = api.start(handle);
-    if (startRc < 0) {
-        char buf[64];
-        std::snprintf(buf, sizeof(buf), "sceAvPlayerStart failed (0x%08X).", static_cast<unsigned>(startRc));
-        error = buf;
-        api.close(handle);
-        handle = nullptr;
-        return false;
-    }
+    // autoStart=true begins playback automatically inside addSource; calling start() again returns 0x806A0002.
     active = true;
     return true;
 #endif
