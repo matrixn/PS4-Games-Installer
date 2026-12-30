@@ -143,8 +143,9 @@ def upload(artifact, target):
                         print(f"Warning: could not remove old release {base}")
         except (OSError, EOFError, ftplib.Error, DeployError) as error:
             try:
-                ftp.delete(temporary)
-            except (OSError, EOFError, ftplib.Error):
+                if ftp.sock is not None:
+                    ftp.delete(temporary)
+            except (OSError, EOFError, ftplib.Error, AttributeError):
                 pass
             if isinstance(error, DeployError):
                 raise
