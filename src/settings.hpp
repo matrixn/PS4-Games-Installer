@@ -22,6 +22,7 @@ struct Settings {
     Grouping grouping = Grouping::None;
     SortField sort = SortField::Name;
     bool descending = false, notInstalledOnly = false, animations = true, refreshOnStart = true;
+    std::string language = "en";
 };
 std::string sortName(SortField field);
 void syncActiveProfile(Settings& settings);

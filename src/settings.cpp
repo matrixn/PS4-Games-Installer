@@ -126,6 +126,8 @@ Settings parseSettings(const std::string& text) {
     else if (destination == "internal") s.installPreference = InstallDestination::Internal;
     else if (!destination.empty()) throw std::runtime_error("Invalid installation destination");
     s.refreshOnStart = boolean(root.get(), "refresh_on_start", true);
+    if (const auto* lang = cJSON_GetObjectItemCaseSensitive(root.get(), "language"); cJSON_IsString(lang) && std::string(lang->valuestring) == "ro")
+        s.language = "ro";
     return s;
 }
 
@@ -164,6 +166,7 @@ std::string serializeSettings(const Settings& input) {
     if (s.installPreference != InstallDestination::Unknown)
         cJSON_AddStringToObject(root.get(), "install_destination", s.installPreference == InstallDestination::External ? "external" : "internal");
     cJSON_AddBoolToObject(root.get(), "refresh_on_start", s.refreshOnStart);
+    cJSON_AddStringToObject(root.get(), "language", s.language == "ro" ? "ro" : "en");
     std::unique_ptr<char, decltype(&cJSON_free)> out(printJson(root.get(),true), cJSON_free);
     if (!out) throw std::runtime_error("Settings allocation failed");
     return out.get();

@@ -1,4 +1,5 @@
 #include "render.hpp"
+#include "i18n.hpp"
 #include "metadata.hpp"
 #include "revision.hpp"
 #include <algorithm>
@@ -541,8 +542,8 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         c.text(sidebarRows[i].name,genre ? 94 : 78,y,genre ? 22 : 27,focus ? White : Muted,genre ? 197 : 220);
     }
     scrollIndicator(c,sidebarRows.size(),sidebarStart,9,311,230,525);
-    c.text(ui.homeDashboard ? "Dashboard" : ui.library == Library::Installed ? "Installed games" : ui.updatesOnly ? "Updates / DLC" : ui.serverFavoritesOnly ? "Server favorites" : "Available games", 368, 206, 32, White);
-    c.text(ui.homeDashboard ? "Featured & Top Genres" : ui.filterDescription(), 750, 205, 20, Accent, 850);
+    c.text(ui.homeDashboard ? tr(ui.settings.language, "Dashboard", "Dashboard") : ui.library == Library::Installed ? tr(ui.settings.language, "Installed games", "Installed games") : ui.updatesOnly ? tr(ui.settings.language, "Updates / DLC", "Updates / DLC") : ui.serverFavoritesOnly ? tr(ui.settings.language, "Server favorites", "Server favorites") : tr(ui.settings.language, "Available games", "Available games"), 368, 206, 32, White);
+    c.text(ui.homeDashboard ? tr(ui.settings.language, "Featured & Top Genres", "Featured & Top Genres") : ui.filterDescription(), 750, 205, 20, Accent, 850);
     c.text(ui.homeDashboard ? std::to_string(ui.available.size()) + " pkgs" : std::to_string(ui.shownGames()) + (ui.shownGames() == 1 ? " title" : " titles"), 1640, 204, 23, Muted, 220);
     if (ui.bulkMode) c.text("SELECTING: " + std::to_string(ui.markedTitles.size()) + " games", 75, 665, 21, Accent, 250);
 
@@ -594,14 +595,14 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
 
         const auto topCats = ui.dashboardTopCategories(4, 4);
         if (!topCats.empty()) {
-            c.text("TOP GENRES", 368, 558, 18, Muted, 400);
+            c.text(tr(ui.settings.language, "TOP GENRES", "TOP GENRES"), 368, 558, 18, Muted, 400);
             for (size_t ci = 0; ci < topCats.size(); ++ci) {
                 const auto& [cat, list] = topCats[ci];
                 const int cx = 366 + int(ci) * 377;
                 const bool catFocus = !ui.sidebar && ui.dashboardOnCategories && ui.dashboardCatIndex == ci;
                 if (catFocus) c.rounded(cx - 2, 574, 364, 354, 12, Accent, 190);
                 c.rounded(cx, 576, 360, 350, 10, Panel, 220);
-                c.text(cat, cx + 18, 610, 22, White, 250);
+                c.text(trTaxonomy(ui.settings.language, cat), cx + 18, 610, 22, White, 250);
                 c.rounded(cx + 286, 588, 56, 28, 14, Blue, 210);
                 c.text(std::to_string(list.size()), cx + 306, 608, 15, White, 30);
                 c.rectangle(cx + 16, 626, 328, 1, 0x638aad, 60);

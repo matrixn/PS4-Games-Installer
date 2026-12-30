@@ -1,5 +1,6 @@
 #include "ui.hpp"
 #include "metadata.hpp"
+#include "i18n.hpp"
 #include <algorithm>
 #include <map>
 
@@ -54,9 +55,11 @@ std::vector<DetailRow> Ui::detailRows() const {
         }
     };
     add(entryDetails(pending));
-    if(!pending.igdb.screenshots.empty())rows.push_back({"Screenshots",std::to_string(pending.igdb.screenshots.size())+" images  >",3});
-    if(!pending.igdb.videos.empty())rows.push_back({"Videos",std::to_string(pending.igdb.videos.size())+" videos  >",4});
-    rows.push_back({"Details",detailsExpanded ? "[-] Collapse" : "[+] Expand",1});
+    for(const auto& genre:displayCategories(pending))
+        rows.push_back({tr(settings.language,"Filter genre","Filter genre"),genre,5});
+    if(!pending.igdb.screenshots.empty())rows.push_back({tr(settings.language,"Screenshots","Screenshots"),std::to_string(pending.igdb.screenshots.size())+" images  >",3});
+    if(!pending.igdb.videos.empty())rows.push_back({tr(settings.language,"Videos","Videos"),std::to_string(pending.igdb.videos.size())+" videos  >",4});
+    rows.push_back({tr(settings.language,"Details","Details"),detailsExpanded ? "[-] Collapse" : "[+] Expand",1});
     if(detailsExpanded)add(entryAdditionalDetails(pending));
     rows.push_back({"Tech. details",technicalExpanded ? "[-] Collapse" : "[+] Expand",2});
     if(technicalExpanded)add(entryTechnicalDetails(pending));
@@ -104,6 +107,11 @@ bool Ui::handleDetails(Button button) {
                 if (action == 1) detailsExpanded = !detailsExpanded;
                 else if (action == 2) technicalExpanded = !technicalExpanded;
                 else if (action == 3 || action == 4) { mediaReturn = Screen::GamePage; mediaIndex = 0; screen = action == 3 ? Screen::Screenshots : Screen::Videos; }
+                else if (action == 5) {
+                    homeDashboard = false; library = Library::Available; updatesOnly = false; serverFavoritesOnly = false;
+                    remoteGenre = rows[detailIndex].value; genresExpanded = true;
+                    selected[static_cast<int>(library)] = 0; rebuild(); screen = Screen::Dashboard; return true;
+                }
             }
             if (detailIndex < detailScroll) detailScroll = detailIndex;
             if (detailIndex >= detailScroll + 9) detailScroll = detailIndex - 8;
@@ -145,6 +153,10 @@ bool Ui::handleDetails(Button button) {
             case 2: technicalExpanded=!technicalExpanded;break;
             case 3: screen=Screen::Screenshots;mediaIndex=0;mediaReturn=Screen::Details;break;
             case 4: screen=Screen::Videos;mediaIndex=0;mediaReturn=Screen::Details;break;
+            case 5:
+                homeDashboard = false; library = Library::Available; updatesOnly = false; serverFavoritesOnly = false;
+                remoteGenre = rows[detailIndex].value; genresExpanded = true;
+                selected[static_cast<int>(library)] = 0; rebuild(); screen = Screen::Dashboard; return true;
         }
     }
     if(detailIndex<detailScroll)detailScroll=detailIndex;
@@ -160,13 +172,13 @@ bool Ui::hasServerFavorites() const {
 std::vector<SidebarRow> Ui::sidebarRows() const {
     const auto choices=genres();
     std::vector<SidebarRow> rows{
-        {"Dashboard","",5},
-        {"Installed","",0},
-        {"Available"+(choices.empty() ? std::string() : genresExpanded ? " [-]" : " [+]"),"",1}
+        {tr(settings.language,"Dashboard","Dashboard"),"",5},
+        {tr(settings.language,"Installed","Installed"),"",0},
+        {tr(settings.language,"Available","Available")+(choices.empty() ? std::string() : genresExpanded ? " [-]" : " [+]"),"",1}
     };
-    if(genresExpanded)for(const auto& genre:choices)rows.push_back({genre,genre,1});
-    if(hasServerFavorites()) rows.push_back({"Server favorites","",3});
-    rows.push_back({"Settings","",4});
+    if(genresExpanded)for(const auto& genre:choices)rows.push_back({trTaxonomy(settings.language,genre),genre,1});
+    if(hasServerFavorites()) rows.push_back({tr(settings.language,"Server favorites","Server favorites"),"",3});
+    rows.push_back({tr(settings.language,"Settings","Settings"),"",4});
     return rows;
 }
 size_t Ui::activeSidebarIndex() const {
