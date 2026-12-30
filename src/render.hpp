@@ -4,7 +4,7 @@
 
 namespace psgi {
 class Renderer {
-    std::shared_ptr<Image> placeholder, previousBackground, currentBackground, backgroundSource;
+    std::shared_ptr<Image> placeholder, previousBackground, currentBackground, backgroundSource, stylePreview;
     std::string backgroundKey;
     double backgroundChanged = 0, textFocusChanged = 0;
     std::string textFocus;

@@ -21,10 +21,8 @@ InstallRequirements installationRequirements(const Entry& e, const std::vector<E
     if (packageKind(e) != 1 && packageKind(e) != 2) return out;
     if (!validTitleId(e.titleId)) { out.blockers.push_back("A valid Title ID is required to check this update/DLC's base game."); return out; }
     const auto base = std::find_if(installed.begin(), installed.end(), [&](const Entry& local) { return local.titleId == e.titleId; });
-    const auto waiting = std::find_if(queuedBases.begin(), queuedBases.end(), [&](const Entry& queued) { return queued.titleId == e.titleId && packageKind(queued) == 0 && queued.url != e.url; });
-    if (waiting != queuedBases.end()) {
-        out.dependencyUrl = waiting->url; out.notes.push_back("Waits for the queued base game " + e.titleId + " to finish installation.");
-    } else if (base == installed.end()) out.blockers.push_back("Base game " + e.titleId + " is missing. Install its base package first, then retry this update/DLC.");
+    (void)queuedBases;
+    if (base == installed.end()) out.blockers.push_back("Base game " + e.titleId + " is missing. Install its base package first, then retry this update/DLC.");
     const auto required = requiredBaseVersion(e);
     if (!required.empty()) {
         out.notes.push_back("Required base version: " + required.substr(0, 64));

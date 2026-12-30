@@ -13,7 +13,7 @@ namespace psgi {
 enum class Button { Up, Down, Left, Right, Cross, Circle, Square, Triangle, Options, L1, R1, L2, R2 };
 // Selectable lists wrap at both ends; first supports lists with reserved rows.
 void moveMenuSelection(Button button, size_t& selection, size_t count, size_t first = 0);
-enum class Screen { Splash, Dashboard, Options, Settings, Sources, Storage, Details, Actions, Rating, LocalInfo, PickCategory, PickTags, DiscardLocal, Collections, ConfirmDeleteCollection, About, ConfirmExit, ConfirmInstall, InstallError, ConfirmUninstall, Discard, Keyboard,
+enum class Screen { Splash, Dashboard, Options, Settings, GameStyle, GamePage, Sources, Storage, Details, Actions, Rating, LocalInfo, PickCategory, PickTags, DiscardLocal, Collections, ConfirmDeleteCollection, About, ConfirmExit, ConfirmInstall, InstallError, ConfirmUninstall, Discard, Keyboard,
     BulkMenu, ConfirmBulkClear, SavedCollections, EditSaved, ConfirmDeleteSaved, Queue, QueueDetails, ConfirmCancelQueue, Backups, BackupFiles, ConfirmRestore, SourceSetup, Packages, Cleanup, ConfirmCleanup, Diagnostics, Search, ConfirmClearSearches, JumpLetter, ServerProfiles, ConfirmDeleteProfile, Screenshots, Videos, ArchiveAccount, Discovery };
 enum class CommandType { Refresh, Save, Test, Storage, SetStorage, ClearArtwork, RefreshArtwork, Install, Uninstall, Rate, SaveLocalInfo, CreateCollection, RenameCollection, DeleteCollection, Launch, Keyboard, Quit,
     BulkAssign, SaveSavedCollection, DeleteSavedCollection, ScanBackups, ExportBackup, RestoreBackup, TestSource, RetryQueue, CancelQueue, ClearQueue, RefreshQueue, ScanUsage, RunStorageDiagnostics, RepairStorage, CleanStaging, ExportDiagnostics, SaveSession, RemoveQueue, OpenMedia, ArchiveSignIn, ArchiveSignOut, Discover };
@@ -65,7 +65,8 @@ public:
     Library library = Library::Installed;
     Screen screen = Screen::Splash, detailReturn = Screen::Dashboard, mediaReturn = Screen::Details;
     size_t selected[2] = {0, 0}, menuIndex = 0, settingsIndex = 0, sourceIndex = 0, detailScroll = 0;
-    size_t ratingIndex = 0, settingsTab = 0;
+    size_t ratingIndex = 0, settingsTab = 0, gameTab = 0, gamePackageIndex = 0, gameStyleIndex = 0;
+    Entry gameEntry;
     bool sidebar = false, loading = true, updatesOnly = false, serverFavoritesOnly = false;
     size_t sidebarIndex = 0;
     bool genresExpanded = false, detailsExpanded = false, technicalExpanded = false;
@@ -127,6 +128,8 @@ public:
     std::vector<std::string> details() const;
     std::vector<DetailRow> detailRows() const;
     void openDetails(Screen from);
+    void openGamePage(const Entry& entry);
+    std::vector<size_t> gamePackages() const;
     Entry screenshot() const;
     std::vector<std::string> videoRows() const;
     std::vector<std::string> genres() const;

@@ -1,3 +1,5 @@
+- Verify game page styles, package navigation and installation guards on PS4 hardware.
+
 - Update existing host tests for the redesigned sidebar, settings sections and automatic saving.
 - Verify automatic settings saving and controller navigation on PS4 hardware.
 

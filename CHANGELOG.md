@@ -1,3 +1,5 @@
+- Added full-screen game pages, update/DLC tabs, package selection and four selectable presentation styles.
+
 - Moved settings into a dedicated sidebar page with sections and automatic saving.
 
 - Added storage diagnostics and recovery of damaged queues, and improved cache inspection on PS4.

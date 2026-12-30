@@ -30,5 +30,28 @@ int main() {
     assert(command.configuration->sources[0].url == "http://server/games");
     ui.handle(Button::Circle);
     assert(ui.screen == Screen::Dashboard && ui.sidebar);
-    std::puts("Settings sidebar, tabs and automatic saving passed");
+    ui = Ui{}; ui.screen = Screen::Settings; ui.settingsTab = 1; ui.settingsIndex = 7; ui.draft = ui.settings;
+    ui.handle(Button::Cross); assert(ui.screen == Screen::GameStyle);
+    ui.handle(Button::Down); ui.handle(Button::Cross);
+    assert(ui.take(command) && command.type == CommandType::Save && command.configuration->gamePageStyle == GamePageStyle::Library);
+    ui.handle(Button::Circle); assert(ui.screen == Screen::Settings);
+    ui = Ui{};
+    auto entries = parseCatalog(R"({"DATA":{"http://nas/base":{"name":"Alpha","title_id":"CUSA00001","category":"games"},"http://nas/update":{"name":"Patch","title_id":"CUSA00001","category":"updates","version":"1.02"},"http://nas/dlc":{"name":"DLC","title_id":"CUSA00001","category":"dlc"}}})", "");
+    assert(!installationRequirements(entries[1], {}, {entries[0]}).blockers.empty());
+    ui.setLibraries(std::vector<Entry>{}, entries); ui.library = Library::Available; ui.rebuild(); ui.screen = Screen::Dashboard;
+    ui.handle(Button::Cross); assert(ui.screen == Screen::GamePage);
+    ui.handle(Button::R1); assert(ui.gameTab == 1 && ui.gamePackages().size() == 1);
+    ui.handle(Button::Cross); assert(ui.screen == Screen::GamePage && !ui.featureNotice.empty());
+    ui.installed = {entries[0]}; ui.rebuild();
+    ui.handle(Button::Cross); assert(ui.screen == Screen::ConfirmInstall);
+    ui.handle(Button::Cross); assert(ui.take(command) && command.type == CommandType::Install);
+    assert(command.entry.url == "http://nas/update");
+    ui.handle(Button::R1); assert(ui.gameTab == 2 && ui.gamePackages().size() == 1);
+    ui.handle(Button::Cross); assert(ui.screen == Screen::ConfirmInstall && ui.pending.url == "http://nas/dlc");
+    assert(parseSettings(serializeSettings(ui.settings)).gamePageStyle == GamePageStyle::Cinematic);
+    for (unsigned i = 0; i < 4; ++i) {
+        ui.settings.gamePageStyle = static_cast<GamePageStyle>(i);
+        assert(parseSettings(serializeSettings(ui.settings)).gamePageStyle == ui.settings.gamePageStyle);
+    }
+    std::puts("Settings, game tabs, installation guards and automatic saving passed");
 }

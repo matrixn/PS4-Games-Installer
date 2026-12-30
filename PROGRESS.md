@@ -1,3 +1,6 @@
+- PS4 package validated. Existing full host suite still stops on sidebar assertions from the earlier settings redesign.
+- Added four game page styles, style selection previews and package tabs. Hardware validation remains pending.
+
 - PS4 package validated and dedicated settings navigation test passed. The full host suite still contains assertions for the previous sidebar and settings menu and does not pass.
 - Organized settings into controller-friendly sections with automatic saving. Hardware validation remains pending.
 

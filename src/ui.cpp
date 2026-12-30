@@ -262,7 +262,7 @@ std::vector<std::string> Ui::options() const {
 }
 std::vector<size_t> Ui::settingIndices() const {
     static const std::vector<std::vector<size_t>> groups{
-        {0,1,2,9,13,17}, {3,4,5,6,7,8,14}, {12,19,10,15,16}, {18}
+        {0,1,2,9,13,17}, {3,4,5,6,7,8,14,20}, {12,19,10,15,16}, {18}
     };
     return groups.at(settingsTab % groups.size());
 }
@@ -273,7 +273,7 @@ std::vector<std::string> Ui::settingRows() const {
         draft.animations ? "Background animation: On" : "Background animation: Off",
         draft.refreshOnStart ? "Refresh on startup: On" : "Refresh on startup: Off",
         "Test connection", "Clear artwork cache", "", "Installation destination", "Connection setup helper", draft.descending ? "Order: Descending" : "Order: Ascending", "Storage cleanup", "Export diagnostics to USB", "Server profiles", "Archive.org account",
-        std::string("Installation mode: ") + installModeName(draft.installMode)};
+        std::string("Installation mode: ") + installModeName(draft.installMode), "Game page style"};
     std::vector<std::string> rows;
     for (auto index : settingIndices()) rows.push_back(all.at(index));
     return rows;
@@ -532,6 +532,7 @@ void Ui::handle(Button b) {
     if (b == Button::Circle) {
         if (screen == Screen::Splash || screen == Screen::Dashboard) screen = Screen::ConfirmExit;
         else if (screen == Screen::Settings) { screen = Screen::Dashboard; sidebar = true; }
+        else if (screen == Screen::GameStyle) screen = Screen::Settings;
         else if (screen == Screen::Sources) screen = Screen::Settings;
         else if (screen == Screen::Storage) screen = Screen::Settings;
         else if (screen == Screen::Details) screen = detailReturn;
@@ -572,6 +573,14 @@ void Ui::handle(Button b) {
             case 9: screen = Screen::About; break;
             case 10: screen = Screen::ConfirmExit; break;
         }
+        return;
+    }
+    if (screen == Screen::GameStyle) {
+        if (b == Button::Circle) { screen = Screen::Settings; return; }
+        moveMenuSelection(b, gameStyleIndex, 4);
+        if (b == Button::Left || b == Button::L1) moveMenuSelection(Button::Up, gameStyleIndex, 4);
+        if (b == Button::Right || b == Button::R1) moveMenuSelection(Button::Down, gameStyleIndex, 4);
+        if (b == Button::Cross) { draft.gamePageStyle = static_cast<GamePageStyle>(gameStyleIndex); settingsNotice = "Saving game page style..."; }
         return;
     }
     if (screen == Screen::Settings) {
@@ -615,6 +624,7 @@ void Ui::handle(Button b) {
                 settingsNotice = "Saving installation mode...";
                 break;
             case 17: archiveIndex = 0; archivePassword.clear(); keyboardText.clear(); screen = Screen::ArchiveAccount; break;
+            case 19: gameStyleIndex = static_cast<size_t>(draft.gamePageStyle); screen = Screen::GameStyle; break;
         }
         return;
     }
@@ -688,13 +698,7 @@ void Ui::handle(Button b) {
     if (auto* e = current()) {
         if (b == Button::Cross) {
             pending = *e;
-            if (library == Library::Installed) {
-                if (pending.queued) status = "This title is still queued. Check PS4 Downloads before launching.";
-                else emit(CommandType::Launch, pending);
-            }
-            else if (pending.installed) { menuIndex = 0; screen = Screen::Actions; }
-            else if (pending.queued) status = "This package is already queued. See PS4 Notifications > Downloads.";
-            else { installReturn = Screen::Dashboard; confirmInstall(); }
+            openGamePage(pending);
         } else if (b == Button::Triangle) { pending = *e; menuIndex = 0; actionReturn = Screen::Dashboard; screen = Screen::Actions; }
         else if (b == Button::Square) { pending = *e; openDetails(Screen::Dashboard); }
         else if (settings.layout == Layout::Summary) {

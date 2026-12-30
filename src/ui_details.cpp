@@ -4,6 +4,21 @@
 #include <map>
 
 namespace psgi {
+void Ui::openGamePage(const Entry& entry) {
+    gameEntry = entry; gameTab = 0;
+    gamePackageIndex = 0; featureNotice.clear(); screen = Screen::GamePage;
+}
+std::vector<size_t> Ui::gamePackages() const {
+    std::vector<size_t> matches;
+    if (gameEntry.titleId.empty()) {
+        for (size_t i = 0; i < available.size(); ++i)
+            if (!gameEntry.url.empty() && available[i].url == gameEntry.url && packageKind(available[i]) == gameTab) matches.push_back(i);
+        return matches;
+    }
+    for (auto index : relatedPackages(available, gameEntry.titleId))
+        if (packageKind(available[index]) == gameTab) matches.push_back(index);
+    return matches;
+}
 void Ui::openDetails(Screen from) {
     detailReturn=from; detailScroll=detailIndex=mediaIndex=0;
     detailsExpanded=technicalExpanded=false; screen=Screen::Details;
@@ -62,6 +77,24 @@ std::vector<std::string> Ui::videoRows() const {
     return result;
 }
 bool Ui::handleDetails(Button button) {
+    if (screen == Screen::GamePage) {
+        if (button == Button::Circle) { screen = Screen::Dashboard; return true; }
+        if (button == Button::L1 || button == Button::R1) {
+            gameTab = (gameTab + (button == Button::L1 ? 2 : 1)) % 3;
+            gamePackageIndex = 0; featureNotice.clear(); return true;
+        }
+        const auto packages = gamePackages();
+        moveMenuSelection(button, gamePackageIndex, packages.size());
+        if (button == Button::Cross) {
+            if (packages.empty()) { featureNotice = "No package available for this tab."; return true; }
+            pending = available[packages.at(gamePackageIndex)];
+            if (pending.queued) { featureNotice = "This package is already in Downloads."; return true; }
+            const auto required = installationRequirements(pending, installed);
+            if (!required.blockers.empty()) { featureNotice = required.blockers.front(); return true; }
+            installReturn = Screen::GamePage; confirmInstall();
+        }
+        return true;
+    }
     if(screen==Screen::Screenshots||screen==Screen::Videos) {
         if(button==Button::Circle){screen=mediaReturn;return true;}
         const auto count=screen==Screen::Screenshots ? pending.igdb.screenshots.size() : pending.igdb.videos.size();

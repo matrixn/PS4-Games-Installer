@@ -127,7 +127,7 @@ std::string shortSize(uint64_t bytes) {
     return value;
 }
 }
-Renderer::Renderer(const std::string& assets) : placeholder(loadImage(assets + "/icon.png")) {}
+Renderer::Renderer(const std::string& assets) : placeholder(loadImage(assets + "/icon.png")), stylePreview(loadImage(assets + "/game-page-styles.png", 1920)) {}
 void Renderer::panel(Canvas& c, int x, int y, int w, int h, const std::string& title) {
     c.rectangle(0, 0, Canvas::Width, Canvas::Height, 0x020b17, 170);
     c.rounded(x + 10, y + 16, w, h, 20, 0x00040d, 85);
@@ -162,6 +162,65 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         for (int i = 0; i < 3; ++i) c.rounded(925 + i * 28, 608, 10, 10, 5, Accent,
             uint8_t(100 + 150 * (.5 + .5 * std::sin(time * 3 - i))));
         c.centered(Copyright, 1016, 23, Muted);
+        return;
+    }
+    if (ui.screen == Screen::GamePage) {
+        const auto style = ui.settings.gamePageStyle;
+        const auto cover = artwork.request(ui.gameEntry, true);
+        c.rectangle(0, 0, 1920, 1080, 0x061629);
+        if (cover && (style == GamePageStyle::Cinematic || style == GamePageStyle::Dashboard)) {
+            c.image(*cover, 0, 0, 1920, 510, 100, true);
+            c.rectangle(0, 0, 1920, 510, 0x061629, 150);
+        }
+        const int coverX = style == GamePageStyle::Focus ? 80 : 90;
+        const int coverSize = style == GamePageStyle::Focus ? 280 : 180;
+        if (style != GamePageStyle::Cinematic) c.image(*(cover ? cover : placeholder), coverX, 100, coverSize, coverSize);
+        const int titleX = style == GamePageStyle::Cinematic ? 90 : style == GamePageStyle::Focus ? 415 : 310;
+        c.text(ui.gameEntry.name, titleX, 145, 48, White, 1350);
+        c.text(ui.gameEntry.titleId + "   " + packageStatus(ui.gameEntry), titleX, 190, 24, Muted, 1350);
+        const char* tabs[] = {"DETAILS", "UPDATES", "DLC"};
+        for (size_t i = 0; i < 3; ++i) {
+            const int x = (style == GamePageStyle::Focus ? 420 : 90) + int(i) * 260;
+            if (i == ui.gameTab) c.rounded(x, 245, 225, 52, 9, Blue, 240);
+            c.text(tabs[i], x + 20, 280, 25, i == ui.gameTab ? White : Muted, 200);
+        }
+        auto packages = ui.gamePackages();
+        const int listX = style == GamePageStyle::Focus ? 420 : 90;
+        const int listW = style == GamePageStyle::Focus ? 770 : 1080;
+        if (style == GamePageStyle::Dashboard) {
+            c.rounded(listX-12, 326, listW+24, 460, 12, Panel, 235);
+            c.rounded(1230, 326, 600, 460, 12, Panel, 235);
+        }
+        if (ui.gameTab == 0) {
+            c.text("Base game", listX, 370, 30, White, listW);
+            auto description = displayDescription(ui.gameEntry);
+            for (auto& ch : description) if (ch == '\n' || ch == '\r' || ch == '\t') ch = ' ';
+            c.text(description.empty() ? "Select the base package to install." : description, listX, 424, 23, Muted, listW);
+            const auto fields = entryDetails(ui.gameEntry);
+            for (size_t i = 0; i < std::min<size_t>(fields.size(), 3); ++i)
+                c.text(fields[i].first + ": " + fields[i].second, listX, 470 + int(i)*35, 21, Muted, listW);
+        }
+        const int listY = ui.gameTab == 0 ? 610 : 375;
+        std::vector<std::string> rows;
+        for (auto index : packages) {
+            const auto& item = ui.available[index];
+            rows.push_back(packageKindName(item) + (item.version.empty() ? "" : "  " + item.version) + "     " + shortSize(item.size));
+        }
+        if (!rows.empty()) menu(c, rows, ui.gamePackageIndex, listX, listY, listW, 62, 6);
+        else c.text(ui.gameTab == 0 ? "No base package found on the server." : "No packages found on the server.", listX, listY, 24, Muted, listW);
+        c.text("SELECTED PACKAGE", 1260, 370, 20, Accent, 520);
+        if (!packages.empty()) {
+            const auto& item = ui.available[packages[std::min(ui.gamePackageIndex, packages.size()-1)]];
+            c.text(packageKindName(item), 1260, 425, 30, White, 500);
+            c.text("Version  " + (item.version.empty() ? std::string("Unknown") : item.version), 1260, 480, 23, Muted, 500);
+            c.text("Size  " + shortSize(item.size), 1260, 525, 23, Muted, 500);
+            c.text(packageStatus(item), 1260, 570, 22, Accent, 500);
+            const auto check = installationRequirements(item, ui.installed);
+            if (!check.blockers.empty()) c.text(check.blockers.front(), 1260, 640, 21, White, 520);
+        }
+        c.text(ui.featureNotice, 90, 895, 22, Accent, 1700);
+        c.rectangle(65, 965, 1790, 1, 0x638aad, 100);
+        hints(c, 90, 1020, {{Button::Cross,"Install selected"}, {Button::Circle,"Back"}, {Button::L1,"Tabs"}}, 23);
         return;
     }
     if (ui.settings.layout == Layout::Summary && selected) {
@@ -200,8 +259,6 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         c.text(sidebarRows[i].name,genre ? 94 : 78,y,genre ? 22 : 27,focus ? White : Muted,genre ? 197 : 220);
     }
     scrollIndicator(c,sidebarRows.size(),sidebarStart,9,311,230,525);
-    c.text("OPTIONS", 78, 840, 18, Muted);
-    c.text("Library actions", 78, 875, 23, White, 236);
     c.text("Vintage2000.org", 78, 935, 18, Muted);
     c.text(ui.library == Library::Installed ? "Installed games" : ui.updatesOnly ? "Updates / DLC" : ui.serverFavoritesOnly ? "Server favorites" : "Available games", 368, 206, 32, White);
     c.text(ui.filterDescription(), 750, 205, 20, Accent, 850);
@@ -284,8 +341,8 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
     c.rectangle(54, 964, 1812, 1, 0x638aad, 65);
     c.text(ui.librarySummary(), 70, 1000, 22, White, 620);
     c.text(ui.status, 720, 1000, 21, ui.loading ? Accent : Muted, 1130);
-    hints(c, 70, 1045, {{Button::Cross, ui.bulkMode ? "Mark game" : ui.library == Library::Installed ? "Launch" : "Install"},
-        {Button::Square, ui.sidebar ? "Jump to letter" : "Details"}, {Button::Triangle, "Actions"}, {Button::Options, "Menu"},
+    hints(c, 70, 1045, {{Button::Cross, ui.bulkMode ? "Mark game" : "Open"},
+        {Button::Square, ui.sidebar ? "Jump to letter" : "Details"}, {Button::Triangle, "Actions"}, {Button::Options, "Actions"},
         {Button::Circle, ui.bulkMode ? "End selection" : "Back / Exit"}, {Button::L1, "Library"}, {Button::L2, "Page"}}, 22);
 
     if (featureDialog(c, ui)) return;
@@ -295,6 +352,26 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             menu(c, ui.options(), ui.menuIndex, 553, 310, 814, 58, 8);
             c.text("Up / Down for more options", 570, 812, 20, Muted, 760);
             hints(c, 570, 862, {{Button::Cross, "Select"}, {Button::Circle, "Back"}}); break;
+        case Screen::GameStyle: {
+            panel(c, 200, 80, 1520, 920, "Game page style");
+            const char* names[] = {"01  Cinematic", "02  Library", "03  Focus", "04  Dashboard"};
+            for (size_t i = 0; i < 4; ++i) {
+                const int y = 265 + int(i) * 100;
+                if (i == ui.gameStyleIndex) c.rounded(245, y-37, 400, 65, 9, Blue, 220);
+                c.text(names[i], 265, y+5, 28, White, 355);
+                if (i == static_cast<size_t>(ui.draft.gamePageStyle)) c.text("Selected", 265, y+30, 17, Accent, 300);
+            }
+            if (stylePreview) {
+                c.image(*stylePreview, 700, 205, 930, 522);
+                const int x = 700 + int(ui.gameStyleIndex % 2) * 465;
+                const int y = 205 + int(ui.gameStyleIndex / 2) * 261;
+                c.rectangle(x, y, 465, 4, Accent); c.rectangle(x, y+257, 465, 4, Accent);
+                c.rectangle(x, y, 4, 261, Accent); c.rectangle(x+461, y, 4, 261, Accent);
+            }
+            c.text("Select a style. Changes are saved automatically.", 250, 800, 22, Muted, 1380);
+            hints(c, 250, 925, {{Button::Cross, "Use style"}, {Button::Circle, "Back"}}, 23);
+            break;
+        }
         case Screen::Discovery: {
             panel(c, 352, 155, 1216, 770, "Search Local Network");
             c.text(ui.discoveryNotice, 412, 293, 24, Accent, 1090);

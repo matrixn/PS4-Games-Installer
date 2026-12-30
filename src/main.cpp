@@ -46,6 +46,12 @@ void capture(App& app, Renderer& renderer, Canvas& canvas) {
     ui.screen = Screen::Discovery; ui.discoveryNotice = "Search complete. Select a server to save and load its games.";
     ui.discovered = {"http://192.168.0.10:3000/games", "http://192.168.0.23:8081/games"};
     shot("network-discovery"); ui.discovered.clear(); ui.screen = Screen::Settings;
+    ui.screen = Screen::GameStyle; ui.gameStyleIndex = 0; shot("101-game-style");
+    ui.openGamePage(ui.available[0]); ui.gameTab = 1; shot("102-game-page-cinematic");
+    ui.settings.gamePageStyle = GamePageStyle::Library; shot("103-game-page-library");
+    ui.settings.gamePageStyle = GamePageStyle::Focus; shot("104-game-page-focus");
+    ui.settings.gamePageStyle = GamePageStyle::Dashboard; shot("105-game-page-dashboard");
+    ui.settings.gamePageStyle = GamePageStyle::Cinematic;
     ui.screen = Screen::Storage; shot("13-storage-available");
     ui.storage.external = {}; shot("14-storage-unavailable");
     ui.screen = Screen::Keyboard; ui.keyboardText = ui.draft.sources[0].url; shot("07-url-editor");

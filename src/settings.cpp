@@ -82,6 +82,13 @@ Settings parseSettings(const std::string& text) {
     if (active && !cJSON_IsString(active)) throw std::runtime_error("Invalid active server profile");
     s.activeProfile = stringField(root.get(), "active_profile");
     syncActiveProfile(s);
+    const auto gamePage = stringField(root.get(), "game_page_style");
+    const char* pageStyles[] = {"cinematic", "library", "focus", "dashboard"};
+    if (!gamePage.empty()) {
+        size_t i = 0; for (; i < 4 && gamePage != pageStyles[i]; ++i) {}
+        if (i == 4) throw std::runtime_error("Invalid game page style");
+        s.gamePageStyle = static_cast<GamePageStyle>(i);
+    }
     auto layout = stringField(root.get(), "layout");
     if (!layout.empty() && layout != "tiles" && layout != "summary") throw std::runtime_error("Invalid layout");
     s.layout = layout == "summary" ? Layout::Summary : Layout::Tiles;
@@ -126,6 +133,10 @@ std::string serializeSettings(const Settings& input) {
         auto* item=cJSON_CreateObject(); cJSON_AddItemToArray(profiles,item);
         cJSON_AddStringToObject(item,"name",profile.name.c_str()); writeSources(item,profile.sources);
     }
+    const char* pageStyles[] = {"cinematic", "library", "focus", "dashboard"};
+    const auto styleIndex = static_cast<unsigned>(s.gamePageStyle);
+    if (styleIndex >= 4) throw std::runtime_error("Invalid game page style");
+    cJSON_AddStringToObject(root.get(), "game_page_style", pageStyles[styleIndex]);
     cJSON_AddStringToObject(root.get(), "layout", s.layout == Layout::Tiles ? "tiles" : "summary");
     const char* groups[] = {"none", "category", "region", "letter", "local_category", "tag", "title"};
     cJSON_AddStringToObject(root.get(), "grouping", groups[static_cast<int>(s.grouping)]);
