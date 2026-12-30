@@ -180,6 +180,8 @@ void Ui::beginEdit(EditKind kind, size_t index, const std::string& text) {
     commands.push_back({CommandType::Keyboard, {}, index, text});
 }
 void Ui::finishEdit(const std::optional<std::string>& text) {
+    const auto previousDraft = draft;
+    struct SaveOnChange { Ui* ui; Settings previous; ~SaveOnChange() { if (!sameSettings(previous, ui->draft) && !sameSettings(ui->settings, ui->draft)) ui->saveDraft(); } } saveOnChange{this, previousDraft};
     screen = keyboardReturn;
     if (editKind == EditKind::ArchiveEmail || editKind == EditKind::ArchivePassword) {
         if (text) {
@@ -198,7 +200,7 @@ void Ui::finishEdit(const std::optional<std::string>& text) {
         try {
             if (editKind == EditKind::ProfileName) { addServerProfile(draft,*text); profileIndex=draft.profiles.size()-1; }
             else renameServerProfile(draft,editSource,*text);
-            browseNotice = "Profile updated in draft. Return to Settings and Save settings to keep it.";
+            browseNotice = "Saving profile...";
         } catch (const std::exception& e) { browseNotice=e.what(); }
         return;
     }
@@ -241,7 +243,7 @@ void Ui::finishEdit(const std::optional<std::string>& text) {
     if (editKind == EditKind::SourceUrl) {
         if (!text->empty() && !isHttpUrl(*text)) { settingsNotice = status = "Invalid URL. Use http:// or https:// with no spaces."; return; }
         draft.sources.at(editSource).url = *text;
-        settingsNotice = "URL accepted. Select Save settings to write config.json.";
+        settingsNotice = "Saving URL...";
     } else {
         std::string category = lower(*text);
         if (category.empty() || category.size() > 32 || category == "ps5" || category.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_- ") != std::string::npos) {
@@ -255,19 +257,26 @@ void Ui::finishEdit(const std::optional<std::string>& text) {
 }
 std::vector<std::string> Ui::options() const {
     return {"Refresh library", "Search" + (query.empty() ? std::string() : ": " + query),
-        "View: " + layoutName(settings.layout), "Group: " + groupName(settings.grouping),
-        "Sort: " + sortName(settings.sort),
-        settings.notInstalledOnly ? "Available: Not installed" : "Available: All packages", "Settings", "About", "Exit", "Browse local categories", "Browse local tags",
-        bulkMode ? "Organize selected games" : "Select multiple games", "Downloads", "Collections", "USB backup / restore", "Connection setup helper", settings.descending ? "Order: Descending" : "Order: Ascending", "Storage cleanup", "Export diagnostics to USB", "Jump to letter", "Server profiles"};
+        "Browse local categories", "Browse local tags", bulkMode ? "Organize selected games" : "Select multiple games",
+        "Downloads", "Collections", "USB backup / restore", "Jump to letter", "About", "Exit"};
+}
+std::vector<size_t> Ui::settingIndices() const {
+    static const std::vector<std::vector<size_t>> groups{
+        {0,1,2,9,13,17}, {3,4,5,6,7,8,14}, {12,19,10,15,16}, {18}
+    };
+    return groups.at(settingsTab % groups.size());
 }
 std::vector<std::string> Ui::settingRows() const {
-    return {"Search Local Network", "Games JSON URL", "Other catalog sources", "View: " + layoutName(draft.layout),
+    const std::vector<std::string> all{"Search Local Network", "Games JSON URL", "Other catalog sources", "View: " + layoutName(draft.layout),
         "Grouping: " + groupName(draft.grouping), "Sort: " + sortName(draft.sort),
         draft.notInstalledOnly ? "Available: Not installed" : "Available: All packages",
         draft.animations ? "Background animation: On" : "Background animation: Off",
         draft.refreshOnStart ? "Refresh on startup: On" : "Refresh on startup: Off",
-        "Test connection", "Clear artwork cache", "Save settings", "Installation destination", "Connection setup helper", draft.descending ? "Order: Descending" : "Order: Ascending", "Storage cleanup", "Export diagnostics to USB", "Server profiles", "Archive.org account",
+        "Test connection", "Clear artwork cache", "", "Installation destination", "Connection setup helper", draft.descending ? "Order: Descending" : "Order: Ascending", "Storage cleanup", "Export diagnostics to USB", "Server profiles", "Archive.org account",
         std::string("Installation mode: ") + installModeName(draft.installMode)};
+    std::vector<std::string> rows;
+    for (auto index : settingIndices()) rows.push_back(all.at(index));
+    return rows;
 }
 std::vector<std::string> Ui::archiveRows() const {
     return {"Email: " + (archiveEmail.empty() ? "Not entered" : archiveEmail),
@@ -335,6 +344,10 @@ std::vector<std::string> Ui::collectionRows() const {
     return rows;
 }
 void Ui::quickSave() { rebuild(); emit(CommandType::Save); }
+void Ui::saveDraft() {
+    Command command; command.type = CommandType::Save; command.configuration = draft;
+    commands.push_back(std::move(command)); settingsNotice = "Saving...";
+}
 void Ui::saveLocalDraft() {
     Command command{}; command.type = bulkEditing ? CommandType::BulkAssign : CommandType::SaveLocalInfo;
     if (bulkEditing) { command.titles = markedTitles; command.source = bulkOperation; }
@@ -342,6 +355,8 @@ void Ui::saveLocalDraft() {
     commands.push_back(std::move(command));
 }
 void Ui::handle(Button b) {
+    const auto previousDraft = draft;
+    struct SaveOnChange { Ui* ui; Settings previous; ~SaveOnChange() { if (!sameSettings(previous, ui->draft) && !sameSettings(ui->settings, ui->draft)) ui->saveDraft(); } } saveOnChange{this, previousDraft};
     const auto startDiscovery = [this] {
         screen = Screen::Discovery;
         discovered.clear(); discoveryIndex = 0; discovering = true;
@@ -361,8 +376,7 @@ void Ui::handle(Button b) {
             if (b == Button::Cross) {
                 discovering = false;
                 draft.sources.at(0).url = discovered.at(discoveryIndex);
-                screen = Screen::Settings; settingsIndex = 1;
-                emit(CommandType::Save);
+                screen = Screen::Settings; settingsTab = 0; settingsIndex = 1;
             }
         }
         return;
@@ -517,7 +531,7 @@ void Ui::handle(Button b) {
     }
     if (b == Button::Circle) {
         if (screen == Screen::Splash || screen == Screen::Dashboard) screen = Screen::ConfirmExit;
-        else if (screen == Screen::Settings) screen = sameSettings(settings, draft) ? Screen::Options : Screen::Discard;
+        else if (screen == Screen::Settings) { screen = Screen::Dashboard; sidebar = true; }
         else if (screen == Screen::Sources) screen = Screen::Settings;
         else if (screen == Screen::Storage) screen = Screen::Settings;
         else if (screen == Screen::Details) screen = detailReturn;
@@ -549,37 +563,33 @@ void Ui::handle(Button b) {
         switch (menuIndex) {
             case 0: emit(CommandType::Refresh); screen = Screen::Dashboard; break;
             case 1: searchIndex=0; browseNotice.clear(); screen=Screen::Search; break;
-            case 2: settings.layout = settings.layout == Layout::Tiles ? Layout::Summary : Layout::Tiles; quickSave(); break;
-            case 3: settings.grouping = static_cast<Grouping>((static_cast<int>(settings.grouping) + 1) % 7); quickSave(); break;
-            case 4: settings.sort = static_cast<SortField>((int(settings.sort) + 1) % 5); settings.descending = settings.sort != SortField::Name; quickSave(); break;
-            case 5: settings.notInstalledOnly = !settings.notInstalledOnly; quickSave(); break;
-            case 6: draft = settings; settingsNotice.clear(); settingsIndex = 0; screen = Screen::Settings; break;
-            case 7: screen = Screen::About; break;
-            case 8: screen = Screen::ConfirmExit; break;
-            case 9: case 10: collectionTags = menuIndex == 10; collectionIndex = 0; collectionNotice.clear(); screen = Screen::Collections; break;
-            case 11: bulkMode = true; bulkIndex = 0; featureNotice.clear(); screen = markedTitles.empty() ? Screen::Dashboard : Screen::BulkMenu; break;
-            case 12: featureReturn = Screen::Options; screen = Screen::Queue; queueIndex = 0; featureNotice.clear(); break;
-            case 13: featureReturn = Screen::Options; screen = Screen::SavedCollections; savedIndex = 0; featureNotice.clear(); break;
-            case 14: screen = Screen::Backups; featureNotice.clear(); emit(CommandType::ScanBackups); break;
-            case 15: draft = settings; setupSourceIndex = 0; setupSource = draft.sources[0]; setupReturn = Screen::Options; sourceReport = {}; featureNotice.clear(); setupIndex = 0; screen = Screen::SourceSetup; break;
-            case 16: settings.descending = !settings.descending; quickSave(); break;
-            case 17: maintenanceReturn = Screen::Options; screen = Screen::Cleanup; featureNotice.clear(); emit(CommandType::ScanUsage); break;
-            case 19: jumpIndex=0; jumpReturn=Screen::Options; screen=Screen::JumpLetter; break;
-            case 20: draft=settings; profileIndex=0; profileReturn=Screen::Options; browseNotice.clear(); screen=Screen::ServerProfiles; break;
-            case 18: maintenanceReturn = Screen::Options; screen = Screen::Diagnostics; featureNotice.clear(); emit(CommandType::ScanBackups); break;
+            case 2: case 3: collectionTags = menuIndex == 3; collectionIndex = 0; collectionNotice.clear(); screen = Screen::Collections; break;
+            case 4: bulkMode = true; bulkIndex = 0; featureNotice.clear(); screen = markedTitles.empty() ? Screen::Dashboard : Screen::BulkMenu; break;
+            case 5: featureReturn = Screen::Options; screen = Screen::Queue; queueIndex = 0; featureNotice.clear(); break;
+            case 6: featureReturn = Screen::Options; screen = Screen::SavedCollections; savedIndex = 0; featureNotice.clear(); break;
+            case 7: screen = Screen::Backups; featureNotice.clear(); emit(CommandType::ScanBackups); break;
+            case 8: jumpIndex=0; jumpReturn=Screen::Options; screen=Screen::JumpLetter; break;
+            case 9: screen = Screen::About; break;
+            case 10: screen = Screen::ConfirmExit; break;
         }
         return;
     }
     if (screen == Screen::Settings) {
-        moveMenuSelection(b, settingsIndex, settingRows().size());
+        if (b == Button::L1 || b == Button::R1) {
+            settingsTab = (settingsTab + (b == Button::L1 ? 3 : 1)) % 4;
+            settingsIndex = 0; settingsNotice.clear(); return;
+        }
+        const auto indices = settingIndices();
+        moveMenuSelection(b, settingsIndex, indices.size());
         if (b != Button::Cross && b != Button::Left && b != Button::Right) return;
-        if (settingsIndex == 0) {
+        const auto selectedSetting = indices.at(settingsIndex);
+        if (selectedSetting == 0) {
             if (b == Button::Cross) {
                 startDiscovery();
             }
             return;
         }
-        const size_t field = settingsIndex - 1;
+        const size_t field = selectedSetting - 1;
         if (b != Button::Cross && (field < 2 || (field > 7 && field != 13 && field != 18))) return;
         settingsNotice.clear();
         switch (field) {
@@ -602,7 +612,7 @@ void Ui::handle(Button b) {
             case 15: maintenanceReturn = Screen::Settings; screen = Screen::Diagnostics; featureNotice.clear(); emit(CommandType::ScanBackups); break;
             case 18:
                 draft.installMode = static_cast<InstallMode>((int(draft.installMode) + (b == Button::Left ? 2 : 1)) % 3);
-                settingsNotice = "Select Save settings to apply the installation mode.";
+                settingsNotice = "Saving installation mode...";
                 break;
             case 17: archiveIndex = 0; archivePassword.clear(); keyboardText.clear(); screen = Screen::ArchiveAccount; break;
         }
@@ -665,6 +675,12 @@ void Ui::handle(Button b) {
         }
         const auto rows=sidebarRows(); sidebarIndex=std::min(sidebarIndex,rows.size()-1);
         const auto row=rows[sidebarIndex];
+        if (row.kind == 4) {
+            if (b == Button::Cross || b == Button::Right) {
+                draft = settings; settingsTab = settingsIndex = 0; settingsNotice.clear(); screen = Screen::Settings; sidebar = false;
+            }
+            return;
+        }
         library = row.kind ? Library::Available : Library::Installed; updatesOnly = row.kind == 2;
         serverFavoritesOnly = row.kind == 3; remoteGenre = row.genre;
         selected[int(library)]=0; rebuild(); return;

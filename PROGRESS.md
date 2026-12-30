@@ -1,3 +1,6 @@
+- PS4 package validated and dedicated settings navigation test passed. The full host suite still contains assertions for the previous sidebar and settings menu and does not pass.
+- Organized settings into controller-friendly sections with automatic saving. Hardware validation remains pending.
+
 - Added storage diagnostics and queue recovery with backups. Console validation remains pending.
 
 # Implementation progress

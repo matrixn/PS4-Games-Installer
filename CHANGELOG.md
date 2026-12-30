@@ -1,3 +1,5 @@
+- Moved settings into a dedicated sidebar page with sections and automatic saving.
+
 - Added storage diagnostics and recovery of damaged queues, and improved cache inspection on PS4.
 
 # Changelog

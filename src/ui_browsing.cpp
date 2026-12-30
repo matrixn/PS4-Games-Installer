@@ -103,12 +103,12 @@ bool Ui::handleBrowsing(Button b) {
         if (screen==Screen::ConfirmDeleteProfile) {
             if (b==Button::Circle) screen=Screen::ServerProfiles;
             if (b==Button::Cross) {
-                try { deleteServerProfile(draft,profileIndex); profileIndex=0; browseNotice="Profile removed from draft. Save settings to keep the change."; screen=Screen::ServerProfiles; }
+                try { deleteServerProfile(draft,profileIndex); profileIndex=0; browseNotice="Saving profile removal..."; screen=Screen::ServerProfiles; }
                 catch (const std::exception& e) { browseNotice=e.what(); }
             }
             return true;
         }
-        if (b==Button::Circle) { screen=sameSettings(settings,draft) ? profileReturn : Screen::Settings; if (screen==Screen::Settings) settingsNotice="Select Save settings to keep profile/source changes."; return true; }
+        if (b==Button::Circle) { screen=profileReturn; return true; }
         if (!draft.profiles.empty()) profileIndex=std::min(profileIndex,draft.profiles.size()-1);
         moveMenuSelection(b, profileIndex, draft.profiles.size());
         if (b==Button::Triangle) beginEdit(EditKind::ProfileName,0,"");
@@ -116,7 +116,7 @@ bool Ui::handleBrowsing(Button b) {
             if (b==Button::Square) beginEdit(EditKind::RenameProfile,profileIndex,draft.profiles[profileIndex].name);
             if (b==Button::Options) screen=Screen::ConfirmDeleteProfile;
             if (b==Button::Cross) {
-                try { useServerProfile(draft,profileIndex); screen=Screen::Settings; settingsIndex=11; settingsNotice="Profile selected. Save settings to switch servers."; }
+                try { useServerProfile(draft,profileIndex); screen=Screen::Settings; settingsTab=0; settingsIndex=5; settingsNotice="Saving selected profile..."; }
                 catch (const std::exception& e) { browseNotice=e.what(); }
             }
         }

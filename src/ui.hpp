@@ -41,6 +41,7 @@ class Ui {
     void emit(CommandType type, const Entry& entry = {});
     void beginEdit(EditKind kind, size_t index, const std::string& text);
     void quickSave();
+    void saveDraft();
     void saveLocalDraft();
     bool handleFeatures(Button button);
     void beginAssignment(bool tags, bool bulk = false);
@@ -64,7 +65,7 @@ public:
     Library library = Library::Installed;
     Screen screen = Screen::Splash, detailReturn = Screen::Dashboard, mediaReturn = Screen::Details;
     size_t selected[2] = {0, 0}, menuIndex = 0, settingsIndex = 0, sourceIndex = 0, detailScroll = 0;
-    size_t ratingIndex = 0;
+    size_t ratingIndex = 0, settingsTab = 0;
     bool sidebar = false, loading = true, updatesOnly = false, serverFavoritesOnly = false;
     size_t sidebarIndex = 0;
     bool genresExpanded = false, detailsExpanded = false, technicalExpanded = false;
@@ -141,6 +142,7 @@ public:
     bool take(Command& command);
     std::vector<std::string> options() const;
     std::vector<std::string> settingRows() const;
+    std::vector<size_t> settingIndices() const;
     std::vector<std::string> archiveRows() const;
     std::string keyboardDisplayText() const;
     std::vector<std::string> actionRows() const;

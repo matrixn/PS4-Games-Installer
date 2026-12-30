@@ -183,6 +183,8 @@ build/host/filesystem-native-test: tests/filesystem_native_test.cpp src/filesyst
 	g++ $(HOSTFLAGS) -fsanitize=address,undefined $(filter %.cpp,$^) -o $@
 build/host/thread-native-test: tests/thread_native_test.cpp $(HEADERS)
 	g++ $(HOSTFLAGS) -UPSGI_HOST -idirafter $(SDK)/include $(filter %.cpp,$^) -o $@
+build/host/settings-navigation-test: tests/settings_navigation_test.cpp $(HOST_COMMON) build/host/cJSON.o $(HEADERS)
+	g++ $(HOSTFLAGS) $(filter %.cpp %.o,$^) -o $@
 build/host/ui-test: tests/ui_test.cpp $(HOST_COMMON) build/host/cJSON.o $(HEADERS)
 	g++ $(HOSTFLAGS) $(filter %.cpp %.o,$^) -o $@
 build/host/artwork-test: tests/artwork_test.cpp tests/sfo_fixture.hpp tests/fixtures/screenshot.jpg src/artwork.cpp src/canvas.cpp src/catalog.cpp src/metadata.cpp src/http.cpp src/settings.cpp src/archive_auth.cpp src/installed.cpp src/sfo.cpp build/host/cJSON.o $(HEADERS)

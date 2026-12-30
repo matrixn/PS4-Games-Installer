@@ -1,3 +1,6 @@
+- Update existing host tests for the redesigned sidebar, settings sections and automatic saving.
+- Verify automatic settings saving and controller navigation on PS4 hardware.
+
 - Verify storage diagnostics, queue recovery and cache scanning on PS4 hardware.
 
 # Work tracker

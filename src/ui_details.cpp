@@ -104,6 +104,7 @@ std::vector<SidebarRow> Ui::sidebarRows() const {
     if(genresExpanded)for(const auto& genre:choices)rows.push_back({genre,genre,1});
     if(hasServerFavorites()) rows.push_back({"Server favorites","",3});
     rows.push_back({"Updates","",2});
+    rows.push_back({"Settings","",4});
     return rows;
 }
 size_t Ui::activeSidebarIndex() const {

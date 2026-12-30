@@ -201,7 +201,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
     }
     scrollIndicator(c,sidebarRows.size(),sidebarStart,9,311,230,525);
     c.text("OPTIONS", 78, 840, 18, Muted);
-    c.text("Settings & more", 78, 875, 23, White, 236);
+    c.text("Library actions", 78, 875, 23, White, 236);
     c.text("Vintage2000.org", 78, 935, 18, Muted);
     c.text(ui.library == Library::Installed ? "Installed games" : ui.updatesOnly ? "Updates / DLC" : ui.serverFavoritesOnly ? "Server favorites" : "Available games", 368, 206, 32, White);
     c.text(ui.filterDescription(), 750, 205, 20, Accent, 850);
@@ -306,21 +306,24 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 if (ui.discovering) hints(c, 412, 875, {{Button::Circle, "Cancel"}});
                 else hints(c, 412, 875, {{Button::Triangle, "Search again"}, {Button::Circle, "Back"}});
             } else if (ui.discovering)
-                hints(c, 412, 875, {{Button::Cross, "Save settings & connect"}, {Button::Circle, "Cancel"}});
+                hints(c, 412, 875, {{Button::Cross, "Connect and save"}, {Button::Circle, "Cancel"}});
             else
-                hints(c, 412, 875, {{Button::Cross, "Save settings & connect"}, {Button::Triangle, "Search again"}, {Button::Circle, "Back"}});
+                hints(c, 412, 875, {{Button::Cross, "Connect and save"}, {Button::Triangle, "Search again"}, {Button::Circle, "Back"}});
             break;
         }
         case Screen::Settings: {
             panel(c, 352, 115, 1216, 840, "Settings");
-            menu(c, ui.settingRows(), ui.settingsIndex, 390, 251, 1140, 48, 10);
-            c.text(ui.status, 412, 812, 20, Muted, 1090);
-            std::string url = ui.draft.sources[0].url;
-            c.text(url.empty() ? "Games URL is not configured" : url, 412, 844, 21, Muted, 1090);
-            c.text(ui.settingsNotice.empty() ? "Select Save settings to apply edits. O cancels unsaved changes." : ui.settingsNotice,
-                   412, 879, 20, Accent, 1090);
-            hints(c, 412, 913, {{Button::Cross, "Change / Select"}, {Button::Circle, "Cancel"}});
-            c.text("Left / Right Change", 1100, 913, 23, Muted); break;
+            const char* tabs[] = {"Connection", "Display", "Storage", "Account"};
+            for (size_t i = 0; i < 4; ++i) {
+                const int x = 400 + int(i) * 275;
+                if (i == ui.settingsTab) c.rounded(x-12, 215, 250, 48, 9, Blue, 210);
+                c.text(tabs[i], x, 248, 24, i == ui.settingsTab ? White : Muted, 235);
+            }
+            c.text("L1 / R1  Change section", 410, 310, 21, Muted, 1000);
+            menu(c, ui.settingRows(), ui.settingsIndex, 390, 380, 1140, 55, 7);
+            c.text(ui.settingsNotice.empty() ? "Changes are saved automatically." : ui.settingsNotice, 412, 835, 20, Accent, 1090);
+            hints(c, 412, 907, {{Button::Cross, "Select"}, {Button::Circle, "Back"}});
+            c.text("Left / Right  Change value", 1070, 907, 22, Muted); break;
         }
         case Screen::ArchiveAccount: {
             panel(c, 352, 165, 1216, 740, "Archive.org account");
@@ -624,7 +627,7 @@ bool Renderer::featureDialog(Canvas& c, Ui& ui) {
             c.text("Each profile remembers all Games / Updates / DLC catalog URLs.",320,287,23,Muted,1280);
             if (ui.draft.profiles.empty()) c.text("Press Triangle to save your current URLs as a named profile.",320,385,27,White,1280);
             else menu(c,ui.profileRows(),ui.profileIndex,310,365,1300,54,6);
-            c.text("Use selects a profile in Settings. Save settings applies your changes.",320,741,22,Muted,1280);
+            c.text("Select a profile to switch servers.",320,741,22,Muted,1280);
             c.text(ui.browseNotice,320,789,21,Accent,1280);
             hints(c,320,866,{{Button::Cross,"Use"},{Button::Triangle,"Save copy"},{Button::Square,"Rename"},{Button::Options,"Delete"}},22);
             hints(c,320,927,{{Button::Circle,"Back"}},22); return true;
@@ -632,7 +635,7 @@ bool Renderer::featureDialog(Canvas& c, Ui& ui) {
             panel(c,350,250,1220,570,"Delete server profile?");
             if (ui.profileIndex<ui.draft.profiles.size()) c.text(ui.draft.profiles[ui.profileIndex].name,400,417,31,White,1120);
             c.text("Only the saved profile is removed. Current URLs and queued tasks stay.",400,486,24,Muted,1120);
-            c.text("Return to Settings and Save settings to keep the change.",400,541,24,Muted,1120);
+            c.text("Profile changes are saved automatically.",400,541,24,Muted,1120);
             hints(c,400,759,{{Button::Cross,"Delete profile"},{Button::Circle,"Cancel"}}); return true;
         case Screen::Cleanup: {
             panel(c, 300, 130, 1320, 820, ui.storageDiagnostics ? "Storage diagnostics" : "Storage cleanup");

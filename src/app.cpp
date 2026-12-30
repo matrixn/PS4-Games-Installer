@@ -609,7 +609,7 @@ void App::tick(double elapsed, Video& video) {
                         changedSource = next.sources[i].url != saved.sources[i].url || next.sources[i].category != saved.sources[i].category;
                     try { saveSettings(directory, next); }
                     catch (const std::exception& e) {
-                        ui.settings = saved; ui.rebuild();
+                        ui.settings = saved; ui.draft = saved; ui.rebuild();
                         ui.settingsNotice = std::string("Save failed: ") + e.what();
                         throw;
                     }
