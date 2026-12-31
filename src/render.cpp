@@ -54,7 +54,7 @@ void buttonIcon(Canvas& c, Button button, int x, int baseline, int width) {
             }
             break;
         default: {
-            const std::string label = button == Button::Options ? "OPTIONS" : button == Button::L2 ? "L2 / R2" : "L1 / R1";
+            const std::string label = button == Button::Options ? "OPTIONS" : button == Button::R2 ? "R2" : button == Button::L2 ? "L2 / R2" : "L1 / R1";
             c.text(label, x + (width - c.textWidth(label, 13)) / 2, top + 23, 13, White);
             break;
         }
@@ -63,7 +63,7 @@ void buttonIcon(Canvas& c, Button button, int x, int baseline, int width) {
 void hints(Canvas& c, int x, int baseline,
            std::initializer_list<std::pair<Button, std::string>> items, int size = 23) {
     for (const auto& item : items) {
-        const int width = item.first == Button::Options || item.first == Button::L1 || item.first == Button::L2 ? 80 : 36;
+        const int width = item.first == Button::Options || item.first == Button::L1 || item.first == Button::L2 ? 80 : item.first == Button::R2 ? 48 : 36;
         buttonIcon(c, item.first, x, baseline, width);
         c.text(item.second, x + width + 10, baseline, size, White);
         x += width + 10 + c.textWidth(item.second, size) + 32;
@@ -209,9 +209,38 @@ void Renderer::drawNotification(Canvas& c, const Ui& ui, double time) {
     c.text("Playarr", x+24, y+33, 18, Accent, width-48);
     wrapped(c, notificationText, x+24, y+69, width-48, 21, 2, White);
 }
+void Renderer::drawQueueBar(Canvas& c, const Ui& ui) {
+    if (ui.screen == Screen::Splash) return;
+    const QueueItem* active = nullptr;
+    size_t activeCount = 0;
+    for (const auto& job : ui.downloads) {
+        if (!queueActive(job.stage)) continue;
+        ++activeCount;
+        if (!active) active = &job;
+        else if (job.stage == QueueStage::Downloading && active->stage != QueueStage::Downloading) active = &job;
+        else if (job.stage == QueueStage::Installing && active->stage != QueueStage::Downloading && active->stage != QueueStage::Installing) active = &job;
+    }
+    if (!active) return;
+    const double pct = active->total ? std::clamp(double(active->transferred) / double(active->total), 0.0, 1.0) : 0.0;
+    // Ultra-slim full-width progress bar along the top edge.
+    c.rectangle(0, 0, Canvas::Width, 4, 0x0b1a2c, 220);
+    if (pct > 0.0) c.rectangle(0, 0, std::max(8, int(Canvas::Width * pct)), 4, Accent, 255);
+    // Compact status pill in top-center free zone (clear of icon, title, and GamePage header).
+    constexpr int pw = 880, ph = 30, px = (Canvas::Width - pw) / 2, py = 10;
+    c.rounded(px, py, pw, ph, 10, 0x081728, 236);
+    if (pct > 0.0) c.rounded(px, py, std::max(12, int(pw * pct)), ph, 10, Blue, 120);
+    c.strokeRounded(px, py, pw, ph, 10, 1, Accent, 165);
+    std::string label = queueStageName(active->stage) + ": " + active->entry.name;
+    if (active->total) label += "  " + std::to_string(unsigned(pct * 100.0 + 0.5)) + "%";
+    if (active->bytesPerSecond && (active->stage == QueueStage::Downloading || active->stage == QueueStage::Installing))
+        label += "  •  " + formatSize(active->bytesPerSecond) + "/s";
+    if (activeCount > 1) label += "  (+" + std::to_string(activeCount - 1) + ")";
+    c.text(label, px + 18, py + 21, 15, White, pw - 36);
+}
 void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
-    struct Overlay { Renderer* renderer; Canvas& canvas; const Ui& ui; double time; ~Overlay() { renderer->drawNotification(canvas, ui, time); } } overlay{this, c, ui, time};
-    c.background(time, ui.screen == Screen::Settings ? ui.draft.animations : ui.settings.animations);
+    struct Overlay { Renderer* renderer; Canvas& canvas; const Ui& ui; double time; ~Overlay() { renderer->drawQueueBar(canvas, ui); renderer->drawNotification(canvas, ui, time); } } overlay{this, c, ui, time};
+    if (ui.screen != Screen::GamePage)
+        c.background(time, ui.screen == Screen::Settings ? ui.draft.animations : ui.settings.animations);
     const Entry* selected = ui.current();
     const auto focus=selected ? selected->titleId+"|"+selected->url : "";
     if(focus!=textFocus){textFocus=focus;textFocusChanged=time;}
@@ -547,7 +576,12 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         }
         c.rectangle(70, 965, 1780, 1, library ? theme.border : 0x638aad, 100);
         if (dashboard) c.rounded(65, 980, 1780, 72, 30, 0x0d1017, 245);
-        hints(c, 75, 1020, {{Button::Cross,ui.gameTab == 3 ? "Open media" : ui.gameTab == 4 ? "Expand" : "Install selected"}, {Button::Triangle,"Queue"}, {Button::Circle,"Back"}, {Button::L1,"Tabs"}}, 23);
+        const bool hasTrailer = !game.igdb.videos.empty() && !(ui.settings.debugMode && ui.gameTab == 3 && !ui.videoDebugLogs.empty());
+        if (hasTrailer) {
+            hints(c, 75, 1020, {{Button::Cross,ui.gameTab == 3 ? "Open media" : ui.gameTab == 4 ? "Expand" : "Install selected"}, {Button::Triangle,"Queue"}, {Button::R2,"Trailer"}, {Button::Circle,"Back"}, {Button::L1,"Tabs"}}, 23);
+        } else {
+            hints(c, 75, 1020, {{Button::Cross,ui.gameTab == 3 ? "Open media" : ui.gameTab == 4 ? "Expand" : "Install selected"}, {Button::Triangle,"Queue"}, {Button::Circle,"Back"}, {Button::L1,"Tabs"}}, 23);
+        }
         return;
     }
     if (ui.settings.layout == Layout::Summary && selected) {

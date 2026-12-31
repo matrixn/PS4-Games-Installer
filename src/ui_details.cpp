@@ -84,6 +84,11 @@ bool Ui::handleDetails(Button button) {
     if (screen == Screen::GamePage) {
         if (button == Button::Circle) { screen = Screen::Dashboard; return true; }
         if (button == Button::Triangle) { featureReturn = Screen::GamePage; queueIndex = 0; screen = Screen::Queue; return true; }
+        if (button == Button::R2 && !gameEntry.igdb.videos.empty() && !(settings.debugMode && gameTab == 3 && !videoDebugLogs.empty())) {
+            commands.push_back({CommandType::OpenMedia, {}, 0, gameEntry.igdb.videos[0].url});
+            featureNotice = "Opening trailer: " + gameEntry.igdb.videos[0].name;
+            return true;
+        }
         if (button == Button::L1 || button == Button::R1) {
             gameTab = (gameTab + (button == Button::L1 ? 4 : 1)) % 5;
             gamePackageIndex = detailIndex = detailScroll = 0; pending = gameEntry; featureNotice.clear(); return true;

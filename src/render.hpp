@@ -10,6 +10,7 @@ class Renderer {
     std::string backgroundKey, lastStatus, notificationText;
     double notificationStarted = -100;
     void drawNotification(Canvas& canvas, const Ui& ui, double time);
+    void drawQueueBar(Canvas& canvas, const Ui& ui);
     double backgroundChanged = 0, textFocusChanged = 0;
     std::string textFocus;
     void panel(Canvas& canvas, int x, int y, int w, int h, const std::string& title);

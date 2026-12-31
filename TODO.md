@@ -1,3 +1,5 @@
+- Verify r50.46 persistent header queue progress bar, `R2` Trailer shortcut, and `GamePage` responsiveness on PS4 11.00 + GoldHEN.
+
 - Verify the four adaptive themes and screenshot selector on PS4 hardware.
 
 - Update remaining legacy host tests that assume the previous Options menu and game navigation.

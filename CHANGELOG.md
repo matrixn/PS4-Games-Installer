@@ -1,5 +1,12 @@
 # Changelog
 
+## r50.46
+
+- Add a persistent top-edge progress bar and top-center status pill showing active download/install progress (prioritizing active `Downloading` jobs with speed and `+N` count) across Dashboard, Library, and GamePage.
+- Add a direct `R2` `Trailer` shortcut on GamePage (opens the first video via Playarr's `/watch/<id>` HTML5 player without switching to the `MEDIA` tab; disabled when scrolling the Video Debug Console).
+- Add dedicated `R2` button badge rendering in the footer hint helper.
+- Skip animated SDF background orbs in `Renderer::draw` on `Screen::GamePage`, where every game-page style paints over the full `1920x1080` framebuffer.
+
 ## r50.17
 
 - Include the Playarr PNG icon in the PS4 package, so the header can load the asset introduced in r50.15.
