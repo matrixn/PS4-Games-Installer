@@ -13,6 +13,40 @@
 - Add dedicated `R2` button badge rendering in the footer hint helper.
 - Skip animated SDF background orbs in `Renderer::draw` on `Screen::GamePage`, where every game-page style paints over the full `1920x1080` framebuffer.
 
+## r50.45
+
+- Remove experimental `libSceAvPlayer` frame decoding path and switch video playback to Playarr's native HTML5 1080p HLS `/watch/<id>` player (`libSceWebBrowserDialog` with clean fallback to `openMediaUrl`). Confirmed working smoothly on PS4 11.00 + GoldHEN.
+
+## r50.37–r50.44
+
+- Experimental `libSceAvPlayer.sprx` integration iterations (Direct Memory allocation, contiguous NV12 decoding, audio draining, event callbacks, read-ahead buffering). Replaced in r50.45 by `/watch/<id>` HTML5 player due to undocumented `sceAvPlayerStart` `0x806A0002` limitation.
+
+## r50.36
+
+- Avoid `getaddrinfo` and stack buffers in `HttpRangeReader`; add step logging to `video-debug.log`.
+- Update `scripts/deploy.py` to remove older `PS4Game_installer-*.pkg` releases after FTP deploy and guard cleanup when FTP socket is unavailable.
+
+## r50.34–r50.35
+
+- Keep Dashboard slider auto-advancing continuously and unify SDF rounded boxes/borders across panels, menus, notifications, sidebar, and tiles.
+- Pre-open `HttpRangeReader` with virtual local stream path.
+
+## r50.32–r50.33
+
+- Upgrade `Canvas` (`src/canvas.hpp`, `src/canvas.cpp`) to SDF anti-aliased `rounded()`, `strokeRounded()`, bilinear+SDF `imageRounded()`, and anti-aliased background orbs.
+- Redesign themes `01 Aurora Cinema` and `02 Horizon Showcase`, fix pill tab borders, add auto-advancing Dashboard slider (6s) with bottom progress bar, and restore `L1`/`R1` for library cycling (`Left`/`Right` for slider).
+- Regenerate `assets/theme-preview-0..3.png`.
+
+## r50.28–r50.31
+
+- Add **Debug Mode** setting and scrollable **Video Debug Console** overlay (`L2`/`R2` scroll).
+- Move video buffering off the UI thread and switch to direct HTTP streaming proxy (`/video/play/<id>.mp4`).
+
+## r50.23–r50.27
+
+- Rename PS4 app title, window, splash, about, and logs to **Playarr**, and set LiveArea `icon0.png`.
+- Launch video playback directly from the `MEDIA` tab without intermediate popup redirection.
+
 ## r50.17
 
 - Include the Playarr PNG icon in the PS4 package, so the header can load the asset introduced in r50.15.

@@ -1,11 +1,23 @@
-# PS4 Games Installer
+# Playarr (PS4 Games Installer)
 
-Browse a remote game catalog, install packages, and launch your installed PS4
-games from one dashboard. Choose tiles or a summary list, view game details,
-track downloads, and organize your collection with local ratings, categories,
-tags and notes.
+Browse a remote game catalog, install packages, stream 1080p trailers via your
+Playarr server, sync your console's installed games & save metadata, and launch
+your installed PS4 games from one dashboard. Choose tiles or a summary list,
+view game details, track downloads, and organize your collection with local
+ratings, categories, tags and notes.
 
 Works only on a **jailbroken PS4**; tested on **PS4 11.00 + GoldHEN**.
+
+## What's New in Playarr Client
+
+- **Playarr Branding & SDF Anti-Aliased UI**: Playarr icon with rotating rainbow glow border, crisp SDF-rounded panels/buttons/cards, and redesigned `01 Aurora Cinema` and `02 Horizon Showcase` game-page themes.
+- **Auto-Advancing Dashboard Slider**: featured titles cycle automatically every 6s with a bottom progress bar (`Left`/`Right` to slide, `L1`/`R1` to cycle library).
+- **Persistent Header Queue Progress Bar (`r50.46`)**: slim top-edge bar and central pill displaying active download/install progress and speed across Dashboard, Library, and GamePage.
+- **Direct Trailer Playback (`r50.45–r50.46`)**: opens trailers through Playarr's HTML5 1080p HLS `/watch/<id>` player (full hardware decode + audio + Prev/Next trailer links). Press **`R2`** directly from any GamePage to launch the first trailer without switching to the `MEDIA` tab.
+- **Console Pairing & Save Metadata Sync (`r50.47`)**: open **Settings → Accounts → Link Console / Account (`/activate`)** to pair your PS4 via an 8-character code on Playarr Server, then sync your live installed games and `/user/home/<uid>/savedata/<TITLE_ID>/` save metadata (`hash`, `size`, `files`, `updated_at`) to **`/consoles`**.
+- **Debug Mode & Video Debug Console**: toggle `Debug mode` in Settings to inspect live video playback diagnostics.
+- **Multi-Language Support (EN / RO)**: switchable live inside Settings.
+- **GamePage Performance (`r50.46`)**: skips animated background orbs on `Screen::GamePage` where the game backdrop covers the full `1920x1080` screen.
 
 [Project](https://github.com/e1z0/PS4-Games-Installer) ·
 [Releases](https://github.com/e1z0/PS4-Games-Installer/releases)
@@ -106,7 +118,8 @@ read local files, so do not share this session file.
 | Options | Search, Downloads, Collections and library actions |
 | O | Back or cancel; on the dashboard, open exit confirmation, then O exits |
 | L1 / R1 | Switch Installed / Available, or change tabs on a game page |
-| L2 / R2 | Previous / next page |
+| R2 | Open first trailer directly on a game page (via Playarr `/watch/<id>`) |
+| L2 / R2 | Previous / next page (in library lists) |
 
 Move left from the first game column to reach the sidebar. Menus wrap at both
 ends; scrollbars show when more entries are above or below. The PS4 keyboard uses
