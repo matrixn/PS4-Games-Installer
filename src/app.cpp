@@ -1,4 +1,5 @@
 #include "app.hpp"
+#include "account.hpp"
 #include "video_stream.hpp"
 #include "video_player.hpp"
 #include "discovery.hpp"
@@ -597,6 +598,57 @@ void App::tick(double elapsed, Video& video) {
                     try { video.startKeyboard(ui); }
                     catch (...) { ui.finishEdit({}); throw; }
                     break;
+                case CommandType::PairConsole: {
+                    if (demo) throw std::runtime_error("Pair console on your PS4; desktop preview does not link accounts");
+                    const auto feedUrl = ui.settings.sources.empty() ? std::string() : ui.settings.sources[0].url;
+                    const auto origin = serverOriginFromFeedUrl(feedUrl);
+                    if (origin.empty()) throw std::runtime_error("Set your Playarr server URL in Settings first");
+                    auto acc = loadAccountState(directory);
+                    if (!acc.deviceToken.empty()) {
+                        const auto body = buildConsoleSyncJson(acc, "11.00", PSGI_VERSION, ui.installed);
+                        httpPostJson(origin + "/api/v1/console/sync", body, acc.deviceToken);
+                        ui.settingsNotice = ui.status = "Linked to " + (acc.userEmail.empty() ? "account" : acc.userEmail) + " • Synced " + std::to_string(ui.installed.size()) + " games + save metadata";
+                        break;
+                    }
+                    if (!acc.pairingCode.empty()) {
+                        try {
+                            const auto pollUrl = origin + "/api/v1/device/poll?device_id=" + acc.deviceId + "&code=" + acc.pairingCode;
+                            const auto reply = httpGet(pollUrl, 16 * 1024);
+                            std::unique_ptr<cJSON, decltype(&cJSON_Delete)> root(cJSON_Parse(reply.c_str()), cJSON_Delete);
+                            const auto* stItem = root ? cJSON_GetObjectItemCaseSensitive(root.get(), "status") : nullptr;
+                            const std::string st = stItem && cJSON_IsString(stItem) ? stItem->valuestring : "";
+                            if (st == "paired") {
+                                const auto* tok = cJSON_GetObjectItemCaseSensitive(root.get(), "token");
+                                const auto* em = cJSON_GetObjectItemCaseSensitive(root.get(), "user_email");
+                                const auto* nm = cJSON_GetObjectItemCaseSensitive(root.get(), "user_name");
+                                if (tok && cJSON_IsString(tok)) acc.deviceToken = tok->valuestring;
+                                if (em && cJSON_IsString(em)) acc.userEmail = em->valuestring;
+                                if (nm && cJSON_IsString(nm)) acc.userName = nm->valuestring;
+                                acc.pairingCode.clear();
+                                saveAccountState(directory, acc);
+                                const auto body = buildConsoleSyncJson(acc, "11.00", PSGI_VERSION, ui.installed);
+                                httpPostJson(origin + "/api/v1/console/sync", body, acc.deviceToken);
+                                ui.settingsNotice = ui.status = "Paired with " + acc.userEmail + " • Synced " + std::to_string(ui.installed.size()) + " games!";
+                                break;
+                            }
+                            if (st == "pending") {
+                                ui.settingsNotice = ui.status = "Code: " + acc.pairingCode + " • Open " + origin + "/activate (waiting...)";
+                                break;
+                            }
+                        } catch (...) {}
+                    }
+                    const std::string reqBody = "{\"device_id\":\"" + acc.deviceId + "\",\"device_name\":\"" + acc.deviceName + "\"}";
+                    const auto resp = httpPostJson(origin + "/api/v1/device/code", reqBody);
+                    std::unique_ptr<cJSON, decltype(&cJSON_Delete)> root(cJSON_Parse(resp.c_str()), cJSON_Delete);
+                    const auto* codeItem = root ? cJSON_GetObjectItemCaseSensitive(root.get(), "code") : nullptr;
+                    const auto* verItem = root ? cJSON_GetObjectItemCaseSensitive(root.get(), "verification_url") : nullptr;
+                    if (!codeItem || !cJSON_IsString(codeItem)) throw std::runtime_error("Server did not return a pairing code");
+                    acc.pairingCode = codeItem->valuestring;
+                    acc.verificationUrl = verItem && cJSON_IsString(verItem) ? verItem->valuestring : (origin + "/activate");
+                    saveAccountState(directory, acc);
+                    ui.settingsNotice = ui.status = "Code: " + acc.pairingCode + " • Go to " + acc.verificationUrl + " then press X again to confirm";
+                    break;
+                }
                 case CommandType::ArchiveSignIn: {
                     if (demo) throw std::runtime_error("Sign in on your PS4; desktop preview does not use accounts");
                     if (worker->busy()) throw std::runtime_error("Finish or cancel the current operation, then sign in");

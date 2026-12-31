@@ -1,5 +1,11 @@
 # Changelog
 
+## r50.47
+
+- Add console identity and pairing state (`src/account.hpp`, `src/account.cpp`, stored at `/data/PS4-Game-Installer/account.json`).
+- Add `httpPostJson()` helper with optional Bearer token support for both host (`libcurl`) and native PS4 (`libSceHttp`).
+- Add **Link Console / Account (`/activate`)** in **Settings → Accounts**: requests a unique `XXXX-XXXX` pairing code from Playarr Server, polls for confirmation, saves the scoped `ps4_dev_...` token, and syncs live installed games plus save metadata from `/user/home/<uid>/savedata/<TITLE_ID>/`.
+
 ## r50.46
 
 - Add a persistent top-edge progress bar and top-center status pill showing active download/install progress (prioritizing active `Downloading` jobs with speed and `+N` count) across Dashboard, Library, and GamePage.

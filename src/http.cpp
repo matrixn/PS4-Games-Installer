@@ -513,4 +513,71 @@ std::string httpGet(const std::string& url, size_t limit, const std::atomic<bool
 std::string httpGetArtwork(const std::string& url, size_t limit, const std::atomic<bool>* cancelled) {
     return getDocument(url, limit, cancelled, true);
 }
+std::string httpPostJson(const std::string& url, const std::string& jsonBody, const std::string& bearerToken, size_t limit) {
+    if (!isHttpUrl(url)) throw std::runtime_error("Invalid server URL");
+    std::string out;
+#ifdef PSGI_HOST
+    static const CURLcode initialized = curl_global_init(CURL_GLOBAL_DEFAULT);
+    if (initialized != CURLE_OK) throw std::runtime_error("curl initialization failed");
+    std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl(curl_easy_init(), curl_easy_cleanup);
+    if (!curl) throw std::runtime_error("curl allocation failed");
+    struct curl_slist* hdrs = nullptr;
+    hdrs = curl_slist_append(hdrs, "Content-Type: application/json");
+    if (!bearerToken.empty()) hdrs = curl_slist_append(hdrs, ("Authorization: Bearer " + bearerToken).c_str());
+    curl_easy_setopt(curl.get(), CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl.get(), CURLOPT_HTTPHEADER, hdrs);
+    curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDS, jsonBody.data());
+    curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>(jsonBody.size()));
+    curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT, 8L);
+    curl_easy_setopt(curl.get(), CURLOPT_TIMEOUT, 15L);
+    struct WriteCtx { std::string* dst; size_t limit; } ctx{&out, limit};
+    curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, +[](char* p, size_t s, size_t n, void* u) -> size_t {
+        auto* c = static_cast<WriteCtx*>(u);
+        size_t sz = s * n;
+        if (sz > c->limit - c->dst->size()) return 0;
+        c->dst->append(p, sz);
+        return sz;
+    });
+    curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &ctx);
+    CURLcode rc = curl_easy_perform(curl.get());
+    long status = 0;
+    curl_easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, &status);
+    curl_slist_free_all(hdrs);
+    if (rc != CURLE_OK) throw std::runtime_error(std::string("POST failed: ") + curl_easy_strerror(rc));
+    if (status < 200 || status >= 300) throw std::runtime_error("Server HTTP " + std::to_string(status));
+    return out;
+#else
+    auto& net = network(); auto& api = net.api;
+    Request r{api};
+    r.tmpl = api.createTemplate(net.http, "Playarr/1.0", ORBIS_HTTP_VERSION_1_1, 0);
+    check(r.tmpl, "HTTP template");
+    setRequestPolicy(api, r.tmpl, true);
+    r.conn = api.createConnection(r.tmpl, url.c_str(), true);
+    check(r.conn, "HTTP connection");
+    r.req = api.createRequest(r.conn, ORBIS_METHOD_POST, url.c_str(), jsonBody.size());
+    check(r.req, "HTTP request");
+    check(api.addHeader(r.req, "Content-Type", "application/json", 0), "Set content type");
+    if (!bearerToken.empty()) {
+        const std::string auth = "Bearer " + bearerToken;
+        check(api.addHeader(r.req, "Authorization", auth.c_str(), 0), "Set bearer token");
+    }
+    const int sent = api.send(r.req, jsonBody.data(), jsonBody.size());
+    check(sent, "Send JSON POST");
+    int status = 0;
+    check(api.getStatus(r.req, &status), "HTTP status");
+    if (status < 200 || status >= 300) {
+        api.abort(r.req);
+        throw std::runtime_error("Server HTTP " + std::to_string(status));
+    }
+    std::vector<char> block(8192);
+    for (;;) {
+        const int n = api.read(r.req, block.data(), block.size());
+        check(n, "Read JSON POST response");
+        if (!n) break;
+        if (static_cast<size_t>(n) > limit - out.size()) break;
+        out.append(block.data(), n);
+    }
+    return out;
+#endif
+}
 }
