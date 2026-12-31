@@ -1,3 +1,5 @@
+- Verify r50.49 `Check for Playarr update` BGFT in-place self-update of `PGIN00001` (clean + `*_branded.pkg` default URL seeding) on PS4 11.00 + GoldHEN with Playarr Server v0.2.57+.
+
 - Verify r50.48 client error reporting emails on PS4 11.00 + GoldHEN with Playarr Server v0.2.48+.
 
 - Verify r50.47 console pairing (`/activate`), live installed game sync, and `/user/home/<uid>/savedata/<TITLE_ID>/` metadata detection on PS4 11.00 + GoldHEN with Playarr Server v0.2.42+.

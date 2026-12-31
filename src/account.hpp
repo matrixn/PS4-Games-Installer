@@ -1,10 +1,19 @@
 #pragma once
 #include "catalog.hpp"
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace psgi {
+struct ClientUpdateInfo {
+    std::string tag;
+    std::string assetName;
+    std::string downloadUrl;
+    bool available = false;
+    bool ready = false;
+};
+
 struct AccountState {
     std::string deviceId;
     std::string deviceName = "PS4 Console";
@@ -34,4 +43,10 @@ std::string buildConsoleSyncJson(const AccountState& state,
 std::string buildClientErrorJson(const AccountState& state,
                                  const std::string& title,
                                  const std::string& message);
+std::optional<int> compareClientTags(const std::string& a, const std::string& b);
+ClientUpdateInfo parseClientReleaseJson(const std::string& json,
+                                        const std::string& serverOrigin,
+                                        const std::string& currentVersion,
+                                        bool preferBranded);
+bool isBrandedBuild();
 }

@@ -55,6 +55,44 @@ def main():
         version = release_name(revision)
         output = ROOT / "dist" / f"PS4Game_installer-{version}.pkg"
         tool = Path(os.environ["OO_PS4_TOOLCHAIN"]) / "bin/linux/PkgTool.Core"
+        branded_url = ""
+        if "--branded-url" in sys.argv:
+            idx = sys.argv.index("--branded-url")
+            if idx + 1 >= len(sys.argv):
+                raise SystemExit("--branded-url requires a URL argument")
+            branded_url = sys.argv[idx + 1].strip()
+        if branded_url:
+            # Build branded variant using the already-built revision without changing revision.json.
+            version = state["version"]
+            revision = state["revision"]
+            b_output = ROOT / "dist" / f"PS4Game_installer-{version}_branded.pkg"
+            for obj in ("build/ps4/settings.o", "build/ps4/account.o", "build/ps4/app.o"):
+                p = ROOT / obj
+                if p.exists():
+                    p.unlink()
+            try:
+                subprocess.run([
+                    "make", "--no-print-directory", "-j4", "package-internal",
+                    f"REVISION={revision}", f"DEFAULT_SERVER_URL={branded_url}"
+                ], check=True)
+                b_output.parent.mkdir(exist_ok=True)
+                staged = b_output.with_suffix(".pkg.tmp")
+                shutil.copyfile(ROOT / "build/package" / (CONTENT_ID + ".pkg"), staged)
+                os.replace(staged, b_output)
+                atomic_json(b_output.with_suffix(".json"), {
+                    "revision": revision, "input_hash": state["input_hash"],
+                    "version": version, "app_ver": f"{revision // 100:02d}.{revision % 100:02d}",
+                    "branded": True, "default_server_url": branded_url,
+                    "sha256": hashlib.sha256(b_output.read_bytes()).hexdigest(),
+                    "title_id": "PGIN00001", "hardware_tested": False
+                })
+                print(f"Built branded {b_output.relative_to(ROOT)}")
+            finally:
+                for obj in ("build/ps4/settings.o", "build/ps4/account.o", "build/ps4/app.o"):
+                    p = ROOT / obj
+                    if p.exists():
+                        p.unlink()
+            return
         if "--validate" in sys.argv:
             if state["input_hash"] != input_hash or not output.exists():
                 raise SystemExit("Build the current sources with make first")

@@ -33,7 +33,7 @@ ifneq ($(PSGI_IN_CONTAINER),1)
 all package test check screenshots validate deploy:
 	@test "$$(docker image inspect $(IMAGE) --format '{{index .Config.Labels "org.psgi.dockerfile"}}' 2>/dev/null)" = "$$(sha256sum Dockerfile | cut -d ' ' -f1)" || $(MAKE) image
 	docker run --rm --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/work" \
-	-e SDL_VIDEODRIVER=dummy -e PSGI_IN_CONTAINER=1 $(IMAGE) make $@ CONFIG="$(CONFIG)"
+	-e SDL_VIDEODRIVER=dummy -e PSGI_IN_CONTAINER=1 $(IMAGE) make $@ CONFIG="$(CONFIG)" DEFAULT_SERVER_URL="$(DEFAULT_SERVER_URL)" BRANDED_URL="$(BRANDED_URL)"
 preview:
 	@test "$$(docker image inspect $(IMAGE) --format '{{index .Config.Labels "org.psgi.dockerfile"}}' 2>/dev/null)" = "$$(sha256sum Dockerfile | cut -d ' ' -f1)" || $(MAKE) image
 	@if [[ -z "$$DISPLAY" ]]; then $(MAKE) screenshots; else \
@@ -66,8 +66,12 @@ SDK := $(OO_PS4_TOOLCHAIN)
 TOOLS := $(SDK)/bin/linux
 TITLE_ID := PGIN00001
 CONTENT_ID := IV0000-$(TITLE_ID)_00-PS4GAMEINSTALLER
+DEFAULT_SERVER_URL ?=
 CROSSFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -D_POSIX_C_SOURCE=200809L \
 	-isysroot $(SDK) -isystem $(SDK)/include -Isrc -Ithird_party/cjson -Ithird_party/stb -Ibuild/generated -O2 -g -Wall -Wextra -MMD -MP
+ifneq ($(strip $(DEFAULT_SERVER_URL)),)
+CROSSFLAGS += -DPSGI_DEFAULT_SERVER_URL=\"$(DEFAULT_SERVER_URL)\"
+endif
 COMMON := catalog metadata settings archive_auth account library sfo installed storage userdata package queue backup source maintenance ui ui_features ui_browsing ui_details browser log
 UI_SOURCES := controller canvas artwork render app discovery download demo video main
 CONSOLE := $(UI_SOURCES) http install video_player console lifecycle storage_native filesystem_native
@@ -76,6 +80,9 @@ PS4_CDB_SRCS := $(addprefix src/,$(addsuffix .cpp,$(COMMON) $(CONSOLE))) third_p
 HOST_CDB_SRCS := $(addprefix src/,$(addsuffix .cpp,$(COMMON) $(UI_SOURCES) http desktop)) $(wildcard tests/*.cpp)
 LIBS := -ljbc -lc++ -lSceVideoOut -lSceSysmodule -lSceLncUtil -lSceSystemService -lSceFreeType -lScePad -lSceUserService -lSceNet -lSceNetCtl -lSceSsl -lSceCommonDialog -lSceImeDialog -lc -lkernel
 HOSTFLAGS := -std=c++17 -DPSGI_HOST -Isrc -Ithird_party/cjson -Ithird_party/stb -Ibuild/generated -Wall -Wextra -Werror -O1 -g -pthread
+ifneq ($(strip $(DEFAULT_SERVER_URL)),)
+HOSTFLAGS += -DPSGI_DEFAULT_SERVER_URL=\"$(DEFAULT_SERVER_URL)\"
+endif
 HEADERS := $(wildcard src/*.hpp) third_party/cjson/cJSON.h third_party/stb/stb_image.h
 HOST_COMMON := $(addprefix build/host/common/,$(addsuffix .o,$(COMMON)))
 CDB := .cdb

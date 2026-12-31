@@ -623,6 +623,47 @@ void App::tick(double elapsed, Video& video) {
                     try { video.startKeyboard(ui); }
                     catch (...) { ui.finishEdit({}); throw; }
                     break;
+                case CommandType::CheckUpdate: {
+                    if (demo) throw std::runtime_error("Update checks run on PS4; desktop preview is disabled");
+                    const auto feedUrl = ui.settings.sources.empty() ? std::string() : ui.settings.sources[0].url;
+                    const auto origin = serverOriginFromFeedUrl(feedUrl);
+                    if (origin.empty()) throw std::runtime_error("Set your Playarr server URL in Settings first");
+                    const auto reply = httpGet(origin + "/api/v1/client/release", 64 * 1024);
+                    const auto info = parseClientReleaseJson(reply, origin, PSGI_VERSION, isBrandedBuild());
+                    if (info.tag.empty()) throw std::runtime_error("Server did not return release info yet");
+                    if (!info.available) {
+                        ui.settingsNotice = ui.status = "Playarr " + std::string(PSGI_VERSION) + " is up to date (latest: " + info.tag + ")";
+                        break;
+                    }
+                    if (!info.ready) {
+                        ui.settingsNotice = ui.status = "Update " + info.tag + " found on GitHub. Run Sync Latest Client PKG on server first.";
+                        break;
+                    }
+                    if (!queueWritable) throw std::runtime_error("queue.json needs repair; cannot queue update");
+                    if (tasks.count(info.downloadUrl)) {
+                        ui.settingsNotice = ui.status = "Update " + info.tag + " is already queued in Downloads";
+                        break;
+                    }
+                    Entry upd;
+                    upd.url = info.downloadUrl;
+                    upd.name = "Playarr " + info.tag;
+                    upd.titleId = "PGIN00001";
+                    upd.contentId = "IV0000-PGIN00001_00-PS4GAMEINSTALLER";
+                    upd.category = "apps";
+                    upd.packageType = "app";
+                    upd.version = info.tag;
+                    auto next = ui.downloads;
+                    enqueueJob(next, upd, timestamp());
+                    auto* queued = findJob(next, upd.url);
+                    queued->mode = InstallMode::Direct;
+                    queued->destination = InstallDestination::Internal;
+                    saveQueue(directory, next);
+                    ui.downloads = std::move(next);
+                    syncQueued();
+                    ui.settingsNotice = ui.status = "Update " + info.tag + " queued via BGFT! Close Playarr when download finishes to apply.";
+                    log("Client update queued: " + info.tag + " (" + info.downloadUrl + ")");
+                    break;
+                }
                 case CommandType::PairConsole: {
                     if (demo) throw std::runtime_error("Pair console on your PS4; desktop preview does not link accounts");
                     const auto feedUrl = ui.settings.sources.empty() ? std::string() : ui.settings.sources[0].url;

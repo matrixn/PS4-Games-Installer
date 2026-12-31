@@ -187,4 +187,79 @@ std::string buildClientErrorJson(const AccountState& state,
     cJSON_free(raw);
     return out;
 }
+
+bool isBrandedBuild() {
+#ifdef PSGI_DEFAULT_SERVER_URL
+    return std::string(PSGI_DEFAULT_SERVER_URL).size() > 0;
+#else
+    return false;
+#endif
+}
+
+namespace {
+std::optional<std::pair<int, int>> parseTagNums(const std::string& raw) {
+    std::string s = raw;
+    if (!s.empty() && (s[0] == 'r' || s[0] == 'R' || s[0] == 'v' || s[0] == 'V')) s.erase(s.begin());
+    const auto dot = s.find('.');
+    try {
+        if (dot == std::string::npos) {
+            if (s.empty() || s.find_first_not_of("0123456789") != std::string::npos) return std::nullopt;
+            return std::make_pair(std::stoi(s), 0);
+        }
+        const auto maj = s.substr(0, dot), min = s.substr(dot + 1);
+        if (maj.empty() || min.empty() || maj.find_first_not_of("0123456789") != std::string::npos ||
+            min.find_first_not_of("0123456789") != std::string::npos) return std::nullopt;
+        return std::make_pair(std::stoi(maj), std::stoi(min));
+    } catch (...) {
+        return std::nullopt;
+    }
+}
+}
+
+std::optional<int> compareClientTags(const std::string& a, const std::string& b) {
+    const auto pa = parseTagNums(a), pb = parseTagNums(b);
+    if (!pa || !pb) return std::nullopt;
+    if (pa->first != pb->first) return pa->first < pb->first ? -1 : 1;
+    if (pa->second != pb->second) return pa->second < pb->second ? -1 : 1;
+    return 0;
+}
+
+ClientUpdateInfo parseClientReleaseJson(const std::string& json,
+                                        const std::string& serverOrigin,
+                                        const std::string& currentVersion,
+                                        bool preferBranded) {
+    ClientUpdateInfo info;
+    Json root(cJSON_Parse(json.c_str()), cJSON_Delete);
+    if (!root || !cJSON_IsObject(root.get())) return info;
+    auto str = [&](const char* k) -> std::string {
+        const auto* it = cJSON_GetObjectItemCaseSensitive(root.get(), k);
+        return (it && cJSON_IsString(it)) ? it->valuestring : "";
+    };
+    auto flag = [&](const char* k) -> bool {
+        const auto* it = cJSON_GetObjectItemCaseSensitive(root.get(), k);
+        return it && cJSON_IsTrue(it);
+    };
+    info.tag = str("tag");
+    const bool bReady = flag("branded_local_ready");
+    const bool cReady = flag("local_ready");
+    if (preferBranded && bReady) {
+        info.assetName = str("branded_asset_name");
+        info.downloadUrl = str("bgft_branded_download_url");
+        if (info.downloadUrl.empty()) info.downloadUrl = str("branded_download_url");
+        info.ready = !info.downloadUrl.empty();
+    } else if (cReady) {
+        info.assetName = str("asset_name");
+        info.downloadUrl = str("bgft_download_url");
+        if (info.downloadUrl.empty()) info.downloadUrl = str("local_download_url");
+        info.ready = !info.downloadUrl.empty();
+    }
+    if (!info.downloadUrl.empty() && info.downloadUrl[0] == '/' && !serverOrigin.empty()) {
+        std::string orig = serverOrigin;
+        while (!orig.empty() && orig.back() == '/') orig.pop_back();
+        info.downloadUrl = orig + info.downloadUrl;
+    }
+    if (const auto cmp = compareClientTags(info.tag, currentVersion); cmp && *cmp > 0)
+        info.available = true;
+    return info;
+}
 }

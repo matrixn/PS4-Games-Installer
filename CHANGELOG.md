@@ -1,5 +1,11 @@
 # Changelog
 
+## r50.49
+
+- Add **Check for Playarr update** in **Settings → Accounts** (`CommandType::CheckUpdate`): checks `GET /api/v1/client/release` on the configured Playarr server, compares tags (`compareClientTags`), selects clean vs `*_branded.pkg` (`bgft_download_url` / `bgft_branded_download_url`), and queues the update `.pkg` directly via `libSceBgft` (Direct HTTP mode).
+- Add dual **clean + branded** build support (`Makefile` `DEFAULT_SERVER_URL`, `scripts/package.py --branded-url <url>`, and `PSGI_DEFAULT_SERVER_URL` first-boot seeding in `src/settings.cpp`).
+- Update `.github/workflows/release.yml` to build and publish **both** `PS4Game_installer-r*.pkg` (clean) and `PS4Game_installer-r*_branded.pkg` (hardcoded default URL via `vars.BRANDED_SERVER_URL` or `https://playarr.raduta.synology.me`) on every release tag.
+
 ## r50.48
 
 - Add throttled, non-blocking client error reporting (`buildClientErrorJson()` → `POST /api/v1/client/error`) triggered on critical errors logged in `App::log()` (max 1 report per 60s, ignores `POST failed` to prevent loops).

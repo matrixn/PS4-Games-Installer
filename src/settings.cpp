@@ -261,6 +261,16 @@ Settings loadSettings(const std::string& directory) {
     const std::string config = directory + "/config.json";
     if (access(config.c_str(), F_OK) == 0) return parseSettings(readFile(config));
     Settings settings;
+#ifdef PSGI_DEFAULT_SERVER_URL
+    {
+        std::string defUrl = PSGI_DEFAULT_SERVER_URL;
+        while (!defUrl.empty() && defUrl.back() == '/') defUrl.pop_back();
+        if (!defUrl.empty() && isHttpUrl(defUrl)) {
+            if (defUrl.find("/feeds/") == std::string::npos) defUrl += "/feeds/games";
+            settings.sources = {{"games", defUrl}};
+        }
+    }
+#endif
     saveSettings(directory, settings);
     return settings;
 }

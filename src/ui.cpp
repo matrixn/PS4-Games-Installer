@@ -262,7 +262,7 @@ std::vector<std::string> Ui::options() const {
 }
 std::vector<size_t> Ui::settingIndices() const {
     static const std::vector<std::vector<size_t>> groups{
-        {0,1,2,9,13,17}, {3,4,5,6,7,8,14,20,21,22,23}, {12,19,10,15,16}, {18,24}
+        {0,1,2,9,13,17}, {3,4,5,6,7,8,14,20,21,22,23}, {12,19,10,15,16}, {18,24,25}
     };
     return groups.at(settingsTab % groups.size());
 }
@@ -278,7 +278,8 @@ std::vector<std::string> Ui::settingRows() const {
         std::string("Notifications: ") + positions[static_cast<unsigned>(draft.notificationPosition)],
         draft.language == "ro" ? "Limba: Romana" : "Language: English",
         draft.debugMode ? "Debug mode: On" : "Debug mode: Off",
-        "Link Console / Account (/activate)"};
+        "Link Console / Account (/activate)",
+        "Check for Playarr update"};
     std::vector<std::string> rows;
     for (auto index : settingIndices()) rows.push_back(all.at(index));
     return rows;
@@ -634,6 +635,7 @@ void Ui::handle(Button b) {
             case 21: draft.language = draft.language == "ro" ? "en" : "ro"; settings.language = draft.language; break;
             case 22: draft.debugMode = !draft.debugMode; settings.debugMode = draft.debugMode; break;
             case 23: emit(CommandType::PairConsole); settingsNotice = "Contacting Playarr server..."; break;
+            case 24: emit(CommandType::CheckUpdate); settingsNotice = "Checking Playarr server for updates..."; break;
         }
         return;
     }
