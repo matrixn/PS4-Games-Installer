@@ -31,4 +31,7 @@ std::string buildConsoleSyncJson(const AccountState& state,
                                  const std::string& firmware,
                                  const std::string& appVersion,
                                  const std::vector<Entry>& installed);
+std::string buildClientErrorJson(const AccountState& state,
+                                 const std::string& title,
+                                 const std::string& message);
 }

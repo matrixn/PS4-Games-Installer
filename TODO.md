@@ -1,3 +1,5 @@
+- Verify r50.48 client error reporting emails on PS4 11.00 + GoldHEN with Playarr Server v0.2.48+.
+
 - Verify r50.47 console pairing (`/activate`), live installed game sync, and `/user/home/<uid>/savedata/<TITLE_ID>/` metadata detection on PS4 11.00 + GoldHEN with Playarr Server v0.2.42+.
 
 - Verify r50.46 persistent header queue progress bar, `R2` Trailer shortcut, and `GamePage` responsiveness on PS4 11.00 + GoldHEN.

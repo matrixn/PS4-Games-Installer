@@ -173,4 +173,18 @@ std::string buildConsoleSyncJson(const AccountState& state,
     cJSON_free(raw);
     return out;
 }
+
+std::string buildClientErrorJson(const AccountState& state,
+                                 const std::string& title,
+                                 const std::string& message) {
+    Json root(cJSON_CreateObject(), cJSON_Delete);
+    cJSON_AddStringToObject(root.get(), "device_id", state.deviceId.c_str());
+    cJSON_AddStringToObject(root.get(), "title", title.c_str());
+    cJSON_AddStringToObject(root.get(), "message", message.substr(0, 1024).c_str());
+    char* raw = cJSON_PrintUnformatted(root.get());
+    if (!raw) return "{}";
+    std::string out(raw);
+    cJSON_free(raw);
+    return out;
+}
 }

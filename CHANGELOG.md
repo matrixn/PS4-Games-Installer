@@ -1,5 +1,9 @@
 # Changelog
 
+## r50.48
+
+- Add throttled, non-blocking client error reporting (`buildClientErrorJson()` → `POST /api/v1/client/error`) triggered on critical errors logged in `App::log()` (max 1 report per 60s, ignores `POST failed` to prevent loops).
+
 ## r50.47
 
 - Add console identity and pairing state (`src/account.hpp`, `src/account.cpp`, stored at `/data/PS4-Game-Installer/account.json`).

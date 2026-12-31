@@ -185,12 +185,37 @@ App::App(const std::string& data, bool preview)
 }
 App::~App() { discovery.reset(); worker.reset(); monitor.reset(); }
 void App::log(const std::string& message) {
-    std::lock_guard<std::mutex> lock(logMutex);
-    std::string path = directory + "/app.log";
-    struct stat st{};
-    bool truncate = stat(path.c_str(), &st) == 0 && st.st_size > 256 * 1024;
-    FILE* file = std::fopen(path.c_str(), truncate ? "wb" : "ab");
-    if (file) { std::fprintf(file, "%s\n", message.c_str()); std::fclose(file); }
+    {
+        std::lock_guard<std::mutex> lock(logMutex);
+        std::string path = directory + "/app.log";
+        struct stat st{};
+        bool truncate = stat(path.c_str(), &st) == 0 && st.st_size > 256 * 1024;
+        FILE* file = std::fopen(path.c_str(), truncate ? "wb" : "ab");
+        if (file) { std::fprintf(file, "%s\n", message.c_str()); std::fclose(file); }
+    }
+    if (demo) return;
+    static std::mutex errMu;
+    static double lastSent = -1000.0;
+    const bool critical = message.find("failed") != std::string::npos ||
+                          message.find("error") != std::string::npos ||
+                          message.find("ERROR") != std::string::npos ||
+                          message.find("exception") != std::string::npos ||
+                          message.find("HTTP 5") != std::string::npos;
+    if (!critical || message.find("POST failed") != std::string::npos) return;
+    const auto nowSec = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    {
+        std::lock_guard<std::mutex> lk(errMu);
+        if (nowSec - lastSent < 60.0) return;
+        lastSent = nowSec;
+    }
+    const auto feedUrl = ui.settings.sources.empty() ? std::string() : ui.settings.sources[0].url;
+    const auto origin = serverOriginFromFeedUrl(feedUrl);
+    if (origin.empty()) return;
+    const auto acc = loadAccountState(directory);
+    const auto payload = buildClientErrorJson(acc, "Playarr PS4 Client Error", message);
+    std::thread([origin, token = acc.deviceToken, payload]() {
+        try { (void)httpPostJson(origin + "/api/v1/client/error", payload, token, 4096); } catch (...) {}
+    }).detach();
 }
 void App::savePosition() { if (!demo) saveViewState(directory, ui.captureView()); }
 void App::savePlayer(const PlayerData& next) {
