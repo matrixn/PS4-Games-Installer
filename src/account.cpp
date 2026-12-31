@@ -20,8 +20,8 @@ std::string generateDeviceId() {
     uint32_t v2 = static_cast<uint32_t>(getpid()) ^ (v1 * 2654435761u);
     int fd = open("/dev/urandom", O_RDONLY);
     if (fd >= 0) {
-        (void)read(fd, &v1, sizeof(v1));
-        (void)read(fd, &v2, sizeof(v2));
+        if (read(fd, &v1, sizeof(v1)) != static_cast<ssize_t>(sizeof(v1))) v1 ^= static_cast<uint32_t>(std::time(nullptr));
+        if (read(fd, &v2, sizeof(v2)) != static_cast<ssize_t>(sizeof(v2))) v2 ^= static_cast<uint32_t>(getpid());
         close(fd);
     }
     char buf[32];
@@ -29,10 +29,11 @@ std::string generateDeviceId() {
     return buf;
 }
 
+#ifndef PSGI_HOST
 std::string isoTime(time_t t) {
     struct tm buf{};
     if (!gmtime_r(&t, &buf)) return {};
-    char out[32];
+    char out[64];
     std::snprintf(out, sizeof(out), "%04d-%02d-%02dT%02d:%02d:%02dZ",
                   buf.tm_year + 1900, buf.tm_mon + 1, buf.tm_mday,
                   buf.tm_hour, buf.tm_min, buf.tm_sec);
@@ -46,6 +47,7 @@ uint64_t fnv1aUpdate(uint64_t h, const std::string& s) {
     }
     return h;
 }
+#endif
 }
 
 std::string serverOriginFromFeedUrl(const std::string& feedUrl) {

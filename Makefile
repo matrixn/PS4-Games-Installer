@@ -2,7 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := default
 IMAGE ?= ps4-games-installer:build
 export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT := 1
-.PHONY: default all image test check preview screenshots clean validate package package-internal assets deploy compile-commands
+.PHONY: default all image test test-core check preview screenshots clean validate package package-internal assets deploy compile-commands
 
 default: package
 
@@ -30,7 +30,7 @@ lsp-host:
 		'  CompilationDatabase: .cdb/ps4' > .clangd
 
 ifneq ($(PSGI_IN_CONTAINER),1)
-all package test check screenshots validate deploy:
+all package test test-core check screenshots validate deploy:
 	@test "$$(docker image inspect $(IMAGE) --format '{{index .Config.Labels "org.psgi.dockerfile"}}' 2>/dev/null)" = "$$(sha256sum Dockerfile | cut -d ' ' -f1)" || $(MAKE) image
 	docker run --rm --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/work" \
 	-e SDL_VIDEODRIVER=dummy -e PSGI_IN_CONTAINER=1 $(IMAGE) make $@ CONFIG="$(CONFIG)" DEFAULT_SERVER_URL="$(DEFAULT_SERVER_URL)" BRANDED_URL="$(BRANDED_URL)"
@@ -198,7 +198,7 @@ build/host/artwork-test: tests/artwork_test.cpp tests/sfo_fixture.hpp tests/fixt
 	g++ $(HOSTFLAGS) -Wno-unused-function -fsanitize=address,undefined -fno-omit-frame-pointer $$(pkg-config --cflags freetype2) $(filter %.cpp %.o,$^) -lcurl $$(pkg-config --libs freetype2) -o $@
 build/host/render-animation-test: tests/render_animation_test.cpp $(HOST_COMMON) $(addprefix src/,$(addsuffix .cpp,canvas artwork render http)) build/host/cJSON.o build/generated/revision.hpp $(HEADERS)
 	g++ $(HOSTFLAGS) -Wno-unused-function $$(pkg-config --cflags freetype2) $(filter %.cpp %.o,$^) -lcurl $$(pkg-config --libs freetype2) -o $@
-build/host/startup-test: tests/startup_fixtures.cpp $(HOST_COMMON) $(addprefix src/,$(addsuffix .cpp,canvas artwork render app discovery download demo main http)) build/host/cJSON.o build/generated/revision.hpp $(HEADERS)
+build/host/startup-test: tests/startup_fixtures.cpp $(HOST_COMMON) $(addprefix src/,$(addsuffix .cpp,canvas artwork render app discovery download demo main http video_player)) build/host/cJSON.o build/generated/revision.hpp $(HEADERS)
 	g++ $(HOSTFLAGS) -Wno-unused-function $$(pkg-config --cflags freetype2) $(filter %.cpp %.o,$^) -lcurl $$(pkg-config --libs freetype2) -o $@
 build/host/lifecycle-test: tests/lifecycle_test.cpp src/lifecycle.cpp $(HEADERS)
 	g++ $(HOSTFLAGS) -I/opt/libjbc -idirafter $(SDK)/include $(filter %.cpp,$^) -o $@
@@ -223,7 +223,7 @@ build/host/download-runner: tests/download_runner.cpp src/download.cpp src/http.
 	g++ $(HOSTFLAGS) $(filter %.cpp %.o,$^) -lcurl -o $@
 build/host/download-recovery-test: tests/download_recovery_test.cpp src/download.cpp src/catalog.cpp src/metadata.cpp src/settings.cpp build/host/cJSON.o $(HEADERS)
 	g++ $(HOSTFLAGS) $(filter %.cpp %.o,$^) -o $@
-build/host/app-test: tests/app_test.cpp $(filter-out build/host/common/storage.o,$(HOST_COMMON)) $(addprefix src/,$(addsuffix .cpp,app artwork download)) build/host/cJSON.o build/generated/revision.hpp $(HEADERS)
+build/host/app-test: tests/app_test.cpp $(filter-out build/host/common/storage.o,$(HOST_COMMON)) $(addprefix src/,$(addsuffix .cpp,app artwork download video_player)) build/host/cJSON.o build/generated/revision.hpp $(HEADERS)
 	g++ $(HOSTFLAGS) -Wno-unused-function $$(pkg-config --cflags freetype2) $(filter %.cpp %.o,$^) -o $@
 build/host/controller-test: tests/controller_test.cpp src/controller.cpp src/video.cpp $(HOST_COMMON) build/host/cJSON.o $(HEADERS)
 	g++ $(HOSTFLAGS) -idirafter $(SDK)/include $$(pkg-config --cflags freetype2 sdl2) $(filter %.cpp %.o,$^) $$(pkg-config --libs sdl2) -o $@
@@ -257,6 +257,24 @@ test: assets build/host/discovery-test build/host/archive-auth-test build/host/h
 	./build/host/controller-test
 	python3 tests/http_test.py ./build/host/catalog-check
 	python3 -m unittest discover -s tests -p '*_test.py'
+test-core: assets build/host/discovery-test build/host/archive-auth-test build/host/https-trust-test build/host/json-allocator-test build/host/browser-native-test build/host/catalog-test build/host/catalog-check build/host/model-test build/host/userdata-test build/host/filesystem-native-test build/host/thread-native-test build/host/http-native-test build/host/launch-native-test build/host/uninstall-native-test build/host/storage-native-test build/host/install-native-test build/host/download-recovery-test
+	./build/host/discovery-test
+	./build/host/archive-auth-test
+	./build/host/https-trust-test
+	./build/host/json-allocator-test
+	./build/host/browser-native-test
+	./build/host/catalog-test
+	./build/host/model-test
+	./build/host/userdata-test
+	./build/host/filesystem-native-test
+	./build/host/thread-native-test
+	./build/host/http-native-test
+	./build/host/launch-native-test
+	./build/host/uninstall-native-test
+	./build/host/storage-native-test
+	./build/host/install-native-test
+	./build/host/download-recovery-test
+	python3 tests/http_test.py ./build/host/catalog-check
 check: build/host/catalog-check
 	@test -n "$(CONFIG)" || { echo 'Use make check CONFIG=/work/config.json'; exit 1; }
 	./build/host/catalog-check "$(CONFIG)"

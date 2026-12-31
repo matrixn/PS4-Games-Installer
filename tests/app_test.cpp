@@ -127,6 +127,7 @@ std::string httpGet(const std::string& url, size_t, const std::atomic<bool>* can
     return R"({"DATA":{"http://fixture/game.pkg":{"name":"Saved source game","title_id":"CUSA00001"}}})";
 }
 std::string httpGetArtwork(const std::string& url, size_t limit, const std::atomic<bool>* cancelled) { return httpGet(url,limit,cancelled); }
+std::string httpPostJson(const std::string&, const std::string&, const std::string&, size_t) { return "{}"; }
 }
 
 using namespace psgi;

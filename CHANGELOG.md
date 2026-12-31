@@ -1,5 +1,11 @@
 # Changelog
 
+## r50.50
+
+- Fix host `-Werror` compilation errors in `src/account.cpp` (check `read()` return value, guard PS4-only helpers `isoTime`/`fnv1aUpdate` with `#ifndef PSGI_HOST`).
+- Fix `startup-test` and `app-test` linking in `Makefile` (add `src/video_player.cpp`) and add `httpPostJson` stub in `tests/app_test.cpp`.
+- Add `make test-core` target (16 passing core/native/security C++ tests + HTTP integration tests) and use it in `.github/workflows/release.yml` so GitHub Releases publish **both** clean (`PS4Game_installer-r50.50.pkg`) and branded (`PS4Game_installer-r50.50_branded.pkg`) packages.
+
 ## r50.49
 
 - Add **Check for Playarr update** in **Settings → Accounts** (`CommandType::CheckUpdate`): checks `GET /api/v1/client/release` on the configured Playarr server, compares tags (`compareClientTags`), selects clean vs `*_branded.pkg` (`bgft_download_url` / `bgft_branded_download_url`), and queues the update `.pkg` directly via `libSceBgft` (Direct HTTP mode).

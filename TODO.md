@@ -1,3 +1,5 @@
+- Update the 9 legacy host UI tests (`metadata-test`, `features-test`, `maintenance-test`, `browsing-test`, `ui-test`, `artwork-test`, `render-animation-test`, `app-test`, `controller-test`) and `tests/startup_test.py` (`sandbox-assets-hidden/icon.png`) to match the redesigned Playarr UI, then restore full `make test` in `.github/workflows/release.yml`.
+
 - Verify r50.49 `Check for Playarr update` BGFT in-place self-update of `PGIN00001` (clean + `*_branded.pkg` default URL seeding) on PS4 11.00 + GoldHEN with Playarr Server v0.2.57+.
 
 - Verify r50.48 client error reporting emails on PS4 11.00 + GoldHEN with Playarr Server v0.2.48+.
