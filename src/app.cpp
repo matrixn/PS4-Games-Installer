@@ -196,6 +196,13 @@ App::App(const std::string& data, bool preview)
             }
         }
     }
+    {
+        const auto acc = loadAccountState(directory);
+        ui.consoleLinked = !acc.deviceToken.empty();
+        ui.consoleLinkedEmail = acc.userEmail;
+        ui.consoleLinkedName = acc.userName;
+        ui.consolePairingCode = acc.pairingCode;
+    }
     log("Preparing cached library views");
     ui.rebuild();
     log("Startup library views ready");
@@ -716,6 +723,10 @@ void App::tick(double elapsed, Video& video) {
                     if (!acc.deviceToken.empty()) {
                         const auto body = buildConsoleSyncJson(acc, "11.00", PSGI_VERSION, ui.installed);
                         httpPostJson(origin + "/api/v1/console/sync", body, acc.deviceToken);
+                        ui.consoleLinked = true;
+                        ui.consoleLinkedEmail = acc.userEmail;
+                        ui.consoleLinkedName = acc.userName;
+                        ui.consolePairingCode.clear();
                         ui.settingsNotice = ui.status = "Linked to " + (acc.userEmail.empty() ? "account" : acc.userEmail) + " • Synced " + std::to_string(ui.installed.size()) + " games + save metadata";
                         break;
                     }
@@ -735,6 +746,10 @@ void App::tick(double elapsed, Video& video) {
                                 if (nm && cJSON_IsString(nm)) acc.userName = nm->valuestring;
                                 acc.pairingCode.clear();
                                 saveAccountState(directory, acc);
+                                ui.consoleLinked = !acc.deviceToken.empty();
+                                ui.consoleLinkedEmail = acc.userEmail;
+                                ui.consoleLinkedName = acc.userName;
+                                ui.consolePairingCode.clear();
                                 const auto body = buildConsoleSyncJson(acc, "11.00", PSGI_VERSION, ui.installed);
                                 httpPostJson(origin + "/api/v1/console/sync", body, acc.deviceToken);
                                 ui.settingsNotice = ui.status = "Paired with " + acc.userEmail + " • Synced " + std::to_string(ui.installed.size()) + " games!";
@@ -755,7 +770,25 @@ void App::tick(double elapsed, Video& video) {
                     acc.pairingCode = codeItem->valuestring;
                     acc.verificationUrl = verItem && cJSON_IsString(verItem) ? verItem->valuestring : (origin + "/activate");
                     saveAccountState(directory, acc);
+                    ui.consolePairingCode = acc.pairingCode;
                     ui.settingsNotice = ui.status = "Code: " + acc.pairingCode + " • Go to " + acc.verificationUrl + " then press X again to confirm";
+                    break;
+                }
+                case CommandType::UnlinkConsole: {
+                    auto acc = loadAccountState(directory);
+                    acc.deviceToken.clear();
+                    acc.userEmail.clear();
+                    acc.userName.clear();
+                    acc.pairingCode.clear();
+                    acc.pairingExpiresAt.clear();
+                    acc.verificationUrl.clear();
+                    saveAccountState(directory, acc);
+                    ui.consoleLinked = false;
+                    ui.consoleLinkedEmail.clear();
+                    ui.consoleLinkedName.clear();
+                    ui.consolePairingCode.clear();
+                    ui.settingsNotice = ui.status = "Console unlinked from account.";
+                    log("Console unlinked from Playarr account");
                     break;
                 }
                 case CommandType::ArchiveSignIn: {

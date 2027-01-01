@@ -513,6 +513,15 @@ void Ui::handle(Button b) {
         else if (b == Button::Cross || b == Button::Options) screen = Screen::Dashboard;
         return;
     }
+    if (screen == Screen::ConfirmUnlink) {
+        if (b == Button::Cross) {
+            emit(CommandType::UnlinkConsole);
+            screen = Screen::Settings;
+        } else if (b == Button::Circle) {
+            screen = Screen::Settings;
+        }
+        return;
+    }
     if (screen == Screen::Discard) {
         if (b == Button::Circle) { draft = settings; screen = Screen::Options; }
         else if (b == Button::Cross) screen = Screen::Settings;
@@ -574,6 +583,7 @@ void Ui::handle(Button b) {
         }
         if (screen == Screen::Splash) screen = Screen::ConfirmExit;
         else if (screen == Screen::Settings) { screen = Screen::Dashboard; sidebar = true; }
+        else if (screen == Screen::ConfirmUnlink) screen = Screen::Settings;
         else if (screen == Screen::GameStyle) screen = Screen::Settings;
         else if (screen == Screen::Sources) screen = Screen::Settings;
         else if (screen == Screen::Storage) screen = Screen::Settings;
@@ -632,8 +642,13 @@ void Ui::handle(Button b) {
         }
         const auto indices = settingIndices();
         moveMenuSelection(b, settingsIndex, indices.size());
-        if (b != Button::Cross && b != Button::Left && b != Button::Right) return;
         const auto selectedSetting = indices.at(settingsIndex);
+        if (selectedSetting == 24 && consoleLinked && b == Button::Square) {
+            emit(CommandType::PairConsole);
+            settingsNotice = "Syncing console with Playarr server...";
+            return;
+        }
+        if (b != Button::Cross && b != Button::Left && b != Button::Right) return;
         if (selectedSetting == 0) {
             if (b == Button::Cross) {
                 startDiscovery();
@@ -670,7 +685,14 @@ void Ui::handle(Button b) {
             case 20: draft.notificationPosition = static_cast<NotificationPosition>((static_cast<int>(draft.notificationPosition) + (b == Button::Left ? 5 : 1)) % 6); break;
             case 21: draft.language = draft.language == "ro" ? "en" : "ro"; settings.language = draft.language; break;
             case 22: draft.debugMode = !draft.debugMode; settings.debugMode = draft.debugMode; break;
-            case 23: emit(CommandType::PairConsole); settingsNotice = "Contacting Playarr server..."; break;
+            case 23:
+                if (consoleLinked) {
+                    screen = Screen::ConfirmUnlink;
+                } else {
+                    emit(CommandType::PairConsole);
+                    settingsNotice = "Contacting Playarr server...";
+                }
+                break;
             case 24: emit(CommandType::CheckUpdate); settingsNotice = "Checking GitHub for Playarr updates..."; break;
         }
         return;

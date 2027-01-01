@@ -1,5 +1,10 @@
 # Changelog
 
+## r50.66
+
+- Show live **`Linked`** status badge (green dot + linked email/account name) on **Settings → Account → Link Console / Account** when the console holds a pairing token (`src/ui.hpp`, `src/ui.cpp`, `src/render.cpp`, `src/app.cpp`).
+- Add **`Unlink`** action with confirmation modal (**`Screen::ConfirmUnlink`**, `X Confirm unlink` / `O Cancel`) that clears the local pairing token and account metadata via `CommandType::UnlinkConsole`, while keeping **`Square`** for manual sync when linked.
+
 ## r50.65
 
 - Fix pressing **`O`** inside the **Available → Filters & View** right-side drawer opening **Exit Playarr?**: `O` now closes the drawer cleanly first, then returns from sub-views to **Dashboard** Home / sidebar instead of prompting exit on a single tap.

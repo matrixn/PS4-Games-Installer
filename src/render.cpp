@@ -309,7 +309,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             if (focused) leftAccentBar(c, rx, ry, rowH, Accent);
 
             std::string title, desc, actionLabel, cycleValue, urlValue;
-            bool isToggle = false, toggleOn = false, isCycle = false, isUrl = false;
+            bool isToggle = false, toggleOn = false, isCycle = false, isUrl = false, isDangerAction = false;
             switch (sid) {
                 case 0:
                     title = "Search Local Network";
@@ -386,8 +386,19 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     isToggle = true; toggleOn = ui.draft.debugMode; break;
                 case 24:
                     title = "Link Console / Account";
-                    desc = "Generate a pairing code to connect this PS4 to your Playarr account via /activate.";
-                    actionLabel = "Link  >"; break;
+                    if (ui.consoleLinked) {
+                        const std::string who = !ui.consoleLinkedEmail.empty() ? ui.consoleLinkedEmail : (!ui.consoleLinkedName.empty() ? ui.consoleLinkedName : "Playarr account");
+                        desc = "Linked to " + who + ". Press X to unlink this PS4 (Square to sync now).";
+                        actionLabel = "Unlink  >";
+                        isDangerAction = true;
+                    } else if (!ui.consolePairingCode.empty()) {
+                        desc = "Pairing code: " + ui.consolePairingCode + " — open /activate, then press X again to confirm.";
+                        actionLabel = "Confirm  >";
+                    } else {
+                        desc = "Generate a pairing code to connect this PS4 to your Playarr account via /activate.";
+                        actionLabel = "Link  >";
+                    }
+                    break;
                 case 25:
                     title = "Check for Playarr Update";
                     desc = "Query GitHub Releases directly (with server fallback). Updates install automatically on restart.";
@@ -397,7 +408,15 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             }
 
             const int leftMaxW = isUrl ? 760 : 1220;
+            const int titleW = c.textWidth(title, 24);
             c.boldText(title, rx + 32, ry + 39, 24, focused ? White : 0xe2eefb, leftMaxW);
+            if (sid == 24 && ui.consoleLinked) {
+                const int badgeX = rx + 32 + titleW + 16;
+                const int badgeY = ry + 18;
+                c.rounded(badgeX, badgeY, 114, 28, 14, 0x0e3a2b, 245);
+                c.rounded(badgeX + 14, badgeY + 9, 10, 10, 5, 0x22c55e, 255);
+                c.text("Linked", badgeX + 32, badgeY + 20, 16, 0x86efac, 76);
+            }
             c.text(desc, rx + 32, ry + 69, 16, focused ? 0xc2d8ee : Muted, leftMaxW);
 
             const int rightEdge = rx + rw - 30;
@@ -426,7 +445,8 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             } else {
                 constexpr int bw = 184, bh = 46;
                 const int bx = rightEdge - bw, by = ry + 23;
-                c.rounded(bx, by, bw, bh, bh / 2, focused ? Blue : 0x122f4b, 245);
+                const uint32_t btnBg = isDangerAction ? (focused ? 0xb91c1c : 0x5c1a22) : (focused ? Blue : 0x122f4b);
+                c.rounded(bx, by, bw, bh, bh / 2, btnBg, 245);
                 const int lw = c.textWidth(actionLabel, 19);
                 c.text(actionLabel, bx + (bw - lw) / 2, by + 30, 19, White, bw - 28);
             }
@@ -434,12 +454,22 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
 
         // Bottom hint bar.
         c.rectangle(96, 962, 1728, 1, 0x638aad, 65);
-        hints(c, 96, 1020, {
-            {Button::L1, "Tabs"},
-            {Button::Cross, "Edit / Toggle"},
-            {Button::Left, "Change value"},
-            {Button::Circle, "Back"}
-        }, 21);
+        const bool onLinkedRow = ui.settingsTab == 3 && ui.consoleLinked && ui.settingsIndex < indices.size() && indices[ui.settingsIndex] == 24;
+        if (onLinkedRow) {
+            hints(c, 96, 1020, {
+                {Button::L1, "Tabs"},
+                {Button::Cross, "Unlink"},
+                {Button::Square, "Sync now"},
+                {Button::Circle, "Back"}
+            }, 21);
+        } else {
+            hints(c, 96, 1020, {
+                {Button::L1, "Tabs"},
+                {Button::Cross, "Edit / Toggle"},
+                {Button::Left, "Change value"},
+                {Button::Circle, "Back"}
+            }, 21);
+        }
         c.text("Changes save automatically", 1545, 1018, 19, Muted, 280);
         return;
     }
@@ -1421,6 +1451,14 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             c.text("Submitted PS4 installation tasks will continue.", 545, 502, 25, Muted, 830);
             c.text("An unfinished direct download will be cancelled.", 545, 549, 25, Muted, 830);
             hints(c, 545, 652, {{Button::Circle, "Confirm exit"}, {Button::Cross, "Stay"}}, 28); break;
+        case Screen::ConfirmUnlink: {
+            panel(c, 440, 320, 1040, 410, "Unlink console from account?");
+            const std::string who = !ui.consoleLinkedEmail.empty() ? ui.consoleLinkedEmail : (!ui.consoleLinkedName.empty() ? ui.consoleLinkedName : "your Playarr account");
+            c.text("Currently linked to: " + who, 490, 474, 25, White, 940);
+            c.text("This removes the local pairing token from this PS4.", 490, 526, 23, Muted, 940);
+            c.text("You can re-link anytime via Settings > Account.", 490, 566, 23, Muted, 940);
+            hints(c, 490, 656, {{Button::Cross, "Confirm unlink"}, {Button::Circle, "Cancel"}}, 27); break;
+        }
         case Screen::Discard:
             panel(c, 495, 334, 930, 380, "Discard unsaved settings?");
             c.text("Your saved configuration will be kept.", 545, 502, 26, Muted, 830);
