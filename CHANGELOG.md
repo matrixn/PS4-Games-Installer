@@ -1,5 +1,11 @@
 # Changelog
 
+## r50.58
+
+- Fix direct GitHub `Playarr.self` download TLS trust failure (`0x8095F00C` / `verify=0x00000020`) on `release-assets.githubusercontent.com`: load **both** Let's Encrypt compatibility intermediates (`YR1` and `YR2`) from `assets/letsencrypt-gen-y.pem` in `src/http.cpp` instead of only `letsEncryptCert.front()` (`YR1`).
+- Read `assets[].digest` (`sha256:...`) inline from GitHub Releases API JSON in `parseGitHubReleaseJson()` (`src/account.cpp`) to avoid an extra HTTPS download for `Playarr.self.sha256` (falling back to `.sha256` asset if missing).
+- Update **Settings → Accounts → Check for Playarr update** (`CommandType::CheckUpdate` in `src/app.cpp`) to check **GitHub Releases (`api.github.com`) directly first** (matching `Playarr-Loader`), falling back to Playarr Server (`/api/v1/client/release`) only if GitHub is unreachable.
+
 ## r50.57
 
 - Show `Auto-update: Playarr-Loader (Direct GitHub + SHA-256).` on the **About** screen to verify direct GitHub hot self-updates on PS4 11.00 + GoldHEN.

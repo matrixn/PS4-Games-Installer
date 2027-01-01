@@ -49,12 +49,14 @@ void writeCa(const std::string& value, const char* path = caPath) {
     assert(out); out << value; assert(out);
 }
 void checkCaLifetime() {
-    assert(retainedCaList && retainedCaList[0] && retainedCaList[1] && retainedCaList[2] && retainedCaList[3]);
-    assert(retainedCaList[0] != retainedCaList[1] && retainedCaList[1] != retainedCaList[2] && retainedCaList[2] != retainedCaList[3]);
+    assert(retainedCaList && retainedCaList[0] && retainedCaList[1] && retainedCaList[2] && retainedCaList[3] && retainedCaList[4]);
+    assert(retainedCaList[0] != retainedCaList[1] && retainedCaList[1] != retainedCaList[2] &&
+           retainedCaList[2] != retainedCaList[3] && retainedCaList[3] != retainedCaList[4]);
     assert(std::string(retainedCaList[0]->ptr, retainedCaList[0]->size) == letsEncryptOne);
-    assert(std::string(retainedCaList[1]->ptr, retainedCaList[1]->size) == intermediateCa);
-    assert(std::string(retainedCaList[2]->ptr, retainedCaList[2]->size) == caOne);
-    assert(std::string(retainedCaList[3]->ptr, retainedCaList[3]->size) == caTwo);
+    assert(std::string(retainedCaList[1]->ptr, retainedCaList[1]->size) == letsEncryptTwo);
+    assert(std::string(retainedCaList[2]->ptr, retainedCaList[2]->size) == intermediateCa);
+    assert(std::string(retainedCaList[3]->ptr, retainedCaList[3]->size) == caOne);
+    assert(std::string(retainedCaList[4]->ptr, retainedCaList[4]->size) == caTwo);
 }
 void reset(const char* mode) {
     assert(!tmpl && !conn && !req);
@@ -104,13 +106,15 @@ int32_t sceHttpTerm(int32_t id) {
 }
 int32_t sceHttpsLoadCert(int32_t id, int32_t count, void* list, void* client, void* key) {
     assert(id == 3 && initialized && !tmpl && !conn && !req);
-    assert(count == 4 && list && !client && !key);
+    assert(count == 5 && list && !client && !key);
     auto** certificates = static_cast<SslPem**>(list);
-    assert(certificates[0] != certificates[1] && certificates[1] != certificates[2] && certificates[2] != certificates[3]);
+    assert(certificates[0] != certificates[1] && certificates[1] != certificates[2] &&
+           certificates[2] != certificates[3] && certificates[3] != certificates[4]);
     assert(std::string(certificates[0]->ptr, certificates[0]->size) == letsEncryptOne);
-    assert(std::string(certificates[1]->ptr, certificates[1]->size) == intermediateCa);
-    assert(std::string(certificates[2]->ptr, certificates[2]->size) == caOne);
-    assert(std::string(certificates[3]->ptr, certificates[3]->size) == caTwo);
+    assert(std::string(certificates[1]->ptr, certificates[1]->size) == letsEncryptTwo);
+    assert(std::string(certificates[2]->ptr, certificates[2]->size) == intermediateCa);
+    assert(std::string(certificates[3]->ptr, certificates[3]->size) == caOne);
+    assert(std::string(certificates[4]->ptr, certificates[4]->size) == caTwo);
     ++caLoads;
     if (scenario == "ca-rejected") return int32_t(0x8095F00Au);
     retainedCaList = certificates;
@@ -282,7 +286,7 @@ int main() {
     writeCa(intermediateCa, intermediatePath);
     rejects([&] { psgi::prepareHttpTrust(); }, "Cannot open"); networkReleased();
     writeCa(letsEncryptOne, letsEncryptPath);
-    rejects([&] { psgi::prepareHttpTrust(); }, "Expected two or more Let's Encrypt"); networkReleased();
+    rejects([&] { psgi::prepareHttpTrust(); }, "Expected two Let's Encrypt"); networkReleased();
     writeCa(letsEncryptOne + letsEncryptTwo, letsEncryptPath);
     psgi::prepareHttpTrust(); std::remove(caPath); std::remove(intermediatePath); std::remove(letsEncryptPath);
     psgi::prepareHttpTrust();
@@ -476,7 +480,7 @@ int main() {
         }, "cdn.fixture (redirect 1)");
         assert(message.find("0x8095F00C") != std::string::npos);
         for (const char* detail : {"ssl=0x8095F00C", "verify=0x00000020", "errno=54",
-                                   "ca=4", "ca_load=0x00000000", "keepalive=1"})
+                                   "ca=5", "ca_load=0x00000000", "keepalive=1"})
             assert(message.find(detail) != std::string::npos);
         assert(sslErrorReads == 1 && errnoReads == 1 && aborted);
         assert(message.find("private") == std::string::npos && message.find("token") == std::string::npos &&
@@ -492,7 +496,7 @@ int main() {
         assert(message.find("ssl_query=0x80431001") != std::string::npos &&
                message.find("errno_query=0x80431002") != std::string::npos);
         assert(message.find("verify=") == std::string::npos && message.find("errno=") == std::string::npos);
-        assert(message.find("ca=4") != std::string::npos && message.find("ca_load=0x00000000") != std::string::npos);
+        assert(message.find("ca=5") != std::string::npos && message.find("ca_load=0x00000000") != std::string::npos);
         assert(message.find("private") == std::string::npos && message.find("secret") == std::string::npos);
         assert(sslErrorReads == 1 && errnoReads == 1 && aborted);
     }

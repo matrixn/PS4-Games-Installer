@@ -625,18 +625,36 @@ void App::tick(double elapsed, Video& video) {
                     break;
                 case CommandType::CheckUpdate: {
                     if (demo) throw std::runtime_error("Update checks run on PS4; desktop preview is disabled");
+                    // Check GitHub Releases directly first (matches Playarr-Loader).
+                    try {
+                        const auto ghReply = httpGet(kGitHubLatestReleaseApiUrl, 256 * 1024);
+                        const auto gh = parseGitHubReleaseJson(ghReply, PSGI_VERSION, isBrandedBuild());
+                        if (!gh.tag.empty()) {
+                            if (!gh.available) {
+                                ui.settingsNotice = ui.status = "Playarr " + std::string(PSGI_VERSION) + " is up to date (GitHub: " + gh.tag + ")";
+                            } else if (gh.selfReady) {
+                                ui.settingsNotice = ui.status = "Update " + gh.tag + " available on GitHub! Restart Playarr to auto-update.";
+                            } else {
+                                ui.settingsNotice = ui.status = "Update " + gh.tag + " found on GitHub (Playarr.self missing).";
+                            }
+                            log("GitHub update check: current=" + std::string(PSGI_VERSION) + " latest=" + gh.tag);
+                            break;
+                        }
+                    } catch (const std::exception& e) {
+                        log(std::string("GitHub update check failed, falling back to server: ") + e.what());
+                    }
                     const auto feedUrl = ui.settings.sources.empty() ? std::string() : ui.settings.sources[0].url;
                     const auto origin = serverOriginFromFeedUrl(feedUrl);
-                    if (origin.empty()) throw std::runtime_error("Set your Playarr server URL in Settings first");
+                    if (origin.empty()) throw std::runtime_error("GitHub unreachable and no Playarr server URL configured");
                     const auto reply = httpGet(origin + "/api/v1/client/release", 64 * 1024);
                     const auto info = parseClientReleaseJson(reply, origin, PSGI_VERSION, isBrandedBuild());
                     if (info.tag.empty()) throw std::runtime_error("Server did not return release info yet");
                     if (!info.available) {
-                        ui.settingsNotice = ui.status = "Playarr " + std::string(PSGI_VERSION) + " is up to date (latest: " + info.tag + ")";
+                        ui.settingsNotice = ui.status = "Playarr " + std::string(PSGI_VERSION) + " is up to date (server: " + info.tag + ")";
                         break;
                     }
                     if (!info.ready) {
-                        ui.settingsNotice = ui.status = "Update " + info.tag + " found on GitHub. Run Sync Latest Client PKG on server first.";
+                        ui.settingsNotice = ui.status = "Update " + info.tag + " found on server. Run Sync Latest Client PKG first.";
                         break;
                     }
                     if (!queueWritable) throw std::runtime_error("queue.json needs repair; cannot queue update");

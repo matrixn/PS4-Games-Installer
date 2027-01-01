@@ -635,7 +635,7 @@ void Ui::handle(Button b) {
             case 21: draft.language = draft.language == "ro" ? "en" : "ro"; settings.language = draft.language; break;
             case 22: draft.debugMode = !draft.debugMode; settings.debugMode = draft.debugMode; break;
             case 23: emit(CommandType::PairConsole); settingsNotice = "Contacting Playarr server..."; break;
-            case 24: emit(CommandType::CheckUpdate); settingsNotice = "Checking Playarr server for updates..."; break;
+            case 24: emit(CommandType::CheckUpdate); settingsNotice = "Checking GitHub for Playarr updates..."; break;
         }
         return;
     }

@@ -57,8 +57,9 @@ const std::vector<std::string>& trustedCertificates() {
         roots.insert(roots.begin(), std::move(goDaddyCert.front()));
 
         auto letsEncryptCert = psgi::parseTrustedCertificates(psgi::readFile(directory + "letsencrypt-gen-y.pem", 16 * 1024));
-        if (letsEncryptCert.size() != 2) throw std::runtime_error("Expected two or more Let's Encrypt compatibility certificates");
-        roots.insert(roots.begin(), std::move(letsEncryptCert.front()));
+        if (letsEncryptCert.size() != 2) throw std::runtime_error("Expected two Let's Encrypt compatibility certificates");
+        for (auto it = letsEncryptCert.rbegin(); it != letsEncryptCert.rend(); ++it)
+            roots.insert(roots.begin(), std::move(*it));
 
         certificates = std::make_unique<decltype(roots)>(roots);
     }

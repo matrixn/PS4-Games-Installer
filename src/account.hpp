@@ -6,12 +6,18 @@
 #include <vector>
 
 namespace psgi {
+constexpr const char* kGitHubLatestReleaseApiUrl = "https://api.github.com/repos/matrixn/PS4-Games-Installer/releases/latest";
+
 struct ClientUpdateInfo {
     std::string tag;
     std::string assetName;
     std::string downloadUrl;
+    std::string selfDownloadUrl;
+    std::string selfShaUrl;
+    std::string selfSha256;
     bool available = false;
     bool ready = false;
+    bool selfReady = false;
 };
 
 struct AccountState {
@@ -46,6 +52,9 @@ std::string buildClientErrorJson(const AccountState& state,
 std::optional<int> compareClientTags(const std::string& a, const std::string& b);
 ClientUpdateInfo parseClientReleaseJson(const std::string& json,
                                         const std::string& serverOrigin,
+                                        const std::string& currentVersion,
+                                        bool preferBranded);
+ClientUpdateInfo parseGitHubReleaseJson(const std::string& json,
                                         const std::string& currentVersion,
                                         bool preferBranded);
 bool isBrandedBuild();

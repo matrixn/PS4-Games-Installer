@@ -1,6 +1,7 @@
 #include "account.hpp"
 #include "json.hpp"
 #include "settings.hpp"
+#include "sha256.hpp"
 #include "sfo.hpp"
 #include "storage.hpp"
 #include <cstdio>
@@ -259,6 +260,56 @@ ClientUpdateInfo parseClientReleaseJson(const std::string& json,
         std::string orig = serverOrigin;
         while (!orig.empty() && orig.back() == '/') orig.pop_back();
         info.downloadUrl = orig + info.downloadUrl;
+    }
+    if (const auto cmp = compareClientTags(info.tag, currentVersion); cmp && *cmp > 0)
+        info.available = true;
+    return info;
+}
+
+ClientUpdateInfo parseGitHubReleaseJson(const std::string& json,
+                                        const std::string& currentVersion,
+                                        bool preferBranded) {
+    ClientUpdateInfo info;
+    Json root(cJSON_Parse(json.c_str()), cJSON_Delete);
+    if (!root || !cJSON_IsObject(root.get())) return info;
+    auto strObj = [](const cJSON* obj, const char* k) -> std::string {
+        const auto* it = cJSON_GetObjectItemCaseSensitive(obj, k);
+        return (it && cJSON_IsString(it)) ? it->valuestring : "";
+    };
+    info.tag = strObj(root.get(), "tag_name");
+    if (info.tag.empty()) return info;
+
+    std::string brandedName, brandedUrl, cleanName, cleanUrl;
+    const auto* assets = cJSON_GetObjectItemCaseSensitive(root.get(), "assets");
+    if (cJSON_IsArray(assets)) {
+        for (const auto* it = assets->child; it; it = it->next) {
+            const std::string name = strObj(it, "name");
+            const std::string dl = strObj(it, "browser_download_url");
+            if (name == "Playarr.self") {
+                info.selfDownloadUrl = dl;
+                info.selfReady = !dl.empty();
+                std::string digest = strObj(it, "digest");
+                if (digest.compare(0, 7, "sha256:") == 0) digest.erase(0, 7);
+                info.selfSha256 = parseSha256HexToken(digest);
+            } else if (name == "Playarr.self.sha256") {
+                info.selfShaUrl = dl;
+            } else if (name.size() > 4 && name.compare(name.size() - 4, 4, ".pkg") == 0) {
+                if (name.find("_branded.pkg") != std::string::npos) {
+                    brandedName = name; brandedUrl = dl;
+                } else {
+                    cleanName = name; cleanUrl = dl;
+                }
+            }
+        }
+    }
+    if (preferBranded && !brandedUrl.empty()) {
+        info.assetName = brandedName;
+        info.downloadUrl = brandedUrl;
+        info.ready = true;
+    } else if (!cleanUrl.empty()) {
+        info.assetName = cleanName;
+        info.downloadUrl = cleanUrl;
+        info.ready = true;
     }
     if (const auto cmp = compareClientTags(info.tag, currentVersion); cmp && *cmp > 0)
         info.available = true;

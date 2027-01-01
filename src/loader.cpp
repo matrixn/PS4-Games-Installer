@@ -24,7 +24,6 @@ using Json = std::unique_ptr<cJSON, decltype(&cJSON_Delete)>;
 
 constexpr const char* kBundledSelfApp0 = "/app0/Playarr.self";
 constexpr const char* kBundledVerPath = "/app0/assets/self-version.txt";
-constexpr const char* kGitHubApiLatest = "https://api.github.com/repos/matrixn/PS4-Games-Installer/releases/latest";
 constexpr size_t kMaxSelfBytes = 32u * 1024u * 1024u;
 constexpr size_t kMinSelfBytes = 16u * 1024u;
 
@@ -188,59 +187,49 @@ bool tryUpdateFromServer(const std::string& dir, const Settings& settings) {
 bool tryUpdateFromGitHub(const std::string& dir) {
     std::string relJson;
     try {
-        relJson = httpGet(kGitHubApiLatest, 256 * 1024);
+        relJson = httpGet(kGitHubLatestReleaseApiUrl, 256 * 1024);
     } catch (const std::exception& e) {
         loaderLog(dir, std::string("github api failed: ") + e.what());
         return false;
     }
-    Json root(cJSON_Parse(relJson.c_str()), cJSON_Delete);
-    if (!root || !cJSON_IsObject(root.get())) {
-        loaderLog(dir, "github api: invalid JSON");
+    const auto info = parseGitHubReleaseJson(relJson, PSGI_VERSION, false);
+    if (info.tag.empty()) {
+        loaderLog(dir, "github api: missing tag_name or invalid JSON");
         return false;
     }
-    auto strObj = [](const cJSON* obj, const char* k) -> std::string {
-        const auto* it = cJSON_GetObjectItemCaseSensitive(obj, k);
-        return (it && cJSON_IsString(it)) ? it->valuestring : "";
-    };
-    const std::string remoteTag = strObj(root.get(), "tag_name");
     const std::string curTag = trimSpace(readSmallText(dir + "/Playarr.self.tag"));
-    if (remoteTag.empty()) {
-        loaderLog(dir, "github api: missing tag_name");
-        return false;
-    }
-    if (const auto cmpBundled = compareClientTags(remoteTag, PSGI_VERSION); cmpBundled && *cmpBundled <= 0) {
-        loaderLog(dir, "github: up to date (remote " + remoteTag + " <= bundled " + PSGI_VERSION + ")");
+    if (!info.available) {
+        loaderLog(dir, "github: up to date (remote " + info.tag + " <= bundled " + PSGI_VERSION + ")");
         return true;
     }
     if (!curTag.empty() && curTag != "bundled") {
-        if (const auto cmpCur = compareClientTags(remoteTag, curTag); cmpCur && *cmpCur <= 0) {
-            loaderLog(dir, "github: up to date (remote " + remoteTag + " <= installed " + curTag + ")");
+        if (const auto cmpCur = compareClientTags(info.tag, curTag); cmpCur && *cmpCur <= 0) {
+            loaderLog(dir, "github: up to date (remote " + info.tag + " <= installed " + curTag + ")");
             return true;
         }
     }
-    std::string selfUrl, shaUrl;
-    const auto* assets = cJSON_GetObjectItemCaseSensitive(root.get(), "assets");
-    if (cJSON_IsArray(assets)) {
-        for (const auto* it = assets->child; it; it = it->next) {
-            const std::string name = strObj(it, "name");
-            const std::string dl = strObj(it, "browser_download_url");
-            if (name == "Playarr.self") selfUrl = dl;
-            else if (name == "Playarr.self.sha256") shaUrl = dl;
+    if (!info.selfReady) {
+        loaderLog(dir, "github: release " + info.tag + " missing Playarr.self");
+        return false;
+    }
+    std::string remoteSha = info.selfSha256;
+    if (remoteSha.empty()) {
+        if (info.selfShaUrl.empty()) {
+            loaderLog(dir, "github: release " + info.tag + " missing Playarr.self digest and Playarr.self.sha256");
+            return false;
         }
+        std::string shaBody;
+        try {
+            shaBody = httpGet(info.selfShaUrl, 4096);
+        } catch (const std::exception& e) {
+            loaderLog(dir, std::string("github sha download failed: ") + e.what());
+            return false;
+        }
+        remoteSha = parseSha256HexToken(shaBody);
+    } else {
+        loaderLog(dir, "github: using api digest for " + info.tag);
     }
-    if (selfUrl.empty() || shaUrl.empty()) {
-        loaderLog(dir, "github: release " + remoteTag + " missing Playarr.self or Playarr.self.sha256");
-        return false;
-    }
-    std::string shaBody;
-    try {
-        shaBody = httpGet(shaUrl, 4096);
-    } catch (const std::exception& e) {
-        loaderLog(dir, std::string("github sha download failed: ") + e.what());
-        return false;
-    }
-    const std::string remoteSha = parseSha256HexToken(shaBody);
-    return tryDownloadSelf(dir, selfUrl, remoteSha, remoteTag, "github");
+    return tryDownloadSelf(dir, info.selfDownloadUrl, remoteSha, info.tag, "github");
 }
 
 void ensureBundledFallback(const std::string& dir, const std::string& bundledVer, const std::string& bundledSelfBytes) {
