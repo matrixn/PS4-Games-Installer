@@ -1,5 +1,5 @@
 - [x] Verify **Playarr-Loader** (`sceSystemServiceLoadExec("/data/PS4-Game-Installer/Playarr.self", nullptr)`) boot on PS4 11.00 + GoldHEN (`r50.55` confirmed loading 23 installed games + 190 remote packages).
-- [ ] Verify r50.58 **direct GitHub** `Playarr.self` hot auto-update (`YR1` + `YR2` TLS trust on `release-assets.githubusercontent.com`, inline API `digest`, and GitHub-first `Check for Playarr update`) on PS4 11.00 + GoldHEN against a newer GitHub-only release (`r50.59+`).
+- [x] Verify r50.58 **direct GitHub** `Playarr.self` hot auto-update (`YR1` + `YR2` TLS trust on `release-assets.githubusercontent.com`, inline API `digest`, and GitHub-first `Check for Playarr update`) on PS4 11.00 + GoldHEN against GitHub-only release `r50.59` (`loader.log`: `github: updated Playarr.self (1888608 bytes, r50.59)`, SHA-256 `2cd96de74e5f...`).
 
 - Update the 9 legacy host UI tests (`metadata-test`, `features-test`, `maintenance-test`, `browsing-test`, `ui-test`, `artwork-test`, `render-animation-test`, `app-test`, `controller-test`) and `tests/startup_test.py` (`sandbox-assets-hidden/icon.png`) to match the redesigned Playarr UI, then restore full `make test` in `.github/workflows/release.yml`.
 
