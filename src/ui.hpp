@@ -68,6 +68,8 @@ public:
     size_t ratingIndex = 0, settingsTab = 0, gameTab = 0, gamePackageIndex = 0, gameStyleIndex = 0;
     Entry gameEntry;
     bool sidebar = false, loading = true, updatesOnly = false, serverFavoritesOnly = false;
+    bool filterDrawer = false;
+    size_t filterDrawerIndex = 0;
     bool homeDashboard = true, dashboardOnCategories = false;
     size_t dashboardCatIndex = 0, dashboardCatItem = 0;
     double bannerTimer = 0.0;
@@ -148,6 +150,8 @@ public:
     void finishEdit(const std::optional<std::string>& text);
     bool take(Command& command);
     std::vector<std::string> options() const;
+    std::vector<std::pair<std::string, std::string>> filterDrawerRows() const;
+    void resetAvailableFilters();
     std::vector<std::string> settingRows() const;
     std::vector<size_t> settingIndices() const;
     std::vector<std::string> archiveRows() const;

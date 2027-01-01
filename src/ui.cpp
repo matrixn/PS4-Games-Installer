@@ -260,9 +260,30 @@ std::vector<std::string> Ui::options() const {
         "Browse local categories", "Browse local tags", bulkMode ? "Organize selected games" : "Select multiple games",
         "Downloads", "Collections", "USB backup / restore", "Jump to letter", "About", "Exit"};
 }
+std::vector<std::pair<std::string, std::string>> Ui::filterDrawerRows() const {
+    return {
+        {"Genre", remoteGenre.empty() ? "All genres" : remoteGenre},
+        {"View", layoutName(settings.layout)},
+        {"Grouping", groupName(settings.grouping)},
+        {"Sort by", sortName(settings.sort)},
+        {"Order", settings.descending ? "Descending" : "Ascending"},
+        {"Not installed only", settings.notInstalledOnly ? "ON" : "OFF"},
+        {"Reset filters", "Default"},
+        {"More options", "Search, Queue..."}
+    };
+}
+void Ui::resetAvailableFilters() {
+    remoteGenre.clear();
+    settings.grouping = Grouping::None;
+    settings.sort = SortField::Name;
+    settings.descending = false;
+    settings.notInstalledOnly = false;
+    selected[static_cast<int>(library)] = 0;
+    quickSave();
+}
 std::vector<size_t> Ui::settingIndices() const {
     static const std::vector<std::vector<size_t>> groups{
-        {0,1,2,9,13,17}, {3,4,5,6,7,8,14,20,21,22,23}, {12,19,10,15,16}, {18,24,25}
+        {1,0,9,17,2,13}, {22,20,21,7,8,23}, {19,12,10,15,16}, {18,24,25}
     };
     return groups.at(settingsTab % groups.size());
 }
@@ -382,7 +403,7 @@ void Ui::handle(Button b) {
             if (b == Button::Cross) {
                 discovering = false;
                 draft.sources.at(0).url = discovered.at(discoveryIndex);
-                screen = Screen::Settings; settingsTab = 0; settingsIndex = 1;
+                screen = Screen::Settings; settingsTab = 0; settingsIndex = 0;
             }
         }
         return;
@@ -679,38 +700,94 @@ void Ui::handle(Button b) {
         }
         return;
     }
-    if (b == Button::Options) { menuIndex = 0; screen = Screen::Options; return; }
+    if (filterDrawer && screen == Screen::Dashboard) {
+        if (b == Button::Circle || b == Button::Options) { filterDrawer = false; return; }
+        if (b == Button::Square) { resetAvailableFilters(); return; }
+        const auto rows = filterDrawerRows();
+        moveMenuSelection(b, filterDrawerIndex, rows.size());
+        if (b != Button::Left && b != Button::Right && b != Button::Cross) return;
+        const int dir = (b == Button::Left) ? -1 : 1;
+        switch (filterDrawerIndex) {
+            case 0: {
+                const int n = static_cast<int>(genreNames.size()) + 1;
+                int cur = 0;
+                if (!remoteGenre.empty()) {
+                    for (size_t i = 0; i < genreNames.size(); ++i)
+                        if (genreNames[i] == remoteGenre) { cur = static_cast<int>(i) + 1; break; }
+                }
+                cur = (cur + dir + n) % n;
+                remoteGenre = cur == 0 ? "" : genreNames[static_cast<size_t>(cur - 1)];
+                selected[static_cast<int>(library)] = 0;
+                rebuild();
+                break;
+            }
+            case 1:
+                settings.layout = settings.layout == Layout::Tiles ? Layout::Summary : Layout::Tiles;
+                quickSave();
+                break;
+            case 2:
+                settings.grouping = static_cast<Grouping>((static_cast<int>(settings.grouping) + dir + 7) % 7);
+                selected[static_cast<int>(library)] = 0;
+                quickSave();
+                break;
+            case 3:
+                settings.sort = static_cast<SortField>((static_cast<int>(settings.sort) + dir + 5) % 5);
+                settings.descending = settings.sort != SortField::Name;
+                selected[static_cast<int>(library)] = 0;
+                quickSave();
+                break;
+            case 4:
+                settings.descending = !settings.descending;
+                selected[static_cast<int>(library)] = 0;
+                quickSave();
+                break;
+            case 5:
+                settings.notInstalledOnly = !settings.notInstalledOnly;
+                selected[static_cast<int>(library)] = 0;
+                quickSave();
+                break;
+            case 6:
+                if (b == Button::Cross) resetAvailableFilters();
+                break;
+            case 7:
+                if (b == Button::Cross) { filterDrawer = false; menuIndex = 0; screen = Screen::Options; }
+                break;
+        }
+        return;
+    }
+    if (b == Button::Options) {
+        if (screen == Screen::Dashboard && !homeDashboard && !sidebar && library == Library::Available && !updatesOnly && !serverFavoritesOnly) {
+            filterDrawer = true;
+            filterDrawerIndex = 0;
+            return;
+        }
+        menuIndex = 0; screen = Screen::Options; return;
+    }
     if (b == Button::L1 || b == Button::R1) {
-        homeDashboard = false;
+        homeDashboard = false; filterDrawer = false;
         library = library == Library::Installed ? Library::Available : Library::Installed; updatesOnly = false; serverFavoritesOnly = false; remoteGenre.clear(); sidebarIndex = int(library) + 1; rebuild(); return;
     }
     if (sidebar) {
-        if (b == Button::Left && (sidebarIndex == 2 || !remoteGenre.empty())) {
-            genresExpanded = false; remoteGenre.clear(); sidebarIndex = 2;
-        } else if (b == Button::Right && sidebarIndex == 2 && !genresExpanded && !genres().empty()) {
-            genresExpanded = true;
-        } else {
-            const auto rows=sidebarRows();
-            moveMenuSelection(b,sidebarIndex,rows.size());
-            if (b == Button::Cross && sidebarIndex == 2 && !genres().empty()) genresExpanded = true;
-            if (b == Button::Right || b == Button::Cross) sidebar = false;
-        }
-        const auto rows=sidebarRows(); sidebarIndex=std::min(sidebarIndex,rows.size()-1);
-        const auto row=rows[sidebarIndex];
+        const auto rows = sidebarRows();
+        moveMenuSelection(b, sidebarIndex, rows.size());
+        if (b == Button::Right || b == Button::Cross) sidebar = false;
+        sidebarIndex = std::min(sidebarIndex, rows.size() - 1);
+        const auto row = rows[sidebarIndex];
         if (row.kind == 4) {
             if (b == Button::Cross || b == Button::Right) {
-                draft = settings; settingsTab = settingsIndex = 0; settingsNotice.clear(); screen = Screen::Settings; sidebar = false;
+                draft = settings; settingsTab = settingsIndex = 0; settingsNotice.clear(); screen = Screen::Settings; sidebar = false; filterDrawer = false;
             }
             return;
         }
         if (row.kind == 5) {
-            homeDashboard = true; updatesOnly = false; serverFavoritesOnly = false; remoteGenre.clear();
+            homeDashboard = true; updatesOnly = false; serverFavoritesOnly = false; remoteGenre.clear(); filterDrawer = false;
             return;
         }
-        homeDashboard = false;
+        homeDashboard = false; filterDrawer = false;
         library = row.kind ? Library::Available : Library::Installed; updatesOnly = row.kind == 2;
-        serverFavoritesOnly = row.kind == 3; remoteGenre = row.genre;
-        selected[int(library)]=0; rebuild(); return;
+        serverFavoritesOnly = row.kind == 3;
+        if (row.kind != 1) remoteGenre.clear();
+        selected[int(library)] = 0; rebuild(); return;
     }
     if (auto* e = current()) {
         if (b == Button::Cross) {

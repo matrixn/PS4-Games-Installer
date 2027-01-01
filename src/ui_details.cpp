@@ -185,13 +185,11 @@ bool Ui::hasServerFavorites() const {
     });
 }
 std::vector<SidebarRow> Ui::sidebarRows() const {
-    const auto choices=genres();
     std::vector<SidebarRow> rows{
         {tr(settings.language,"Dashboard","Dashboard"),"",5},
         {tr(settings.language,"Installed","Installed"),"",0},
-        {tr(settings.language,"Available","Available")+(choices.empty() ? std::string() : genresExpanded ? " [-]" : " [+]"),"",1}
+        {tr(settings.language,"Available","Available"),"",1}
     };
-    if(genresExpanded)for(const auto& genre:choices)rows.push_back({trTaxonomy(settings.language,genre),genre,1});
     if(hasServerFavorites()) rows.push_back({tr(settings.language,"Server favorites","Server favorites"),"",3});
     rows.push_back({tr(settings.language,"Settings","Settings"),"",4});
     return rows;
@@ -199,7 +197,9 @@ std::vector<SidebarRow> Ui::sidebarRows() const {
 size_t Ui::activeSidebarIndex() const {
     const auto rows=sidebarRows();
     if (homeDashboard) return 0;
-    for(size_t i=0;i<rows.size();++i)if(rows[i].kind==(serverFavoritesOnly ? 3 : updatesOnly ? 2 : unsigned(library))&&rows[i].genre==(library==Library::Available&&!updatesOnly&&!serverFavoritesOnly ? remoteGenre : ""))return i;
+    for(size_t i=0;i<rows.size();++i)
+        if(rows[i].kind==(serverFavoritesOnly ? 3 : updatesOnly ? 2 : unsigned(library)))
+            return i;
     return size_t(library) + 1;
 }
 }

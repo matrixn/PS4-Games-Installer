@@ -54,7 +54,7 @@ void buttonIcon(Canvas& c, Button button, int x, int baseline, int width) {
             }
             break;
         default: {
-            const std::string label = button == Button::Options ? "OPTIONS" : button == Button::R2 ? "R2" : button == Button::L2 ? "L2 / R2" : "L1 / R1";
+            const std::string label = button == Button::Options ? "OPTIONS" : button == Button::R2 ? "R2" : button == Button::L2 ? "L2 / R2" : (button == Button::Left || button == Button::Right) ? "< / >" : "L1 / R1";
             c.text(label, x + (width - c.textWidth(label, 13)) / 2, top + 23, 13, White);
             break;
         }
@@ -250,6 +250,204 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         c.centered("Loading Playarr", 560, 48, White);
         for (int i = 0; i < 3; ++i) c.rounded(925 + i * 28, 608, 10, 10, 5, Accent,
             uint8_t(100 + 150 * (.5 + .5 * std::sin(time * 3 - i))));
+        return;
+    }
+    if (ui.screen == Screen::Settings) {
+        c.background(time, ui.draft.animations);
+        c.rectangle(0, 0, Canvas::Width, Canvas::Height, 0x051427, 115);
+
+        auto drawToggle = [&](int x, int y, bool on, bool focused) {
+            constexpr int tw = 74, th = 36;
+            c.text(on ? "ON" : "OFF", x - 52, y + 25, 16, on ? Accent : Muted, 46);
+            c.rounded(x, y, tw, th, th / 2, on ? Blue : 0x1a3149, 255);
+            if (on) c.rounded(x, y, tw, th, th / 2, Accent, 120);
+            c.strokeRounded(x, y, tw, th, th / 2, focused ? 2 : 1, on ? Accent : 0x4f6d88, focused ? 240 : 140);
+            const int knobX = on ? (x + tw - 31) : (x + 5);
+            c.rounded(knobX, y + 5, 26, 26, 13, on ? White : 0xb5cade, 255);
+        };
+
+        // Top header bar (full-screen, no sidebar).
+        c.imageRounded(*(playarrIcon ? playarrIcon : placeholder), 96, 44, 52, 52, 12, 255, true);
+        c.strokeRounded(94, 42, 56, 56, 14, 1, Accent, 130);
+        c.boldText("Settings", 168, 84, 38, White, 420);
+        c.rounded(366, 56, 92, 28, 14, 0x123250, 220);
+        c.strokeRounded(366, 56, 92, 28, 14, 1, Accent, 110);
+        c.text(PSGI_VERSION, 366 + (92 - c.textWidth(PSGI_VERSION, 15)) / 2, 76, 15, Accent, 84);
+
+        const std::string badgeText = ui.settingsNotice.empty() ? "Auto-saved" : ui.settingsNotice;
+        const int badgeW = std::min(720, c.textWidth(badgeText, 18) + 52);
+        const int badgeX = 1824 - badgeW;
+        c.rounded(badgeX, 50, badgeW, 40, 20, 0x0e2844, 230);
+        c.strokeRounded(badgeX, 50, badgeW, 40, 20, 1, Accent, ui.settingsNotice.empty() ? 95 : 190);
+        c.rounded(badgeX + 18, 65, 10, 10, 5, Accent, 255);
+        c.text(badgeText, badgeX + 38, 76, 18, ui.settingsNotice.empty() ? Muted : White, badgeW - 50);
+
+        // Modern horizontal category tabs (L1 / R1).
+        const char* tabTitles[] = {"Connection", "Display", "Storage", "Account"};
+        const char* tabSubs[]   = {"Server URL, scan & profiles", "Theme, language & popups", "Install mode & cleanup", "Pairing, Archive & updates"};
+        constexpr int tabGap = 18, tabStartX = 96, tabTotalW = 1728, tabCount = 4;
+        const int tabW = (tabTotalW - tabGap * (tabCount - 1)) / tabCount;
+        for (int i = 0; i < tabCount; ++i) {
+            const int tx = tabStartX + i * (tabW + tabGap);
+            const bool active = (static_cast<size_t>(i) == ui.settingsTab);
+            c.rounded(tx, 128, tabW, 74, 16, active ? 0x15395d : 0x0b2036, active ? 245 : 195);
+            c.strokeRounded(tx, 128, tabW, 74, 16, active ? 2 : 1, active ? Accent : 0xffffff, active ? 215 : 28);
+            if (active) c.rounded(tx + 24, 194, tabW - 48, 4, 2, Accent, 255);
+            c.boldText(tabTitles[i], tx + 24, 160, 23, active ? White : Muted, tabW - 48);
+            c.text(tabSubs[i], tx + 24, 186, 15, active ? Accent : 0x7698b5, tabW - 48);
+        }
+
+        // Full-width setting row cards with descriptions and inline controls.
+        const auto indices = ui.settingIndices();
+        const char* positions[] = {"Top right", "Top left", "Bottom right", "Bottom left", "Top center", "Bottom center"};
+        const int startY = 230, rowH = 92, rowGap = 14;
+        for (size_t i = 0; i < indices.size(); ++i) {
+            const auto sid = indices[i];
+            const bool focused = (i == ui.settingsIndex);
+            const int ry = startY + int(i) * (rowH + rowGap);
+            constexpr int rx = 96, rw = 1728;
+
+            c.rounded(rx, ry, rw, rowH, 16, focused ? 0x163a5f : 0x0c223a, focused ? 245 : 210);
+            c.strokeRounded(rx, ry, rw, rowH, 16, focused ? 2 : 1, focused ? Accent : 0xffffff, focused ? 225 : 22);
+            if (focused) c.rounded(rx + 2, ry + 18, 5, rowH - 36, 3, Accent, 255);
+
+            std::string title, desc, actionLabel, cycleValue, urlValue;
+            bool isToggle = false, toggleOn = false, isCycle = false, isUrl = false;
+            switch (sid) {
+                case 0:
+                    title = "Search Local Network";
+                    desc = "Automatically scan your LAN for running Playarr servers on ports 3000, 8080, 8081, 8090, 8091.";
+                    actionLabel = "Scan  >"; break;
+                case 1:
+                    title = "Games JSON URL";
+                    desc = "Direct address to your Playarr catalog feed. Press X to open the virtual keyboard and edit.";
+                    isUrl = true;
+                    urlValue = ui.draft.sources.empty() ? "" : ui.draft.sources[0].url; break;
+                case 2:
+                    title = "Additional Catalog Sources";
+                    desc = "Add or remove extra HTTP/HTTPS package feeds (updates, DLC, homebrew, or secondary servers).";
+                    actionLabel = "Manage  >"; break;
+                case 7:
+                    title = "Background Animation";
+                    desc = "Enable smooth animated floating bokeh background and subtle transitions across screens.";
+                    isToggle = true; toggleOn = ui.draft.animations; break;
+                case 8:
+                    title = "Refresh on Startup";
+                    desc = "Automatically fetch the latest game list from your Playarr server every time the app opens.";
+                    isToggle = true; toggleOn = ui.draft.refreshOnStart; break;
+                case 9:
+                    title = "Test Connection";
+                    desc = "Verify network reachability, HTTPS certificates, and catalog JSON parsing for the active server.";
+                    actionLabel = "Test  >"; break;
+                case 10:
+                    title = "Clear Artwork Cache";
+                    desc = "Remove cached covers and screenshots from disk so fresh artwork downloads on next browse.";
+                    actionLabel = "Clear  >"; break;
+                case 12:
+                    title = "Installation Destination";
+                    desc = "Choose between PS4 internal storage and Extended Storage (USB) for new game installs.";
+                    actionLabel = "Choose  >"; break;
+                case 13:
+                    title = "Connection Setup Helper";
+                    desc = "Guided diagnostics to inspect feed structure, headers, and common server configuration issues.";
+                    actionLabel = "Open  >"; break;
+                case 15:
+                    title = "Storage Cleanup";
+                    desc = "Inspect staging files, artwork cache size, and remove unused temporary download leftovers.";
+                    actionLabel = "Scan  >"; break;
+                case 16:
+                    title = "Export Diagnostics to USB";
+                    desc = "Save logs and system status snapshots to a connected USB drive for troubleshooting.";
+                    actionLabel = "Export  >"; break;
+                case 17:
+                    title = "Server Profiles";
+                    desc = "Switch between multiple saved Playarr servers without retyping your feed URLs.";
+                    actionLabel = "Manage  >"; break;
+                case 18:
+                    title = "Archive.org Account";
+                    desc = "Sign in to access restricted or authenticated packages hosted on Internet Archive.";
+                    actionLabel = "Open  >"; break;
+                case 19:
+                    title = "Installation Mode";
+                    desc = "Choose Direct Network Install (BGFT), Local Staging, or Automatic selection per protocol.";
+                    isCycle = true; cycleValue = installModeName(ui.draft.installMode); break;
+                case 20:
+                    title = "Game Page Style";
+                    desc = "Pick your preferred layout (Aurora Cinema, Horizon Showcase, Editorial Minimalist, or OLED Glow).";
+                    actionLabel = "Preview  >"; break;
+                case 21:
+                    title = "Notification Position";
+                    desc = "Choose where status and auto-update toast popups appear on screen.";
+                    isCycle = true; cycleValue = positions[static_cast<unsigned>(ui.draft.notificationPosition)]; break;
+                case 22:
+                    title = "Language";
+                    desc = "Switch the Playarr interface language between English and Romanian.";
+                    isCycle = true; cycleValue = ui.draft.language == "ro" ? "Romana" : "English"; break;
+                case 23:
+                    title = "Debug Mode";
+                    desc = "Show extra diagnostic output and verbose logging for troubleshooting playback and network.";
+                    isToggle = true; toggleOn = ui.draft.debugMode; break;
+                case 24:
+                    title = "Link Console / Account";
+                    desc = "Generate a pairing code to connect this PS4 to your Playarr account via /activate.";
+                    actionLabel = "Link  >"; break;
+                case 25:
+                    title = "Check for Playarr Update";
+                    desc = "Query GitHub Releases directly (with server fallback). Updates install automatically on restart.";
+                    actionLabel = "Check  >"; break;
+                default:
+                    title = "Setting"; desc = ""; break;
+            }
+
+            const int leftMaxW = isUrl ? 760 : 1220;
+            c.boldText(title, rx + 32, ry + 39, 24, focused ? White : 0xe2eefb, leftMaxW);
+            c.text(desc, rx + 32, ry + 69, 16, focused ? 0xc2d8ee : Muted, leftMaxW);
+
+            const int rightEdge = rx + rw - 30;
+            if (isToggle) {
+                drawToggle(rightEdge - 74, ry + 28, toggleOn, focused);
+            } else if (isCycle) {
+                constexpr int pw = 290, ph = 46;
+                const int px = rightEdge - pw, py = ry + 23;
+                c.rounded(px, py, pw, ph, ph / 2, focused ? 0x0e2c4a : 0x091c30, 245);
+                c.strokeRounded(px, py, pw, ph, ph / 2, focused ? 2 : 1, focused ? Accent : 0x456582, focused ? 225 : 130);
+                c.text("<", px + 18, py + 31, 22, focused ? Accent : Muted);
+                c.text(">", px + pw - 30, py + 31, 22, focused ? Accent : Muted);
+                const int vw = c.textWidth(cycleValue, 20);
+                c.text(cycleValue, px + (pw - vw) / 2, py + 30, 20, White, pw - 74);
+            } else if (isUrl) {
+                constexpr int editW = 104, boxGap = 12, boxW = 660, boxH = 48;
+                const int editX = rightEdge - editW;
+                const int boxX = editX - boxGap - boxW;
+                const int boxY = ry + 22;
+                c.rounded(boxX, boxY, boxW, boxH, 12, 0x061729, 245);
+                c.strokeRounded(boxX, boxY, boxW, boxH, 12, focused ? 2 : 1, focused ? Accent : 0x3b5b78, focused ? 220 : 120);
+                const std::string shown = urlValue.empty() ? "Not set — press X to enter URL" : urlValue;
+                c.text(shown, boxX + 18, boxY + 31, 18, urlValue.empty() ? Muted : White, boxW - 36);
+
+                c.rounded(editX, boxY, editW, boxH, 12, focused ? Blue : 0x163450, 255);
+                c.strokeRounded(editX, boxY, editW, boxH, 12, 1, Accent, focused ? 240 : 120);
+                const int ew = c.textWidth("Edit", 19);
+                c.text("Edit", editX + (editW - ew) / 2, boxY + 31, 19, White);
+            } else {
+                constexpr int bw = 184, bh = 46;
+                const int bx = rightEdge - bw, by = ry + 23;
+                c.rounded(bx, by, bw, bh, bh / 2, focused ? Blue : 0x122f4b, 245);
+                c.strokeRounded(bx, by, bw, bh, bh / 2, focused ? 2 : 1, focused ? Accent : 0x456582, focused ? 235 : 125);
+                const int lw = c.textWidth(actionLabel, 19);
+                c.text(actionLabel, bx + (bw - lw) / 2, by + 30, 19, White, bw - 28);
+            }
+        }
+
+        // Bottom hint bar.
+        c.rectangle(96, 962, 1728, 1, 0x638aad, 65);
+        hints(c, 96, 1020, {
+            {Button::L1, "Tabs"},
+            {Button::Cross, "Edit / Toggle"},
+            {Button::Left, "Change value"},
+            {Button::Circle, "Back"}
+        }, 21);
+        c.text("Changes save automatically", 1545, 1018, 19, Muted, 280);
         return;
     }
     if (ui.screen == Screen::GamePage) {
@@ -673,8 +871,25 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         c.text(sidebarRows[i].name,genre ? 94 : 78,y,genre ? 22 : 27,focus ? White : Muted,genre ? 197 : 220);
     }
     scrollIndicator(c,sidebarRows.size(),sidebarStart,9,311,230,525);
+    const bool onAvailableList = !ui.homeDashboard && ui.library == Library::Available && !ui.updatesOnly && !ui.serverFavoritesOnly;
     c.text(ui.homeDashboard ? tr(ui.settings.language, "Dashboard", "Dashboard") : ui.library == Library::Installed ? tr(ui.settings.language, "Installed games", "Installed games") : ui.updatesOnly ? tr(ui.settings.language, "Updates / DLC", "Updates / DLC") : ui.serverFavoritesOnly ? tr(ui.settings.language, "Server favorites", "Server favorites") : tr(ui.settings.language, "Available games", "Available games"), 368, 206, 32, White);
-    c.text(ui.homeDashboard ? tr(ui.settings.language, "Featured & Top Genres", "Featured & Top Genres") : ui.filterDescription(), 750, 205, 20, Accent, 850);
+    if (onAvailableList) {
+        auto chip = [&](int x, const std::string& label, bool active) -> int {
+            const int cw = c.textWidth(label, 16) + 28;
+            c.rounded(x, 178, cw, 34, 17, active ? 0x123e60 : 0x0d253d, 235);
+            c.strokeRounded(x, 178, cw, 34, 17, 1, active ? Accent : 0x456582, active ? 225 : 120);
+            c.text(label, x + 14, 201, 16, active ? Accent : Muted, cw - 20);
+            return x + cw + 10;
+        };
+        int cx = 668;
+        cx = chip(cx, "Genre: " + (ui.remoteGenre.empty() ? "All" : ui.remoteGenre), !ui.remoteGenre.empty());
+        cx = chip(cx, "Sort: " + sortName(ui.settings.sort) + (ui.settings.descending ? " v" : " ^"), ui.settings.sort != SortField::Name || ui.settings.descending);
+        cx = chip(cx, ui.settings.notInstalledOnly ? "Not installed" : "All pkgs", ui.settings.notInstalledOnly);
+        cx = chip(cx, layoutName(ui.settings.layout), ui.settings.layout != Layout::Tiles);
+        if (cx < 1460) (void)chip(cx, "Options: Filters", true);
+    } else {
+        c.text(ui.homeDashboard ? tr(ui.settings.language, "Featured & Top Genres", "Featured & Top Genres") : ui.filterDescription(), 750, 205, 20, Accent, 850);
+    }
     c.text(ui.homeDashboard ? std::to_string(ui.available.size()) + " pkgs" : std::to_string(ui.shownGames()) + (ui.shownGames() == 1 ? " title" : " titles"), 1640, 204, 23, Muted, 220);
     if (ui.bulkMode) c.text("SELECTING: " + std::to_string(ui.markedTitles.size()) + " games", 75, 665, 21, Accent, 250);
 
@@ -878,8 +1093,60 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
     c.rectangle(54, 964, 1812, 1, 0x638aad, 65);
     c.text(ui.librarySummary(), 70, 1000, 22, White, 620);
     hints(c, 70, 1045, {{Button::Cross, ui.bulkMode ? "Mark game" : "Open"},
-        {Button::Square, ui.sidebar ? "Jump to letter" : "Details"}, {Button::Triangle, "Actions"}, {Button::Options, "Actions"},
+        {Button::Square, ui.sidebar ? "Jump to letter" : "Details"}, {Button::Triangle, "Actions"},
+        {Button::Options, onAvailableList ? "Filters" : "Actions"},
         {Button::Circle, ui.bulkMode ? "End selection" : "Back / Exit"}, {Button::L1, "Library"}, {Button::L2, "Page"}}, 22);
+
+    if (ui.filterDrawer && ui.screen == Screen::Dashboard) {
+        c.rectangle(0, 0, 1360, 1080, 0x020a14, 155);
+        c.rounded(1352, 0, 568, 1080, 0, 0x0a1e33, 248);
+        c.rectangle(1352, 0, 2, 1080, Accent, 190);
+        c.boldText("Filters & View", 1392, 86, 34, White, 480);
+        const std::string cnt = std::to_string(ui.shownGames()) + (ui.shownGames() == 1 ? " game matches" : " games match");
+        c.text(cnt, 1392, 122, 19, Accent, 480);
+        c.rectangle(1392, 148, 488, 1, 0x638aad, 80);
+
+        const auto rows = ui.filterDrawerRows();
+        for (size_t i = 0; i < rows.size(); ++i) {
+            const int ry = 178 + int(i) * 82;
+            const bool focused = (i == ui.filterDrawerIndex);
+            c.rounded(1388, ry, 496, 68, 14, focused ? 0x163a5f : 0x102842, focused ? 248 : 210);
+            c.strokeRounded(1388, ry, 496, 68, 14, focused ? 2 : 1, focused ? Accent : 0xffffff, focused ? 225 : 22);
+            if (focused) c.rounded(1390, ry + 14, 4, 40, 2, Accent, 255);
+            c.text(rows[i].first, 1412, ry + 41, 21, focused ? White : 0xd0e2f5, 210);
+            if (i == 5) {
+                const bool on = ui.settings.notInstalledOnly;
+                const int sx = 1786, sy = ry + 17;
+                c.text(on ? "ON" : "OFF", sx - 44, sy + 23, 15, on ? Accent : Muted, 40);
+                c.rounded(sx, sy, 68, 34, 17, on ? Blue : 0x1a3149, 255);
+                if (on) c.rounded(sx, sy, 68, 34, 17, Accent, 120);
+                c.strokeRounded(sx, sy, 68, 34, 17, 1, on ? Accent : 0x4f6d88, 180);
+                c.rounded(on ? sx + 38 : sx + 4, sy + 4, 26, 26, 13, on ? White : 0xb5cade, 255);
+            } else if (i == 6 || i == 7) {
+                const std::string tag = i == 6 ? "Reset" : "Open >";
+                const int tw = c.textWidth(tag, 17) + 30;
+                const int tx = 1864 - tw;
+                c.rounded(tx, ry + 16, tw, 36, 18, focused ? Blue : 0x163450, 240);
+                c.strokeRounded(tx, ry + 16, tw, 36, 18, 1, Accent, focused ? 225 : 100);
+                c.text(tag, tx + 15, ry + 40, 17, White, tw - 20);
+            } else {
+                const std::string val = rows[i].second;
+                constexpr int pw = 236;
+                const int px = 1864 - pw, py = ry + 15;
+                c.rounded(px, py, pw, 38, 19, 0x091c30, 245);
+                c.strokeRounded(px, py, pw, 38, 19, 1, focused ? Accent : 0x456582, focused ? 210 : 120);
+                c.text("<", px + 14, py + 26, 19, focused ? Accent : Muted);
+                c.text(">", px + pw - 24, py + 26, 19, focused ? Accent : Muted);
+                const int vw = c.textWidth(val, 17);
+                c.text(val, px + (pw - vw) / 2, py + 25, 17, White, pw - 58);
+            }
+        }
+
+        c.rectangle(1392, 932, 488, 1, 0x638aad, 80);
+        c.text("Left / Right  Change  •  Square  Reset", 1392, 976, 18, Muted, 488);
+        hints(c, 1392, 1028, {{Button::Cross, "Select"}, {Button::Circle, "Close"}}, 20);
+        return;
+    }
 
     if (featureDialog(c, ui)) return;
     switch (ui.screen) {

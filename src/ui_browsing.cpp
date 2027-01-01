@@ -168,7 +168,7 @@ bool Ui::handleBrowsing(Button b) {
             if (b==Button::Square) beginEdit(EditKind::RenameProfile,profileIndex,draft.profiles[profileIndex].name);
             if (b==Button::Options) screen=Screen::ConfirmDeleteProfile;
             if (b==Button::Cross) {
-                try { useServerProfile(draft,profileIndex); screen=Screen::Settings; settingsTab=0; settingsIndex=5; settingsNotice="Saving selected profile..."; }
+                try { useServerProfile(draft,profileIndex); screen=Screen::Settings; settingsTab=0; settingsIndex=3; settingsNotice="Saving selected profile..."; }
                 catch (const std::exception& e) { browseNotice=e.what(); }
             }
         }

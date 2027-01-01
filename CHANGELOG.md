@@ -1,5 +1,11 @@
 # Changelog
 
+## r50.63
+
+- Remove the expandable genre list (`[+] / [-]`) under **Available** in the sidebar for cleaner navigation (`Dashboard`, `Installed`, `Available`, `Server favorites`, `Settings`).
+- Move **Available** display & filter controls (`Genre`, `View`, `Grouping`, `Sort by`, `Order`, `Not installed only`) out of **Settings → Display** into a compact top chip bar on the **Available** screen and a slide-in right-side filter drawer toggled with **`Options`** (`Square` resets, `More options` opens the global menu).
+- Redesign **Settings** as a full-screen 1920×1080 page (no sidebar) with 4 modern horizontal tabs (`Connection`, `Display`, `Storage`, `Account`), rounded setting cards with muted descriptions below each title, visual sliding **ON/OFF** toggle switches, cycle pills (`< Value >`), inline **Games JSON URL** input field (`X` opens the virtual keyboard directly), action pills, and fixed `< / >` controller hint badges.
+
 ## r50.62
 
 - Redesign the **Playarr-Loader** startup & update progress screen (`src/loader.cpp`) to match the main Playarr UI: reuses `Canvas` (`src/canvas.cpp`, FreeType `assets/font.ttf`, anti-aliased SDF rounded glass card, ocean-blue bokeh backdrop, bundled `assets/icon.png` in a glowing rounded frame, pill-shaped progress bar, MB transfer progress, and subtle launcher footer).
