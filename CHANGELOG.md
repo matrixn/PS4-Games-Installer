@@ -1,5 +1,13 @@
 # Changelog
 
+## r50.67
+
+- Add a dedicated **`Screen::PairConsole`** glass modal when linking the PS4 to a Playarr account (`src/ui.hpp`, `src/ui.cpp`, `src/render.cpp`, `src/app.cpp`):
+  - Giant centered pairing code display (`86px` bold) with subtle left accent bar and status pill (`Waiting`, `Expired`, `Generating...`).
+  - Live expiry countdown progress bar (`Expires in MM:SS`, turning amber under 60s), exact `verification_url` from `/api/v1/device/code`, and numbered 3-step instructions.
+  - Smooth animated shimmer loader during code generation and automatic regeneration countdown after expiry (`4s` visual loader).
+  - Clean controller actions: **`X` Check / Confirm** (auto-closes modal & syncs once paired), **`Square` New code**, **`O` Back**.
+
 ## r50.66
 
 - Show live **`Linked`** status badge (green dot + linked email/account name) on **Settings → Account → Link Console / Account** when the console holds a pairing token (`src/ui.hpp`, `src/ui.cpp`, `src/render.cpp`, `src/app.cpp`).

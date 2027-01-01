@@ -1459,6 +1459,107 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             c.text("You can re-link anytime via Settings > Account.", 490, 566, 23, Muted, 940);
             hints(c, 490, 656, {{Button::Cross, "Confirm unlink"}, {Button::Circle, "Cancel"}}, 27); break;
         }
+        case Screen::PairConsole: {
+            const int64_t nowSec = std::chrono::duration_cast<std::chrono::seconds>(
+                std::chrono::system_clock::now().time_since_epoch()).count();
+            const bool hasExp = ui.consolePairingExpiresAt > 0;
+            const int64_t remaining = hasExp ? (ui.consolePairingExpiresAt - nowSec) : 0;
+            const bool expired = !ui.consolePairingBusy && !ui.consolePairingCode.empty() && hasExp && remaining <= 0;
+            const int64_t totalSec = std::max<int64_t>(30, ui.consolePairingTotalSec);
+
+            constexpr int mx = 360, my = 170, mw = 1200, mh = 740;
+            c.rectangle(0, 0, Canvas::Width, Canvas::Height, 0x020b17, 185);
+            c.rounded(mx + 6, my + 12, mw, mh, 24, 0x00040d, 105);
+            c.rounded(mx, my, mw, mh, 24, 0x0c2138, 250);
+            leftAccentBar(c, mx, my + 24, mh - 48, expired ? 0xf59e0b : Accent);
+
+            // Header + live status pill
+            c.boldText("Link Console to Playarr", mx + 54, my + 74, 38, White, 820);
+            c.text("Connect this PS4 to your account to sync installed games and save backups.", mx + 54, my + 112, 20, Muted, 960);
+
+            const std::string pillText = ui.consolePairingBusy ? "Generating..." : (expired ? "Expired" : "Waiting");
+            const uint32_t pillBg = ui.consolePairingBusy ? 0x103152 : (expired ? 0x45220b : 0x0e3a2b);
+            const uint32_t pillDot = ui.consolePairingBusy ? Accent : (expired ? 0xf59e0b : 0x22c55e);
+            const uint32_t pillFg = ui.consolePairingBusy ? 0xbae6fd : (expired ? 0xfde68a : 0x86efac);
+            const int pw = 180, px = mx + mw - 54 - pw, py = my + 48;
+            c.rounded(px, py, pw, 38, 19, pillBg, 245);
+            c.rounded(px + 18, py + 14, 10, 10, 5, pillDot, 255);
+            c.text(pillText, px + 38, py + 26, 17, pillFg, pw - 48);
+
+            // Giant pairing code glass card
+            constexpr int cx = mx + 54, cy = my + 150, cw = mw - 108, ch = 190;
+            c.rounded(cx, cy, cw, ch, 18, 0x061729, 250);
+            leftAccentBar(c, cx, cy, ch, expired ? 0xf59e0b : Accent);
+
+            if (ui.consolePairingBusy || ui.consolePairingCode.empty()) {
+                c.boldText("Generating pairing code...", cx + (cw - c.textWidth("Generating pairing code...", 34)) / 2, cy + 88, 34, White, cw - 60);
+                // Smooth animated shimmer loader pill
+                constexpr int lw = 520, lh = 12;
+                const int lx = cx + (cw - lw) / 2, ly = cy + 124;
+                c.rounded(lx, ly, lw, lh, 6, 0x142c44, 255);
+                const double phase = std::fmod(time * 0.75, 1.0);
+                const int sw = 180;
+                const int sx = lx + int(phase * (lw - sw));
+                c.rounded(sx, ly, sw, lh, 6, Accent, 255);
+            } else {
+                const uint32_t codeColor = expired ? 0x64748b : White;
+                const int codeW = c.textWidth(ui.consolePairingCode, 86);
+                c.boldText(ui.consolePairingCode, cx + (cw - codeW) / 2, cy + 122, 86, codeColor, cw - 60);
+            }
+
+            // Countdown bar & expiry readout
+            constexpr int bx = cx, by = cy + ch + 28, bw = cw, bh = 12;
+            c.rounded(bx, by, bw, bh, 6, 0x142c44, 255);
+            std::string timerLabel;
+            if (ui.consolePairingBusy) {
+                timerLabel = "Contacting server for a fresh pairing code...";
+            } else if (expired) {
+                const int64_t sinceExp = -remaining;
+                const int64_t regenIn = std::max<int64_t>(0, 4 - sinceExp);
+                const double fillRatio = std::clamp(double(sinceExp) / 4.0, 0.0, 1.0);
+                c.rounded(bx, by, std::max(16, int(bw * fillRatio)), bh, 6, 0xf59e0b, 255);
+                timerLabel = "Code expired — generating a new code in " + std::to_string(regenIn) + "s...";
+            } else if (hasExp) {
+                const double ratio = std::clamp(double(remaining) / double(totalSec), 0.0, 1.0);
+                const uint32_t barCol = remaining <= 60 ? 0xf59e0b : Accent;
+                c.rounded(bx, by, std::max(16, int(bw * ratio)), bh, 6, barCol, 255);
+                const int64_t mins = remaining / 60, secs = remaining % 60;
+                char buf[32];
+                std::snprintf(buf, sizeof(buf), "%02lld:%02lld", static_cast<long long>(mins), static_cast<long long>(secs));
+                timerLabel = std::string("Expires in ") + buf + "  (auto-refreshes when expired)";
+            } else {
+                c.rounded(bx, by, bw, bh, 6, Accent, 180);
+                timerLabel = "Press Square anytime to generate a new code";
+            }
+            c.text(timerLabel, bx, by + 38, 19, expired ? 0xfde68a : (remaining <= 60 && hasExp && !ui.consolePairingBusy ? 0xfde68a : Accent), 700);
+            const std::string urlShown = !ui.consolePairingUrl.empty() ? ui.consolePairingUrl : "https://your-server/activate";
+            const int uw = c.textWidth(urlShown, 19);
+            c.boldText(urlShown, bx + bw - std::min(uw, 460), by + 38, 19, 0x93c5fd, 460);
+
+            // Clean 3-step instructions card
+            constexpr int ix = cx, iy = by + 62, iw = cw, ih = 152;
+            c.rounded(ix, iy, iw, ih, 14, 0x091a2d, 220);
+            auto stepLine = [&](int num, const std::string& txt, int sy) {
+                c.rounded(ix + 24, sy - 21, 30, 30, 15, 0x163a5f, 255);
+                c.boldText(std::to_string(num), ix + 34, sy + 1, 17, Accent);
+                c.text(txt, ix + 70, sy + 1, 21, 0xdbeafe, iw - 96);
+            };
+            stepLine(1, "Open " + urlShown + " on your phone, tablet or PC.", iy + 40);
+            stepLine(2, "Sign in to Playarr (Google or email) and enter the pairing code above.", iy + 84);
+            stepLine(3, "Click Activate in your browser, then press X here to confirm & sync.", iy + 128);
+
+            if (!ui.consolePairingNotice.empty()) {
+                c.text(ui.consolePairingNotice, cx, my + mh - 102, 19, Muted, cw);
+            }
+
+            c.rectangle(mx + 54, my + mh - 82, mw - 108, 1, 0x638aad, 60);
+            hints(c, mx + 54, my + mh - 30, {
+                {Button::Cross, "Check / Confirm"},
+                {Button::Square, "New code"},
+                {Button::Circle, "Back"}
+            }, 23);
+            break;
+        }
         case Screen::Discard:
             panel(c, 495, 334, 930, 380, "Discard unsaved settings?");
             c.text("Your saved configuration will be kept.", 545, 502, 26, Muted, 830);

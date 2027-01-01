@@ -20,6 +20,23 @@
 
 namespace psgi {
 namespace {
+int64_t parseIsoUtcEpoch(const std::string& iso) {
+    if (iso.size() < 19) return 0;
+    int y = 0, m = 0, d = 0, hh = 0, mm = 0, ss = 0;
+    if (std::sscanf(iso.c_str(), "%d-%d-%dT%d:%d:%d", &y, &m, &d, &hh, &mm, &ss) != 6) return 0;
+    if (m < 1 || m > 12 || d < 1 || d > 31) return 0;
+    y -= (m <= 2);
+    const int64_t era = (y >= 0 ? y : y - 399) / 400;
+    const int64_t yoe = y - era * 400;
+    const int64_t doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    const int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    const int64_t days = era * 146097 + doe - 719468;
+    return days * 86400 + hh * 3600 + mm * 60 + ss;
+}
+int64_t nowUtcEpoch() {
+    return std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+}
 enum class ResultKind { Local, Remote, Test, Storage, Download, Install, Uninstall, Poll, Cancel, SourceTest, Maintenance, ArchiveLogin };
 struct Result {
     ResultKind kind = ResultKind::Test;
@@ -202,6 +219,11 @@ App::App(const std::string& data, bool preview)
         ui.consoleLinkedEmail = acc.userEmail;
         ui.consoleLinkedName = acc.userName;
         ui.consolePairingCode = acc.pairingCode;
+        ui.consolePairingUrl = acc.verificationUrl;
+        ui.consolePairingExpiresAt = parseIsoUtcEpoch(acc.pairingExpiresAt);
+        if (ui.consolePairingExpiresAt <= 0 && !acc.pairingCode.empty()) {
+            ui.consolePairingExpiresAt = nowUtcEpoch() + 600;
+        }
     }
     log("Preparing cached library views");
     ui.rebuild();
@@ -413,6 +435,45 @@ void App::refresh(bool remote) {
     if (started) { ui.loading = true; ui.status = remote ? "Refreshing remote library..." : "Reading installed games..."; }
 }
 void App::tick(double elapsed, Video& video) {
+    // Auto-regenerate an expired pairing code after a short countdown while modal stays open.
+    if (!demo && ui.screen == Screen::PairConsole && !ui.consoleLinked && !ui.consolePairingBusy &&
+        !ui.consolePairingCode.empty() && ui.consolePairingExpiresAt > 0) {
+        static int64_t lastAutoRefreshAt = 0;
+        const int64_t nowSec = nowUtcEpoch();
+        if (nowSec >= ui.consolePairingExpiresAt + 4 && nowSec - lastAutoRefreshAt >= 12) {
+            lastAutoRefreshAt = nowSec;
+            ui.consolePairingBusy = true;
+            ui.consolePairingNotice = "Code expired — generating a new pairing code...";
+            const auto feedUrl = ui.settings.sources.empty() ? std::string() : ui.settings.sources[0].url;
+            const auto origin = serverOriginFromFeedUrl(feedUrl);
+            if (!origin.empty()) {
+                try {
+                    auto acc = loadAccountState(directory);
+                    const std::string reqBody = "{\"device_id\":\"" + acc.deviceId + "\",\"device_name\":\"" + acc.deviceName + "\"}";
+                    const auto resp = httpPostJson(origin + "/api/v1/device/code", reqBody);
+                    std::unique_ptr<cJSON, decltype(&cJSON_Delete)> root(cJSON_Parse(resp.c_str()), cJSON_Delete);
+                    const auto* codeItem = root ? cJSON_GetObjectItemCaseSensitive(root.get(), "code") : nullptr;
+                    const auto* verItem = root ? cJSON_GetObjectItemCaseSensitive(root.get(), "verification_url") : nullptr;
+                    const auto* expItem = root ? cJSON_GetObjectItemCaseSensitive(root.get(), "expires_at") : nullptr;
+                    if (codeItem && cJSON_IsString(codeItem)) {
+                        acc.pairingCode = codeItem->valuestring;
+                        acc.verificationUrl = verItem && cJSON_IsString(verItem) ? verItem->valuestring : (origin + "/activate");
+                        acc.pairingExpiresAt = expItem && cJSON_IsString(expItem) ? expItem->valuestring : "";
+                        saveAccountState(directory, acc);
+                        ui.consolePairingCode = acc.pairingCode;
+                        ui.consolePairingUrl = acc.verificationUrl;
+                        const int64_t expEpoch = parseIsoUtcEpoch(acc.pairingExpiresAt);
+                        ui.consolePairingExpiresAt = expEpoch > nowSec ? expEpoch : (nowSec + 600);
+                        ui.consolePairingTotalSec = std::max<int64_t>(30, ui.consolePairingExpiresAt - nowSec);
+                        ui.consolePairingNotice = "New pairing code ready! Enter it in your browser.";
+                    }
+                } catch (const std::exception& e) {
+                    ui.consolePairingNotice = std::string("Auto-refresh failed: ") + e.what();
+                }
+            }
+            ui.consolePairingBusy = false;
+        }
+    }
     if (!demo && ui.screen == Screen::ConfirmInstall && !confirming) {
         ui.storage = scanInstallStorage();
         ui.storageChecked = true;
@@ -715,10 +776,19 @@ void App::tick(double elapsed, Video& video) {
                     break;
                 }
                 case CommandType::PairConsole: {
-                    if (demo) throw std::runtime_error("Pair console on your PS4; desktop preview does not link accounts");
+                    if (demo) {
+                        ui.consolePairingBusy = false;
+                        ui.consolePairingNotice = "Desktop preview: pairing requires a PS4 console.";
+                        break;
+                    }
+                    const bool forceNew = (command.text == "new");
                     const auto feedUrl = ui.settings.sources.empty() ? std::string() : ui.settings.sources[0].url;
                     const auto origin = serverOriginFromFeedUrl(feedUrl);
-                    if (origin.empty()) throw std::runtime_error("Set your Playarr server URL in Settings first");
+                    if (origin.empty()) {
+                        ui.consolePairingBusy = false;
+                        ui.consolePairingNotice = "Set your Playarr server URL in Settings > Connection first.";
+                        throw std::runtime_error("Set your Playarr server URL in Settings first");
+                    }
                     auto acc = loadAccountState(directory);
                     if (!acc.deviceToken.empty()) {
                         const auto body = buildConsoleSyncJson(acc, "11.00", PSGI_VERSION, ui.installed);
@@ -727,10 +797,13 @@ void App::tick(double elapsed, Video& video) {
                         ui.consoleLinkedEmail = acc.userEmail;
                         ui.consoleLinkedName = acc.userName;
                         ui.consolePairingCode.clear();
+                        ui.consolePairingExpiresAt = 0;
+                        ui.consolePairingBusy = false;
+                        ui.screen = Screen::Settings;
                         ui.settingsNotice = ui.status = "Linked to " + (acc.userEmail.empty() ? "account" : acc.userEmail) + " • Synced " + std::to_string(ui.installed.size()) + " games + save metadata";
                         break;
                     }
-                    if (!acc.pairingCode.empty()) {
+                    if (!forceNew && !acc.pairingCode.empty()) {
                         try {
                             const auto pollUrl = origin + "/api/v1/device/poll?device_id=" + acc.deviceId + "&code=" + acc.pairingCode;
                             const auto reply = httpGet(pollUrl, 16 * 1024);
@@ -745,33 +818,54 @@ void App::tick(double elapsed, Video& video) {
                                 if (em && cJSON_IsString(em)) acc.userEmail = em->valuestring;
                                 if (nm && cJSON_IsString(nm)) acc.userName = nm->valuestring;
                                 acc.pairingCode.clear();
+                                acc.pairingExpiresAt.clear();
                                 saveAccountState(directory, acc);
                                 ui.consoleLinked = !acc.deviceToken.empty();
                                 ui.consoleLinkedEmail = acc.userEmail;
                                 ui.consoleLinkedName = acc.userName;
                                 ui.consolePairingCode.clear();
+                                ui.consolePairingExpiresAt = 0;
+                                ui.consolePairingBusy = false;
+                                ui.screen = Screen::Settings;
                                 const auto body = buildConsoleSyncJson(acc, "11.00", PSGI_VERSION, ui.installed);
                                 httpPostJson(origin + "/api/v1/console/sync", body, acc.deviceToken);
                                 ui.settingsNotice = ui.status = "Paired with " + acc.userEmail + " • Synced " + std::to_string(ui.installed.size()) + " games!";
                                 break;
                             }
                             if (st == "pending") {
-                                ui.settingsNotice = ui.status = "Code: " + acc.pairingCode + " • Open " + origin + "/activate (waiting...)";
+                                ui.consolePairingCode = acc.pairingCode;
+                                ui.consolePairingUrl = !acc.verificationUrl.empty() ? acc.verificationUrl : (origin + "/activate");
+                                if (ui.consolePairingExpiresAt <= 0) ui.consolePairingExpiresAt = parseIsoUtcEpoch(acc.pairingExpiresAt);
+                                ui.consolePairingBusy = false;
+                                ui.consolePairingNotice = "Still waiting — open " + ui.consolePairingUrl + " and enter the code above.";
                                 break;
                             }
                         } catch (...) {}
                     }
+                    ui.consolePairingBusy = true;
                     const std::string reqBody = "{\"device_id\":\"" + acc.deviceId + "\",\"device_name\":\"" + acc.deviceName + "\"}";
                     const auto resp = httpPostJson(origin + "/api/v1/device/code", reqBody);
                     std::unique_ptr<cJSON, decltype(&cJSON_Delete)> root(cJSON_Parse(resp.c_str()), cJSON_Delete);
                     const auto* codeItem = root ? cJSON_GetObjectItemCaseSensitive(root.get(), "code") : nullptr;
                     const auto* verItem = root ? cJSON_GetObjectItemCaseSensitive(root.get(), "verification_url") : nullptr;
-                    if (!codeItem || !cJSON_IsString(codeItem)) throw std::runtime_error("Server did not return a pairing code");
+                    const auto* expItem = root ? cJSON_GetObjectItemCaseSensitive(root.get(), "expires_at") : nullptr;
+                    if (!codeItem || !cJSON_IsString(codeItem)) {
+                        ui.consolePairingBusy = false;
+                        ui.consolePairingNotice = "Server did not return a pairing code.";
+                        throw std::runtime_error("Server did not return a pairing code");
+                    }
                     acc.pairingCode = codeItem->valuestring;
                     acc.verificationUrl = verItem && cJSON_IsString(verItem) ? verItem->valuestring : (origin + "/activate");
+                    acc.pairingExpiresAt = expItem && cJSON_IsString(expItem) ? expItem->valuestring : "";
                     saveAccountState(directory, acc);
+                    const int64_t nowSec = nowUtcEpoch();
+                    const int64_t expEpoch = parseIsoUtcEpoch(acc.pairingExpiresAt);
                     ui.consolePairingCode = acc.pairingCode;
-                    ui.settingsNotice = ui.status = "Code: " + acc.pairingCode + " • Go to " + acc.verificationUrl + " then press X again to confirm";
+                    ui.consolePairingUrl = acc.verificationUrl;
+                    ui.consolePairingExpiresAt = expEpoch > nowSec ? expEpoch : (nowSec + 600);
+                    ui.consolePairingTotalSec = std::max<int64_t>(30, ui.consolePairingExpiresAt - nowSec);
+                    ui.consolePairingBusy = false;
+                    ui.consolePairingNotice = "Enter this code in your browser, then press X to confirm.";
                     break;
                 }
                 case CommandType::UnlinkConsole: {

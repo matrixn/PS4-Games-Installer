@@ -522,6 +522,19 @@ void Ui::handle(Button b) {
         }
         return;
     }
+    if (screen == Screen::PairConsole) {
+        if (b == Button::Circle) {
+            screen = Screen::Settings;
+        } else if (b == Button::Square) {
+            consolePairingBusy = true;
+            consolePairingNotice = "Generating a new pairing code...";
+            commands.push_back({CommandType::PairConsole, {}, 0, "new"});
+        } else if (b == Button::Cross) {
+            consolePairingNotice = "Checking activation status...";
+            commands.push_back({CommandType::PairConsole, {}, 0, "poll"});
+        }
+        return;
+    }
     if (screen == Screen::Discard) {
         if (b == Button::Circle) { draft = settings; screen = Screen::Options; }
         else if (b == Button::Cross) screen = Screen::Settings;
@@ -584,6 +597,7 @@ void Ui::handle(Button b) {
         if (screen == Screen::Splash) screen = Screen::ConfirmExit;
         else if (screen == Screen::Settings) { screen = Screen::Dashboard; sidebar = true; }
         else if (screen == Screen::ConfirmUnlink) screen = Screen::Settings;
+        else if (screen == Screen::PairConsole) screen = Screen::Settings;
         else if (screen == Screen::GameStyle) screen = Screen::Settings;
         else if (screen == Screen::Sources) screen = Screen::Settings;
         else if (screen == Screen::Storage) screen = Screen::Settings;
@@ -689,8 +703,10 @@ void Ui::handle(Button b) {
                 if (consoleLinked) {
                     screen = Screen::ConfirmUnlink;
                 } else {
-                    emit(CommandType::PairConsole);
-                    settingsNotice = "Contacting Playarr server...";
+                    screen = Screen::PairConsole;
+                    consolePairingBusy = consolePairingCode.empty();
+                    consolePairingNotice = consolePairingCode.empty() ? "Generating pairing code..." : "Waiting for activation in your browser...";
+                    commands.push_back({CommandType::PairConsole, {}, 0, consolePairingCode.empty() ? "new" : "poll"});
                 }
                 break;
             case 24: emit(CommandType::CheckUpdate); settingsNotice = "Checking GitHub for Playarr updates..."; break;
