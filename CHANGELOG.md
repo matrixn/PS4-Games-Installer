@@ -1,5 +1,10 @@
 # Changelog
 
+## r50.65
+
+- Fix pressing **`O`** inside the **Available → Filters & View** right-side drawer opening **Exit Playarr?**: `O` now closes the drawer cleanly first, then returns from sub-views to **Dashboard** Home / sidebar instead of prompting exit on a single tap.
+- Require **`L1 + O`** (or **Options → Exit**) to trigger the **Exit Playarr?** confirmation (`Button::ExitCombo` in `src/controller.cpp` and `src/ui.cpp`). Update the bottom hint bar to `Back (L1+O Exit)`.
+
 ## r50.64
 
 - Remove all wrap-around `strokeRounded` selection/outline borders across the entire UI (`src/render.cpp` and `src/loader.cpp`) and standardize focus feedback on a crisp, subtle rounded **left accent bar** (`leftAccentBar`) — covering `Settings` tabs/cards/controls, `Available` tiles/chips/filter drawer, `Sidebar`, `Dashboard` banner and genre cards, `GamePage` tabs/rows, `menu()` lists, toast notifications, queue pill, modals, and `Playarr-Loader`.

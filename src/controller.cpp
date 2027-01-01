@@ -38,6 +38,11 @@ std::optional<Button> ControllerInput::poll(const ControllerState& state, uint64
     if (directions != repeating) { repeating = directions; repeatAt = now + 350000; }
     else if (directions && now >= repeatAt) { pressed |= directions; repeatAt = now + 100000; }
     previous = held;
+    // L1 + Circle triggers an explicit exit chord (never fires accidental back/exit).
+    if ((pressed & buttonMask(Button::Circle)) && (held & buttonMask(Button::L1))) {
+        suppressed |= buttonMask(Button::Circle) | buttonMask(Button::L1);
+        return Button::ExitCombo;
+    }
     // One action per frame prevents a back/confirm combination acting twice.
     for (Button button : {Button::Circle, Button::Options, Button::Cross, Button::Square, Button::Triangle,
                           Button::Up, Button::Down, Button::Left, Button::Right, Button::L1, Button::R1, Button::L2, Button::R2})

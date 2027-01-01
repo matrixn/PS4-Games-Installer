@@ -1080,7 +1080,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
     hints(c, 70, 1045, {{Button::Cross, ui.bulkMode ? "Mark game" : "Open"},
         {Button::Square, ui.sidebar ? "Jump to letter" : "Details"}, {Button::Triangle, "Actions"},
         {Button::Options, onAvailableList ? "Filters" : "Actions"},
-        {Button::Circle, ui.bulkMode ? "End selection" : "Back / Exit"}, {Button::L1, "Library"}, {Button::L2, "Page"}}, 22);
+        {Button::Circle, ui.bulkMode ? "End selection" : "Back (L1+O Exit)"}, {Button::L1, "Library"}, {Button::L2, "Page"}}, 22);
 
     if (ui.filterDrawer && ui.screen == Screen::Dashboard) {
         c.rectangle(0, 0, 1360, 1080, 0x020a14, 155);

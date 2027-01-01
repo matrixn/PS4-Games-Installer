@@ -556,8 +556,23 @@ void Ui::handle(Button b) {
         }
         return;
     }
+    if (b == Button::ExitCombo) {
+        if (screen == Screen::ConfirmExit) emit(CommandType::Quit);
+        else { filterDrawer = false; screen = Screen::ConfirmExit; }
+        return;
+    }
     if (b == Button::Circle) {
-        if (screen == Screen::Splash || screen == Screen::Dashboard) screen = Screen::ConfirmExit;
+        if (screen == Screen::Dashboard) {
+            if (filterDrawer) { filterDrawer = false; return; }
+            if (!homeDashboard) {
+                homeDashboard = true; updatesOnly = false; serverFavoritesOnly = false; remoteGenre.clear(); sidebar = false; rebuild();
+                return;
+            }
+            if (!sidebar) { sidebar = true; sidebarIndex = 0; return; }
+            status = "Press L1 + O (or Options > Exit) to exit Playarr";
+            return;
+        }
+        if (screen == Screen::Splash) screen = Screen::ConfirmExit;
         else if (screen == Screen::Settings) { screen = Screen::Dashboard; sidebar = true; }
         else if (screen == Screen::GameStyle) screen = Screen::Settings;
         else if (screen == Screen::Sources) screen = Screen::Settings;
