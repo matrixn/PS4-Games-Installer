@@ -1,5 +1,9 @@
 # Changelog
 
+## r50.61
+
+- Update the **About** screen auto-update description to mention startup toast notifications (`Direct GitHub + SHA-256 + Toast`) — GitHub-only release to test the `r50.60` **Playarr-Loader** progress screen and startup toast live on PS4 11.00 + GoldHEN.
+
 ## r50.60
 
 - Add a lightweight native **Playarr-Loader** status & download progress screen (`libSceVideoOut`, 1920×1080 double-buffered, zero external font/asset dependencies) showing live startup update checks and streaming download progress (`httpTransfer`) before launching `Playarr.self`.

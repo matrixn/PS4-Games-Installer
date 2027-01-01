@@ -1186,7 +1186,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             c.text("Works with a companion catalog and package server.", 345, 580, 27, White, 1230);
             c.text("Browse its library, view game artwork and install packages.", 345, 625, 24, Muted, 1230);
             c.text("https://github.com/matrixn/PS4-Games-Installer", 345, 700, 24, Accent, 1230);
-            c.text("Auto-update: Playarr-Loader (Direct GitHub + SHA-256).", 345, 745, 24, Muted, 1230);
+            c.text("Auto-update: Playarr-Loader (Direct GitHub + SHA-256 + Toast).", 345, 745, 24, Muted, 1230);
             hints(c, 345, 827, {{Button::Circle, "Back"}}); break;
         case Screen::Keyboard:
             panel(c, 300, 330, 1320, 400, keyboardTitle(ui.editKind));
