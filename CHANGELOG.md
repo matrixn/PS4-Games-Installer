@@ -1,5 +1,13 @@
 # Changelog
 
+## r50.53
+
+- Introduce **Playarr-Loader** (`src/loader.cpp` + header-only FIPS 180-4 `src/sha256.hpp`), a Store-Loader-style 2-stage bootloader (`eboot.bin`) that hot-updates `/data/PS4-Game-Installer/Playarr.self` without reinstalling the `.pkg`:
+  - Checks Playarr Server (`<origin>/api/v1/client/release` → HTTP LAN `Playarr.self`) first, then falls back directly to **GitHub Releases** (`Playarr.self` + `Playarr.self.sha256`).
+  - Verifies **SHA-256** before atomic rename; keeps bundled `/app0/Playarr.self` as offline / first-boot fallback (and refreshes on newer `.pkg` install via `assets/self-version.txt`).
+  - Seeds branded `config.json` with `PSGI_DEFAULT_SERVER_URL` on first boot, then calls `restoreConsoleCredentials()` and `sceSystemServiceLoadExec("/data/PS4-Game-Installer/Playarr.self", nullptr)`.
+- Export `dist/Playarr.self` + `dist/Playarr.self.sha256` in `scripts/package.py` and attach them to GitHub Releases in `.github/workflows/release.yml`.
+
 ## r50.52
 
 - Build **both** clean (`PS4Game_installer-r*.pkg`) and branded (`PS4Game_installer-r*_branded.pkg`) packages automatically in `build-local.sh` and `scripts/deploy.py` (with `BRANDED_SERVER_URL` defaulting to `https://playarr.raduta.synology.me`).

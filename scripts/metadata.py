@@ -9,6 +9,8 @@ sdk = Path(sdk)
 pkg = Path("build/pkg")
 tool = str(sdk / "bin/linux/PkgTool.Core")
 files = {
+    "Playarr.self": Path("build/pkg/Playarr.self"),
+    "assets/self-version.txt": Path("build/pkg/assets/self-version.txt"),
     "assets/font.ttf": Path("assets/font.ttf"),
     "assets/icon.png": Path("assets/icon.png"),
     "assets/playarr-icon.png": Path("assets/playarr-icon.png"),
@@ -34,7 +36,8 @@ files = {
 for target, source in files.items():
     dest = pkg / target
     dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source, dest)
+    if source.resolve() != dest.resolve():
+        shutil.copyfile(source, dest)
 sfo = str(pkg / "sce_sys/param.sfo")
 subprocess.run([tool, "sfo_new", sfo], check=True)
 version = f"{int(revision) // 100:02d}.{int(revision) % 100:02d}"

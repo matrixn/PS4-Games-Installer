@@ -113,12 +113,23 @@ build/ps4/cJSON.o: third_party/cjson/cJSON.c
 build/app.elf: $(PS4_OBJECTS) Makefile
 	ld.lld -m elf_x86_64 -pie --script $(SDK)/link.x --eh-frame-hdr -L$(SDK)/lib -o $@ $(SDK)/lib/crt1.o $(PS4_OBJECTS) $(LIBS)
 
-build/pkg/eboot.bin: build/app.elf scripts/validate_imports.py
+build/pkg/Playarr.self: build/app.elf scripts/validate_imports.py
 	@mkdir -p $(@D)
 	$(TOOLS)/create-fself -in=$< -out=build/app.oelf --eboot $@ --paid 0x3800000000000011
 	python3 scripts/validate_imports.py build/app.oelf
 
-package-internal: build/pkg/eboot.bin assets
+LOADER_OBJECTS := $(addprefix build/ps4/,loader.o http.o settings.o catalog.o metadata.o account.o archive_auth.o sfo.o lifecycle.o cJSON.o)
+LOADER_LIBS := -ljbc -lc++ -lSceSysmodule -lSceSystemService -lSceNet -lSceNetCtl -lSceSsl -lc -lkernel
+build/loader.elf: $(LOADER_OBJECTS) Makefile
+	ld.lld -m elf_x86_64 -pie --script $(SDK)/link.x --eh-frame-hdr -L$(SDK)/lib -o $@ $(SDK)/lib/crt1.o $(LOADER_OBJECTS) $(LOADER_LIBS)
+
+build/pkg/eboot.bin: build/loader.elf
+	@mkdir -p $(@D)
+	$(TOOLS)/create-fself -in=$< -out=build/loader.oelf --eboot $@ --paid 0x3800000000000011
+
+package-internal: build/pkg/Playarr.self build/pkg/eboot.bin assets
+	@mkdir -p build/pkg/assets
+	@printf '%s\n' "$(REVISION)" > build/pkg/assets/self-version.txt
 	python3 scripts/metadata.py "$(SDK)" "$(REVISION)" "$(CONTENT_ID)" "$(TITLE_ID)"
 	cd build/pkg && $(TOOLS)/PkgTool.Core pkg_build pkg.gp4 ../package
 	$(TOOLS)/PkgTool.Core pkg_validate build/package/$(CONTENT_ID).pkg

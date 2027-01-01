@@ -27,6 +27,7 @@ HttpTransferInfo httpTransferAuthenticated(const std::string& url, const HttpSin
 ArchiveSession archiveLogin(const std::string& email, const std::string& password,
                             const std::atomic<bool>* cancelled = nullptr);
 void prepareConsole();
+void restoreConsoleCredentials();
 // Called after application resources and worker threads have been destroyed.
 // Native builds hand termination to the PS4 shell; desktop builds return status.
 int finishApplication(int status);

@@ -28,14 +28,17 @@ void prepareConsole() {
     check(jbc_set_cred(&elevated), "Apply homebrew credentials");
 }
 
+void restoreConsoleCredentials() {
+    if (!restorePending) return;
+    const int result = jbc_set_cred(&originalCredentials);
+    if (result != 0)
+        std::fprintf(stderr, "Restore homebrew credentials: 0x%08X\n", static_cast<unsigned>(result));
+    else restorePending = false;
+}
+
 int finishApplication(int status) {
     sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_SYSTEM_SERVICE);
-    if (restorePending) {
-        const int result = jbc_set_cred(&originalCredentials);
-        if (result != 0)
-            std::fprintf(stderr, "Restore homebrew credentials: 0x%08X\n", static_cast<unsigned>(result));
-        else restorePending = false;
-    }
+    restoreConsoleCredentials();
     // Returning through the C runtime's _exit is not the PS4 shell exit path.
     // This is also used when Circle dismisses a startup/runtime error screen.
     const int result = sceSystemServiceLoadExec("exit", nullptr);

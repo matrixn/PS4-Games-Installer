@@ -30,6 +30,8 @@ jobs:
           path: |
             dist/PS4Game_installer-r*.pkg
             dist/PS4Game_installer-r*.json
+            dist/Playarr.self
+            dist/Playarr.self.sha256
           if-no-files-found: error
   publish:
     if: github.event_name == 'push'
@@ -46,4 +48,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --generate-notes dist/*.pkg dist/*.json
+            --verify-tag --generate-notes dist/*.pkg dist/*.json dist/Playarr.self dist/Playarr.self.sha256

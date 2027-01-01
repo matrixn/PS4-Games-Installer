@@ -66,7 +66,7 @@ def main():
             revision = state["revision"]
             version = state.get("version") or release_name(revision)
             b_output = ROOT / "dist" / f"PS4Game_installer-{version}_branded.pkg"
-            for obj in ("build/ps4/settings.o", "build/ps4/account.o", "build/ps4/app.o"):
+            for obj in ("build/ps4/loader.o", "build/ps4/settings.o", "build/ps4/account.o", "build/ps4/app.o"):
                 p = ROOT / obj
                 if p.exists():
                     p.unlink()
@@ -88,7 +88,7 @@ def main():
                 })
                 print(f"Built branded {b_output.relative_to(ROOT)}")
             finally:
-                for obj in ("build/ps4/settings.o", "build/ps4/account.o", "build/ps4/app.o"):
+                for obj in ("build/ps4/loader.o", "build/ps4/settings.o", "build/ps4/account.o", "build/ps4/app.o"):
                     p = ROOT / obj
                     if p.exists():
                         p.unlink()
@@ -113,6 +113,13 @@ def main():
         staged = output.with_suffix(".pkg.tmp")
         shutil.copyfile(ROOT / "build/package" / (CONTENT_ID + ".pkg"), staged)
         os.replace(staged, output)
+        # Export Playarr.self + SHA-256 checksum for Store-Loader-style hot self-updates.
+        self_src = ROOT / "build/pkg/Playarr.self"
+        if self_src.exists():
+            self_dst = ROOT / "dist/Playarr.self"
+            shutil.copyfile(self_src, self_dst)
+            self_sha = hashlib.sha256(self_dst.read_bytes()).hexdigest()
+            (ROOT / "dist/Playarr.self.sha256").write_text(f"{self_sha}  Playarr.self\n")
         atomic_json(output.with_suffix(".json"), {"revision": revision, "input_hash": input_hash,
                     "version": version, "app_ver": f"{revision // 100:02d}.{revision % 100:02d}",
                     "sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
