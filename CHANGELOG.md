@@ -1,5 +1,11 @@
 # Changelog
 
+## r50.56
+
+- Fix direct GitHub auto-update failing with `0x80431073` (`SCE_HTTP_ERROR_TOO_LARGE_RESPONSE_HEADER` — GitHub's CSP header is 5.5 KB vs `libSceHttp`'s 5 KB default):
+  - Bind `sceHttpSetResponseHeaderMaxSize(r.tmpl, 32768)` (best-effort) in `src/http.cpp`.
+  - Switch `Playarr-Loader` (`src/loader.cpp`) to **GitHub-first** via `https://api.github.com/repos/matrixn/PS4-Games-Installer/releases/latest` (~1.2 KB headers), downloading `Playarr.self` + `Playarr.self.sha256` directly with SHA-256 check and downgrade guard; fall back to Playarr Server local mirror if GitHub is unreachable.
+
 ## r50.55
 
 - Fix **Playarr-Loader** false `FATAL: no Playarr.self available to launch` on PS4 11.00 after writing `Playarr.self`: replace `stat()` with `open()` + `lseek(SEEK_END)` (avoiding OpenOrbis `struct stat` ABI mismatch).

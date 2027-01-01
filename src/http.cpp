@@ -226,6 +226,7 @@ struct HttpApi {
     decltype(&sceHttpAddRequestHeader) addHeader = nullptr;
     decltype(&sceHttpGetResponseContentLength) contentLength = nullptr;
     decltype(&sceHttpGetAllResponseHeaders) responseHeaders = nullptr;
+    int (*setResponseHeaderMaxSize)(int, size_t) = nullptr;
     decltype(&sceHttpsLoadCert) loadCert = nullptr;
     decltype(&sceHttpsSetSslCallback) setSslCallback = nullptr;
     decltype(&psgiHttpsGetSslError) sslError = nullptr;
@@ -262,6 +263,8 @@ struct HttpApi {
         bind(module, "sceHttpAddRequestHeader", addHeader);
         bind(module, "sceHttpGetResponseContentLength", contentLength);
         bind(module, "sceHttpGetAllResponseHeaders", responseHeaders);
+        if (sceKernelDlsym(module, "sceHttpSetResponseHeaderMaxSize", reinterpret_cast<void**>(&setResponseHeaderMaxSize)) != 0)
+            setResponseHeaderMaxSize = nullptr;
         bind(module, "sceHttpsLoadCert", loadCert);
         bind(module, "sceHttpsSetSslCallback", setSslCallback);
         bind(module, "sceHttpsGetSslError", sslError);
@@ -371,6 +374,7 @@ static HttpTransferInfo performTransfer(const std::string& url, const HttpSink& 
         Request r{api};
         r.tmpl = api.createTemplate(net.http, "PS4-Games-Installer/1.0", ORBIS_HTTP_VERSION_1_1, 0);
         check(r.tmpl, "HTTP template"); setRequestPolicy(api, r.tmpl, document);
+        if (api.setResponseHeaderMaxSize) (void)api.setResponseHeaderMaxSize(r.tmpl, 32768);
         if (discovery) {
             check(api.setConnectTimeout(r.tmpl, 250000), "LAN connect timeout");
             check(api.setRecvTimeout(r.tmpl, 1500000), "LAN read timeout");

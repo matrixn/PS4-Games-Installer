@@ -256,6 +256,7 @@ int32_t sceKernelDlsym(int32_t module, const char* name, void** address) {
     RESOLVE("sceHttpsSetSslCallback", sceHttpsSetSslCallback)
     RESOLVE("sceHttpsLoadCert", sceHttpsLoadCert)
     RESOLVE("sceHttpGetAllResponseHeaders", sceHttpGetAllResponseHeaders)
+    if (std::strcmp(name, "sceHttpSetResponseHeaderMaxSize") == 0) { *address = nullptr; return -1; }
 #undef RESOLVE
     assert(false && "Unexpected HTTP symbol"); return -1;
 }
