@@ -1,16 +1,21 @@
 // Playarr-Loader: Store-Loader-style bootloader that checks GitHub Releases
-// (with Playarr Server HTTP LAN fallback), renders a lightweight native status
-// & download progress screen via libSceVideoOut, verifies SHA-256, records a
-// one-shot startup notice for the updated app, and launches Playarr.self via
-// sceSystemServiceLoadExec.
+// (with Playarr Server HTTP LAN fallback), renders a native anti-aliased
+// Playarr-themed progress screen (Canvas + FreeType + SDF rounded cards + icon),
+// verifies SHA-256, records a one-shot startup notice, and launches
+// Playarr.self via sceSystemServiceLoadExec.
 #include "account.hpp"
+#include "artwork.hpp"
+#include "canvas.hpp"
 #include "json.hpp"
 #include "platform.hpp"
 #include "revision.hpp"
 #include "settings.hpp"
 #include "sha256.hpp"
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_ONLY_PNG
+#define STBI_NO_STDIO
+#include "stb_image.h"
 #include <algorithm>
-#include <cctype>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -30,72 +35,50 @@ using namespace psgi;
 using Json = std::unique_ptr<cJSON, decltype(&cJSON_Delete)>;
 
 constexpr const char* kBundledSelfApp0 = "/app0/Playarr.self";
-constexpr const char* kBundledVerPath = "/app0/assets/self-version.txt";
+constexpr const char* kBundledVerPath  = "/app0/assets/self-version.txt";
+constexpr const char* kFontPath        = "/app0/assets/font.ttf";
+constexpr const char* kIconPath        = "/app0/assets/icon.png";
 constexpr size_t kMaxSelfBytes = 32u * 1024u * 1024u;
 constexpr size_t kMinSelfBytes = 16u * 1024u;
 
-// Minimal zero-dependency 5x7 uppercase bitmap font for the loader screen.
-struct Glyph5x7 { char c; uint8_t row[7]; };
-constexpr Glyph5x7 kFont[] = {
-    {' ', {0,0,0,0,0,0,0}},
-    {'A', {0x0E,0x11,0x11,0x1F,0x11,0x11,0x11}},
-    {'B', {0x1E,0x11,0x11,0x1E,0x11,0x11,0x1E}},
-    {'C', {0x0E,0x11,0x10,0x10,0x10,0x11,0x0E}},
-    {'D', {0x1C,0x12,0x11,0x11,0x11,0x12,0x1C}},
-    {'E', {0x1F,0x10,0x10,0x1E,0x10,0x10,0x1F}},
-    {'F', {0x1F,0x10,0x10,0x1E,0x10,0x10,0x10}},
-    {'G', {0x0E,0x11,0x10,0x17,0x11,0x11,0x0F}},
-    {'H', {0x11,0x11,0x11,0x1F,0x11,0x11,0x11}},
-    {'I', {0x0E,0x04,0x04,0x04,0x04,0x04,0x0E}},
-    {'J', {0x07,0x02,0x02,0x02,0x02,0x12,0x0C}},
-    {'K', {0x11,0x12,0x14,0x18,0x14,0x12,0x11}},
-    {'L', {0x10,0x10,0x10,0x10,0x10,0x10,0x1F}},
-    {'M', {0x11,0x1B,0x15,0x15,0x11,0x11,0x11}},
-    {'N', {0x11,0x19,0x15,0x13,0x11,0x11,0x11}},
-    {'O', {0x0E,0x11,0x11,0x11,0x11,0x11,0x0E}},
-    {'P', {0x1E,0x11,0x11,0x1E,0x10,0x10,0x10}},
-    {'Q', {0x0E,0x11,0x11,0x11,0x15,0x12,0x0D}},
-    {'R', {0x1E,0x11,0x11,0x1E,0x14,0x12,0x11}},
-    {'S', {0x0F,0x10,0x10,0x0E,0x01,0x01,0x1E}},
-    {'T', {0x1F,0x04,0x04,0x04,0x04,0x04,0x04}},
-    {'U', {0x11,0x11,0x11,0x11,0x11,0x11,0x0E}},
-    {'V', {0x11,0x11,0x11,0x11,0x11,0x0A,0x04}},
-    {'W', {0x11,0x11,0x11,0x15,0x15,0x1B,0x11}},
-    {'X', {0x11,0x11,0x0A,0x04,0x0A,0x11,0x11}},
-    {'Y', {0x11,0x11,0x0A,0x04,0x04,0x04,0x04}},
-    {'Z', {0x1F,0x01,0x02,0x04,0x08,0x10,0x1F}},
-    {'0', {0x0E,0x11,0x13,0x15,0x19,0x11,0x0E}},
-    {'1', {0x04,0x0C,0x04,0x04,0x04,0x04,0x0E}},
-    {'2', {0x0E,0x11,0x01,0x02,0x04,0x08,0x1F}},
-    {'3', {0x1E,0x01,0x01,0x0E,0x01,0x01,0x1E}},
-    {'4', {0x02,0x06,0x0A,0x12,0x1F,0x02,0x02}},
-    {'5', {0x1F,0x10,0x1E,0x01,0x01,0x11,0x0E}},
-    {'6', {0x06,0x08,0x10,0x1E,0x11,0x11,0x0E}},
-    {'7', {0x1F,0x01,0x02,0x04,0x08,0x08,0x08}},
-    {'8', {0x0E,0x11,0x11,0x0E,0x11,0x11,0x0E}},
-    {'9', {0x0E,0x11,0x11,0x0F,0x01,0x02,0x0C}},
-    {'.', {0x00,0x00,0x00,0x00,0x00,0x0C,0x0C}},
-    {'-', {0x00,0x00,0x00,0x1F,0x00,0x00,0x00}},
-    {':', {0x00,0x0C,0x0C,0x00,0x0C,0x0C,0x00}},
-    {'/', {0x01,0x02,0x02,0x04,0x08,0x08,0x10}},
-    {'%', {0x19,0x19,0x02,0x04,0x08,0x13,0x13}},
-    {'(', {0x02,0x04,0x08,0x08,0x08,0x04,0x02}},
-    {')', {0x08,0x04,0x02,0x02,0x02,0x04,0x08}},
-    {'!', {0x04,0x04,0x04,0x04,0x04,0x00,0x04}},
-    {'+', {0x00,0x04,0x04,0x1F,0x04,0x04,0x00}},
-    {'_', {0x00,0x00,0x00,0x00,0x00,0x00,0x1F}},
-    {'>', {0x10,0x08,0x04,0x02,0x04,0x08,0x10}},
-};
+// Playarr UI palette (matches src/render.cpp).
+constexpr uint32_t kWhite  = 0xf2f7ff;
+constexpr uint32_t kMuted  = 0x9bbdd8;
+constexpr uint32_t kAccent = 0x7ae5e0;
+constexpr uint32_t kBlue   = 0x267bb8;
+constexpr uint32_t kPanel  = 0x102c49;
 
-const uint8_t* findGlyph(char raw) {
-    const char c = static_cast<char>(std::toupper(static_cast<unsigned char>(raw)));
-    for (const auto& g : kFont) if (g.c == c) return g.row;
-    return kFont[0].row;
+Image loadPngBytes(const std::string& bytes) {
+    Image img;
+    if (bytes.empty()) return img;
+    int w = 0, h = 0, ch = 0;
+    unsigned char* raw = stbi_load_from_memory(
+        reinterpret_cast<const unsigned char*>(bytes.data()),
+        static_cast<int>(bytes.size()), &w, &h, &ch, 4);
+    if (!raw || w <= 0 || h <= 0) {
+        if (raw) stbi_image_free(raw);
+        return img;
+    }
+    img.width = w;
+    img.height = h;
+    img.pixels.resize(static_cast<size_t>(w) * h);
+    for (size_t i = 0; i < img.pixels.size(); ++i) {
+        const unsigned r = raw[i * 4 + 0];
+        const unsigned g = raw[i * 4 + 1];
+        const unsigned b = raw[i * 4 + 2];
+        const unsigned a = raw[i * 4 + 3];
+        img.pixels[i] = (a << 24) | (r << 16) | (g << 8) | b;
+    }
+    stbi_image_free(raw);
+    return img;
 }
 
 class LoaderScreen {
-    static constexpr int kW = 1920;
-    static constexpr int kH = 1080;
+    static constexpr int kW = Canvas::Width;
+    static constexpr int kH = Canvas::Height;
+    std::unique_ptr<Canvas> canvas_;
+    std::vector<uint32_t> backdrop_;
+    Image icon_;
     int video_ = -1;
     off_t offset_ = 0;
     size_t allocation_ = 0;
@@ -105,41 +88,64 @@ class LoaderScreen {
     int64_t frame_ = 0;
     bool ready_ = false;
 
-    static void fillRect(uint32_t* fb, int x, int y, int w, int h, uint32_t color) {
-        const int x0 = std::max(0, x), y0 = std::max(0, y);
-        const int x1 = std::min(kW, x + w), y1 = std::min(kH, y + h);
-        for (int yy = y0; yy < y1; ++yy) {
-            uint32_t* row = fb + static_cast<size_t>(yy) * kW;
-            for (int xx = x0; xx < x1; ++xx) row[xx] = color;
-        }
-    }
+    void buildBackdrop() {
+        if (!canvas_) return;
+        canvas_->background(0.0, false);
 
-    static void strokeRect(uint32_t* fb, int x, int y, int w, int h, int t, uint32_t color) {
-        fillRect(fb, x, y, w, t, color);
-        fillRect(fb, x, y + h - t, w, t, color);
-        fillRect(fb, x, y, t, h, color);
-        fillRect(fb, x + w - t, y, t, h, color);
-    }
+        // Centered soft radial ambient glow behind the glass card.
+        constexpr int cw = 920, ch = 460;
+        const int cx = (kW - cw) / 2;
+        const int cy = (kH - ch) / 2 - 10;
 
-    static void drawTextCentered(uint32_t* fb, const std::string& text, int y, int scale, uint32_t color) {
-        if (text.empty()) return;
-        const int adv = 6 * scale;
-        const int totalW = static_cast<int>(text.size()) * adv - scale;
-        int x = (kW - totalW) / 2;
-        for (char ch : text) {
-            const uint8_t* rows = findGlyph(ch);
-            for (int ry = 0; ry < 7; ++ry) {
-                for (int rx = 0; rx < 5; ++rx) {
-                    if (rows[ry] & (1u << (4 - rx)))
-                        fillRect(fb, x + rx * scale, y + ry * scale, scale, scale, color);
-                }
-            }
-            x += adv;
+        // Soft layered card shadow.
+        canvas_->rounded(cx - 2, cy + 16, cw + 4, ch + 8, 36, 0x010914, 110);
+        canvas_->rounded(cx + 2, cy + 10, cw - 4, ch + 2, 32, 0x020c1b, 145);
+
+        // Translucent Playarr glass card.
+        canvas_->rounded(cx, cy, cw, ch, 28, kPanel, 232);
+        canvas_->strokeRounded(cx, cy, cw, ch, 28, 2, kAccent, 115);
+
+        // Subtle top inner sheen bar.
+        canvas_->rounded(cx + 40, cy + 1, cw - 80, 2, 1, kAccent, 90);
+
+        // Playarr icon in a sleek rounded frame with subtle accent ring.
+        constexpr int iconSz = 124;
+        const int ix = (kW - iconSz) / 2;
+        const int iy = cy + 44;
+        canvas_->rounded(ix - 8, iy - 8, iconSz + 16, iconSz + 16, 30, kAccent, 30);
+        canvas_->strokeRounded(ix - 4, iy - 4, iconSz + 8, iconSz + 8, 26, 2, kAccent, 130);
+        if (icon_.width > 0 && icon_.height > 0) {
+            canvas_->imageRounded(icon_, ix, iy, iconSz, iconSz, 22, 255, true);
+        } else {
+            canvas_->rounded(ix, iy, iconSz, iconSz, 22, kBlue, 255);
         }
+
+        // Brand title.
+        canvas_->boldText("Playarr", (kW - canvas_->textWidth("Playarr", 48)) / 2, cy + 236, 48, kWhite);
+
+        // Small quiet footer inside card.
+        const std::string footer = std::string("Playarr Launcher  •  ") + PSGI_VERSION;
+        canvas_->text(footer, (kW - canvas_->textWidth(footer, 18)) / 2, cy + ch - 26, 18, kMuted, cw - 80, 175);
+
+        backdrop_ = canvas_->pixels;
     }
 
 public:
+    // Must be called BEFORE prepareConsole() (libjbc) while /app0 is readable.
+    void prepareAssets() {
+        try {
+            icon_ = loadPngBytes(readFile(kIconPath, 2 * 1024 * 1024));
+        } catch (...) {}
+        try {
+            canvas_ = std::make_unique<Canvas>(kFontPath);
+            buildBackdrop();
+        } catch (...) {
+            canvas_.reset();
+        }
+    }
+
     void open() {
+        if (!canvas_ || backdrop_.size() != static_cast<size_t>(kW) * kH) return;
         try {
             video_ = sceVideoOutOpen(ORBIS_VIDEO_USER_MAIN, ORBIS_VIDEO_OUT_BUS_MAIN, 0, nullptr);
             if (video_ < 0) return;
@@ -178,41 +184,38 @@ public:
     ~LoaderScreen() { close(); }
 
     void show(const std::string& status, const std::string& detail, int percent) {
-        if (!ready_) return;
+        if (!ready_ || !canvas_) return;
         const int pct = std::clamp(percent, 0, 100);
-        auto* fb = static_cast<uint32_t*>(buffers_[active_]);
+        canvas_->pixels = backdrop_;
 
-        // Deep Playarr navy backdrop.
-        constexpr uint32_t kBg     = 0xFF061120u;
-        constexpr uint32_t kCard   = 0xFF0E233Bu;
-        constexpr uint32_t kBorder = 0xFF2FA8E8u;
-        constexpr uint32_t kTrack  = 0xFF193554u;
-        constexpr uint32_t kAccent = 0xFF38BDF8u;
-        constexpr uint32_t kWhite  = 0xFFF1F5F9u;
-        constexpr uint32_t kMuted  = 0xFF94A3B8u;
+        constexpr int cw = 920, ch = 460;
+        const int cy = (kH - ch) / 2 - 10;
 
-        fillRect(fb, 0, 0, kW, kH, kBg);
+        // Status headline.
+        const int statusW = canvas_->textWidth(status, 26);
+        canvas_->text(status, (kW - statusW) / 2, cy + 292, 26, kWhite, cw - 96);
 
-        // Centered status card.
-        constexpr int cw = 960, ch = 360;
-        const int cx = (kW - cw) / 2, cy = (kH - ch) / 2;
-        fillRect(fb, cx + 6, cy + 8, cw, ch, 0xFF020810u);
-        fillRect(fb, cx, cy, cw, ch, kCard);
-        strokeRect(fb, cx, cy, cw, ch, 2, kBorder);
+        // Smooth pill-shaped progress bar.
+        constexpr int bw = 680, bh = 16;
+        const int bx = (kW - bw) / 2;
+        const int by = cy + 324;
+        canvas_->rounded(bx, by, bw, bh, bh / 2, 0x0a1c30, 230);
+        canvas_->strokeRounded(bx, by, bw, bh, bh / 2, 1, kAccent, 70);
+        if (pct > 0) {
+            const int fillW = std::max(bh, (bw * pct) / 100);
+            canvas_->rounded(bx, by, fillW, bh, bh / 2, kBlue, 255);
+            canvas_->rounded(bx, by, fillW, bh, bh / 2, kAccent, 185);
+            if (fillW > 20) {
+                canvas_->rounded(bx + 6, by + 2, fillW - 12, 4, 2, kWhite, 90);
+            }
+        }
 
-        drawTextCentered(fb, "PLAYARR", cy + 56, 8, kAccent);
-        drawTextCentered(fb, status, cy + 150, 4, kWhite);
+        // Detail line (left) & percentage (right) aligned cleanly with bar.
+        canvas_->text(detail, bx, by + 44, 19, kMuted, bw - 90);
+        const std::string pctText = std::to_string(pct) + "%";
+        canvas_->text(pctText, bx + bw - canvas_->textWidth(pctText, 19), by + 44, 19, kAccent);
 
-        // Progress bar.
-        constexpr int bw = 760, bh = 22;
-        const int bx = (kW - bw) / 2, by = cy + 218;
-        fillRect(fb, bx, by, bw, bh, kTrack);
-        const int fillW = (bw * pct) / 100;
-        if (fillW > 0) fillRect(fb, bx, by, fillW, bh, kAccent);
-        strokeRect(fb, bx, by, bw, bh, 2, 0xFF27547Du);
-
-        drawTextCentered(fb, detail, cy + 272, 3, kMuted);
-
+        std::memcpy(buffers_[active_], canvas_->pixels.data(), canvas_->pixels.size() * 4);
         if (sceVideoOutSubmitFlip(video_, active_, ORBIS_VIDEO_OUT_FLIP_VSYNC, frame_) < 0) return;
         const uint64_t deadline = sceKernelGetProcessTime() + 1500000;
         OrbisVideoOutFlipStatus st{};
@@ -314,9 +317,9 @@ bool tryDownloadSelf(const std::string& dir, const std::string& selfUrl, const s
         loaderLog(dir, sourceLabel + ": up to date (" + expectedSha.substr(0, 12) + ")");
         return true;
     }
-    const std::string srcUpper = sourceLabel == "github" ? "GITHUB" : "SERVER";
+    const std::string niceSrc = sourceLabel == "github" ? "GitHub" : "Playarr Server";
     loaderLog(dir, sourceLabel + ": downloading " + selfUrl);
-    screen.show("DOWNLOADING UPDATE " + newTag, "SOURCE: " + srcUpper + "  0%", 5);
+    screen.show("Downloading update " + newTag, "From " + niceSrc, 5);
 
     std::string payload;
     int lastPct = 0;
@@ -326,11 +329,14 @@ bool tryDownloadSelf(const std::string& dir, const std::string& selfUrl, const s
             payload.append(static_cast<const char*>(chunk), n);
             if (total > 0) {
                 const int dlPct = static_cast<int>((payload.size() * 100ULL) / total);
-                if (dlPct >= lastPct + 5 || dlPct == 100) {
+                if (dlPct >= lastPct + 4 || dlPct == 100) {
                     lastPct = dlPct;
                     const int barPct = 5 + (dlPct * 80) / 100;
-                    screen.show("DOWNLOADING UPDATE " + newTag,
-                                "SOURCE: " + srcUpper + "  " + std::to_string(dlPct) + "%", barPct);
+                    const double mbDone = double(payload.size()) / (1024.0 * 1024.0);
+                    const double mbTotal = double(total) / (1024.0 * 1024.0);
+                    char detail[96];
+                    std::snprintf(detail, sizeof(detail), "From %s  •  %.1f / %.1f MB", niceSrc.c_str(), mbDone, mbTotal);
+                    screen.show("Downloading update " + newTag, detail, barPct);
                 }
             }
             return true;
@@ -343,11 +349,11 @@ bool tryDownloadSelf(const std::string& dir, const std::string& selfUrl, const s
         loaderLog(dir, sourceLabel + ": payload too small (" + std::to_string(payload.size()) + ")");
         return false;
     }
-    screen.show("VERIFYING UPDATE " + newTag, "CHECKING SHA-256 SIGNATURE...", 90);
+    screen.show("Verifying update " + newTag, "Checking SHA-256 signature...", 90);
     const std::string gotSha = sha256Hex(payload);
     if (gotSha != expectedSha) {
         loaderLog(dir, sourceLabel + ": SHA-256 mismatch! expected=" + expectedSha.substr(0, 12) + " got=" + gotSha.substr(0, 12));
-        screen.show("UPDATE REJECTED", "SHA-256 MISMATCH", 0);
+        screen.show("Update rejected", "SHA-256 verification failed", 0);
         return false;
     }
     if (!writeBinaryAtomic(dest, payload.data(), payload.size())) {
@@ -355,10 +361,9 @@ bool tryDownloadSelf(const std::string& dir, const std::string& selfUrl, const s
         return false;
     }
     saveInstalledMarkers(dir, gotSha, newTag);
-    const std::string niceSrc = sourceLabel == "github" ? "GitHub" : "Playarr Server";
     try { atomicWrite(dir + "/updated.notice", "Playarr updated to " + newTag + " from " + niceSrc + "!\n"); } catch (...) {}
     loaderLog(dir, sourceLabel + ": updated Playarr.self (" + std::to_string(payload.size()) + " bytes, " + newTag + ")");
-    screen.show("UPDATE INSTALLED " + newTag, "STARTING NEW VERSION...", 100);
+    screen.show("Update installed — " + newTag, "Starting new version...", 100);
     return true;
 }
 
@@ -366,7 +371,7 @@ bool tryUpdateFromServer(const std::string& dir, const Settings& settings, Loade
     const std::string feedUrl = settings.sources.empty() ? std::string() : settings.sources[0].url;
     const std::string origin = serverOriginFromFeedUrl(feedUrl);
     if (origin.empty()) return false;
-    screen.show("CHECKING PLAYARR SERVER...", "FALLBACK UPDATE CHECK", 25);
+    screen.show("Checking Playarr Server...", "Fallback update check", 25);
     std::string body;
     try {
         body = httpGet(origin + "/api/v1/client/release", 64 * 1024);
@@ -406,7 +411,7 @@ bool tryUpdateFromServer(const std::string& dir, const Settings& settings, Loade
 }
 
 bool tryUpdateFromGitHub(const std::string& dir, LoaderScreen& screen) {
-    screen.show("CHECKING FOR UPDATES...", "GITHUB RELEASES", 20);
+    screen.show("Checking for updates...", "GitHub Releases", 20);
     std::string relJson;
     try {
         relJson = httpGet(kGitHubLatestReleaseApiUrl, 256 * 1024);
@@ -481,11 +486,12 @@ int main(int argc, char** argv) {
     sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_SYSTEM_SERVICE);
     sceSystemServiceHideSplashScreen();
 
+    // Read ALL sandbox /app0 resources (font, icon, Playarr.self, version) BEFORE libjbc changes root.
     LoaderScreen screen;
+    screen.prepareAssets();
     screen.open();
-    screen.show("STARTING PLAYARR...", std::string("VERSION ") + PSGI_VERSION, 10);
+    screen.show("Starting Playarr...", "Checking environment", 10);
 
-    // Read ALL sandbox /app0 resources BEFORE libjbc changes the filesystem root.
     const std::string bundledVer = trimSpace(readSmallText(kBundledVerPath));
     std::string bundledSelfBytes = readBinaryFile(kBundledSelfApp0, kMaxSelfBytes);
     try { prepareHttpTrust(); } catch (...) {}
@@ -520,7 +526,7 @@ int main(int argc, char** argv) {
         return finishApplication(1);
     }
 
-    screen.show("LAUNCHING PLAYARR...", "READY", 100);
+    screen.show("Launching Playarr...", "Ready", 100);
     loaderLog(dir, "Launching " + targetSelf + " (" + std::to_string(targetSz) + " bytes)");
     screen.close();
     restoreConsoleCredentials();

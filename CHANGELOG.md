@@ -1,5 +1,9 @@
 # Changelog
 
+## r50.62
+
+- Redesign the **Playarr-Loader** startup & update progress screen (`src/loader.cpp`) to match the main Playarr UI: reuses `Canvas` (`src/canvas.cpp`, FreeType `assets/font.ttf`, anti-aliased SDF rounded glass card, ocean-blue bokeh backdrop, bundled `assets/icon.png` in a glowing rounded frame, pill-shaped progress bar, MB transfer progress, and subtle launcher footer).
+
 ## r50.61
 
 - Update the **About** screen auto-update description to mention startup toast notifications (`Direct GitHub + SHA-256 + Toast`) — GitHub-only release to test the `r50.60` **Playarr-Loader** progress screen and startup toast live on PS4 11.00 + GoldHEN.

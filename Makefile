@@ -118,8 +118,8 @@ build/pkg/Playarr.self: build/app.elf scripts/validate_imports.py
 	$(TOOLS)/create-fself -in=$< -out=build/app.oelf --eboot $@ --paid 0x3800000000000011
 	python3 scripts/validate_imports.py build/app.oelf
 
-LOADER_OBJECTS := $(addprefix build/ps4/,loader.o http.o settings.o catalog.o metadata.o account.o archive_auth.o sfo.o lifecycle.o cJSON.o)
-LOADER_LIBS := -ljbc -lc++ -lSceVideoOut -lSceSysmodule -lSceSystemService -lSceNet -lSceNetCtl -lSceSsl -lc -lkernel
+LOADER_OBJECTS := $(addprefix build/ps4/,loader.o canvas.o http.o settings.o catalog.o metadata.o account.o archive_auth.o sfo.o lifecycle.o cJSON.o)
+LOADER_LIBS := -ljbc -lc++ -lSceVideoOut -lSceFreeType -lSceSysmodule -lSceSystemService -lSceNet -lSceNetCtl -lSceSsl -lc -lkernel
 build/loader.elf: $(LOADER_OBJECTS) Makefile
 	ld.lld -m elf_x86_64 -pie --script $(SDK)/link.x --eh-frame-hdr -L$(SDK)/lib -o $@ $(SDK)/lib/crt1.o $(LOADER_OBJECTS) $(LOADER_LIBS)
 
