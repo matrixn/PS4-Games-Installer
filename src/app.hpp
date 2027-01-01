@@ -27,6 +27,7 @@ class App {
     std::map<int, int> reportedTaskErrors;
     std::set<std::string> pendingCancels;
     std::string activeDownloadUrl;
+    std::string pendingUpdateNotice;
     void refresh(bool remote);
     void log(const std::string& message);
     void saveTasks();

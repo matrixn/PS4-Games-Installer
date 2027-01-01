@@ -1,5 +1,10 @@
 # Changelog
 
+## r50.60
+
+- Add a lightweight native **Playarr-Loader** status & download progress screen (`libSceVideoOut`, 1920×1080 double-buffered, zero external font/asset dependencies) showing live startup update checks and streaming download progress (`httpTransfer`) before launching `Playarr.self`.
+- Add a one-shot startup toast notification (`updated.notice`) displayed after leaving the splash screen whenever `Playarr-Loader` installs a new `Playarr.self` from GitHub or Playarr Server.
+
 ## r50.59
 
 - GitHub-only test release to verify live direct GitHub `Playarr.self` hot update (`r50.58` → `r50.59`) on PS4 11.00 + GoldHEN: appends `[LIVE]` to the **About** screen auto-update line.

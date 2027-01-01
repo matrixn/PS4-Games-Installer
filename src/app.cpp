@@ -11,6 +11,7 @@
 #include <chrono>
 #include <ctime>
 #include <cstdio>
+#include <fcntl.h>
 #include <mutex>
 #include <stdexcept>
 #include <sys/stat.h>
@@ -177,6 +178,24 @@ App::App(const std::string& data, bool preview)
         job.message = "Recovered an owned task from the previous release"; ui.downloads.push_back(std::move(job));
     }
     syncQueued();
+    {
+        const std::string noticePath = directory + "/updated.notice";
+        int fd = open(noticePath.c_str(), O_RDONLY);
+        if (fd >= 0) {
+            char buf[256];
+            const ssize_t n = read(fd, buf, sizeof(buf) - 1);
+            close(fd);
+            unlink(noticePath.c_str());
+            if (n > 0) {
+                std::string text(buf, static_cast<size_t>(n));
+                while (!text.empty() && (text.back() == '\n' || text.back() == '\r' || text.back() == ' ')) text.pop_back();
+                if (!text.empty()) {
+                    pendingUpdateNotice = text;
+                    log("Startup update notice: " + text);
+                }
+            }
+        }
+    }
     log("Preparing cached library views");
     ui.rebuild();
     log("Startup library views ready");
@@ -611,7 +630,13 @@ void App::tick(double elapsed, Video& video) {
         if (!ui.status.empty()) log(ui.status);
         if (startRemote && !worker->busy()) { startRemote = false; refresh(true); }
     }
-    if (bootReady && ui.screen == Screen::Splash) ui.screen = Screen::Dashboard;
+    if (bootReady && ui.screen == Screen::Splash) {
+        ui.screen = Screen::Dashboard;
+        if (!pendingUpdateNotice.empty()) {
+            ui.status = ui.settingsNotice = pendingUpdateNotice;
+            pendingUpdateNotice.clear();
+        }
+    }
     Command command;
     while (ui.take(command)) {
         try {
