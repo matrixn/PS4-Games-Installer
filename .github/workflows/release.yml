@@ -12,15 +12,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - run: bash build-local.sh
+      - env:
+          BRANDED_SERVER_URL: ${{ vars.BRANDED_SERVER_URL || 'https://playarr.raduta.synology.me' }}
+        run: bash build-local.sh
       - name: Run core, native, and HTTP integration tests
         run: make test-core
-      - name: Build branded PKG with hardcoded default server URL
-        env:
-          BRANDED_SERVER_URL: ${{ vars.BRANDED_SERVER_URL || 'https://playarr.raduta.synology.me' }}
-        run: |
-          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -e PSGI_IN_CONTAINER=1 \
-            ps4-games-installer:build python3 scripts/package.py --branded-url "$BRANDED_SERVER_URL"
       - name: Require committed revision and matching release tag
         run: |
           git diff --exit-code HEAD -- revision.json

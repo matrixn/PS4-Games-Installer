@@ -5,6 +5,7 @@ import fnmatch
 import ftplib
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shlex
@@ -77,34 +78,52 @@ def read_target(path):
                   values.get("DEPLOY_PASS", "anonymous@"), destination)
 
 
+def verify_artifact(artifact, revision, input_hash):
+    manifest = json.loads(artifact.with_suffix(".json").read_text())
+    if manifest["revision"] != revision or manifest["input_hash"] != input_hash:
+        raise ValueError()
+    with artifact.open("rb") as stream:
+        digest = hashlib.sha256()
+        while block := stream.read(1024 * 1024):
+            digest.update(block)
+        checksum = digest.hexdigest()
+    if checksum != manifest["sha256"]:
+        raise ValueError()
+    return artifact
+
+
 def current_package(root):
     """Use the committed build record, never an arbitrary old package in dist/."""
     try:
         state = json.loads((root / "revision.json").read_text())
         revision = state["revision"]
-        if type(revision) is not int or revision < 1:
+        if type(revision) is not int or revision < 1 or state["input_hash"] != package.fingerprint(root):
             raise ValueError()
         artifact = root / "dist" / f"PS4Game_installer-{package.release_name(revision)}.pkg"
-        manifest = json.loads(artifact.with_suffix(".json").read_text())
-        if (manifest["revision"] != revision or manifest["input_hash"] != state["input_hash"]
-                or state["input_hash"] != package.fingerprint(root)):
-            raise ValueError()
-        with artifact.open("rb") as stream:
-            digest = hashlib.sha256()
-            while block := stream.read(1024 * 1024):
-                digest.update(block)
-            checksum = digest.hexdigest()
-        if checksum != manifest["sha256"]:
-            raise ValueError()
-        return artifact
+        return verify_artifact(artifact, revision, state["input_hash"])
     except (OSError, ValueError, KeyError, TypeError):
         raise DeployError("Current package or checksum is invalid; rebuild with make before deploying") from None
 
 
-def upload(artifact, target):
-    # A unique temporary name keeps interrupted transfers out of the package list.
-    temporary = f".{artifact.name}.{uuid.uuid4().hex}.upload"
+def current_packages(root):
+    """Return the validated clean package plus the branded package when present."""
+    clean = current_package(root)
+    state = json.loads((root / "revision.json").read_text())
+    branded = root / "dist" / f"PS4Game_installer-{package.release_name(state['revision'])}_branded.pkg"
+    if branded.exists() and branded.with_suffix(".json").exists():
+        try:
+            return [clean, verify_artifact(branded, state["revision"], state["input_hash"])]
+        except (OSError, ValueError, KeyError, TypeError):
+            raise DeployError("Branded package or checksum is invalid; rebuild before deploying") from None
+    return [clean]
+
+
+def upload(artifacts, target):
+    if isinstance(artifacts, Path):
+        artifacts = [artifacts]
+    keep = {artifact.name for artifact in artifacts}
     stage = "connecting"
+    current_temp = None
     with ftplib.FTP(timeout=30) as ftp:
         try:
             ftp.connect(target.host, target.port)
@@ -112,22 +131,28 @@ def upload(artifact, target):
             ftp.login(target.user, target.password)
             stage = "opening DEPLOY_PATH (create it on the PS4 if missing)"
             ftp.cwd(target.path)
-            stage = "uploading"
-            with artifact.open("rb") as source:
-                ftp.storbinary(f"STOR {temporary}", source, blocksize=256 * 1024)
-            stage = "checking remote size"
-            # Some PS4 FTP servers omit SIZE; the completed STOR reply still
-            # confirms the transfer in that case.
-            try:
-                remote_size = ftp.size(temporary)
-            except ftplib.error_perm as error:
-                if not str(error).startswith(("500", "502", "504")):
-                    raise
-                remote_size = None
-            if remote_size is not None and remote_size != artifact.stat().st_size:
-                raise DeployError("Remote package size does not match; final filename was not published")
-            stage = "publishing package (FTP server must support rename)"
-            ftp.rename(temporary, artifact.name)
+            for artifact in artifacts:
+                # A unique temporary name keeps interrupted transfers out of the package list.
+                temporary = f".{artifact.name}.{uuid.uuid4().hex}.upload"
+                current_temp = temporary
+                stage = f"uploading {artifact.name}"
+                with artifact.open("rb") as source:
+                    ftp.storbinary(f"STOR {temporary}", source, blocksize=256 * 1024)
+                stage = f"checking remote size for {artifact.name}"
+                # Some PS4 FTP servers omit SIZE; the completed STOR reply still
+                # confirms the transfer in that case.
+                try:
+                    remote_size = ftp.size(temporary)
+                except ftplib.error_perm as error:
+                    if not str(error).startswith(("500", "502", "504")):
+                        raise
+                    remote_size = None
+                if remote_size is not None and remote_size != artifact.stat().st_size:
+                    raise DeployError(f"Remote size mismatch for {artifact.name}; final filename was not published")
+                stage = f"publishing {artifact.name} (FTP server must support rename)"
+                ftp.rename(temporary, artifact.name)
+                current_temp = None
+                print(f"Deployed {artifact.name} to {target.host}:{target.port}{target.path.rstrip('/')}/")
             stage = "cleaning old PS4Game_installer-*.pkg releases"
             try:
                 entries = ftp.nlst()
@@ -135,34 +160,38 @@ def upload(artifact, target):
                 entries = []
             for entry in entries:
                 base = Path(entry).name
-                if base != artifact.name and fnmatch.fnmatch(base, "PS4Game_installer-*.pkg"):
+                if base not in keep and fnmatch.fnmatch(base, "PS4Game_installer-*.pkg"):
                     try:
                         ftp.delete(base)
                         print(f"Removed old release {base}")
                     except ftplib.Error:
                         print(f"Warning: could not remove old release {base}")
         except (OSError, EOFError, ftplib.Error, DeployError) as error:
-            try:
-                if ftp.sock is not None:
-                    ftp.delete(temporary)
-            except (OSError, EOFError, ftplib.Error, AttributeError):
-                pass
+            if current_temp is not None:
+                try:
+                    if ftp.sock is not None:
+                        ftp.delete(current_temp)
+                except (OSError, EOFError, ftplib.Error, AttributeError):
+                    pass
             if isinstance(error, DeployError):
                 raise
             # FTP replies can echo credentials. Report only the operation here.
             raise DeployError(f"FTP deployment failed while {stage}; check the target and FTP server") from None
-    print(f"Deployed {artifact.name} to {target.host}:{target.port}{target.path.rstrip('/')}/")
 
 
 def main():
     target = read_target(ROOT / ".env")
+    branded_url = os.environ.get("BRANDED_SERVER_URL", "https://playarr.raduta.synology.me").strip()
     # Validate the target before building; the Makefile remains the build entry.
     subprocess.run(["make", "--no-print-directory", "all"], cwd=ROOT, check=True)
+    if branded_url:
+        subprocess.run([sys.executable, str(ROOT / "scripts/package.py"), "--branded-url", branded_url], cwd=ROOT, check=True)
     with (ROOT / ".package.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        artifact = current_package(ROOT)
-        print(f"Uploading {artifact.name} ({artifact.stat().st_size:,} bytes)", flush=True)
-        upload(artifact, target)
+        artifacts = current_packages(ROOT)
+        for artifact in artifacts:
+            print(f"Uploading {artifact.name} ({artifact.stat().st_size:,} bytes)", flush=True)
+        upload(artifacts, target)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,11 @@
 # Changelog
 
+## r50.52
+
+- Build **both** clean (`PS4Game_installer-r*.pkg`) and branded (`PS4Game_installer-r*_branded.pkg`) packages automatically in `build-local.sh` and `scripts/deploy.py` (with `BRANDED_SERVER_URL` defaulting to `https://playarr.raduta.synology.me`).
+- Upload both packages atomically in `scripts/deploy.py` while removing older `PS4Game_installer-*.pkg` releases from FTP.
+- Fall back to `release_name(revision)` in `scripts/package.py --branded-url` when `revision.json` omits `version`.
+
 ## r50.50
 
 - Fix host `-Werror` compilation errors in `src/account.cpp` (check `read()` return value, guard PS4-only helpers `isoTime`/`fnv1aUpdate` with `#ifndef PSGI_HOST`).

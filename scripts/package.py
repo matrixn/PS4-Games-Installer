@@ -63,8 +63,8 @@ def main():
             branded_url = sys.argv[idx + 1].strip()
         if branded_url:
             # Build branded variant using the already-built revision without changing revision.json.
-            version = state["version"]
             revision = state["revision"]
+            version = state.get("version") or release_name(revision)
             b_output = ROOT / "dist" / f"PS4Game_installer-{version}_branded.pkg"
             for obj in ("build/ps4/settings.o", "build/ps4/account.o", "build/ps4/app.o"):
                 p = ROOT / obj

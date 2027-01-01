@@ -2,6 +2,7 @@
 import contextlib
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import socket
@@ -194,6 +195,7 @@ class Deployment(unittest.TestCase):
                                 "DEPLOY_PASS='test password'\nDEPLOY_PATH=/data/pkg\n")
             result = subprocess.run(["make", "-f", str(PROJECT / "Makefile"),
                                      "PSGI_IN_CONTAINER=1", "deploy"], cwd=self.root,
+                                    env={**os.environ, "BRANDED_SERVER_URL": ""},
                                     capture_output=True, text=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertTrue((self.root / "build-was-run").is_file())
