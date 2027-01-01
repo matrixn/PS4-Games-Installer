@@ -13,6 +13,7 @@
 #include <string>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <vector>
 #include <orbis/Sysmodule.h>
 #include <orbis/SystemService.h>
 
@@ -20,7 +21,6 @@ namespace {
 using namespace psgi;
 using Json = std::unique_ptr<cJSON, decltype(&cJSON_Delete)>;
 
-constexpr const char* kBundledSelfSandbox = "/mnt/sandbox/PGIN00001_000/app0/Playarr.self";
 constexpr const char* kBundledSelfApp0 = "/app0/Playarr.self";
 constexpr const char* kBundledVerPath = "/app0/assets/self-version.txt";
 constexpr const char* kGitHubShaUrl = "https://github.com/matrixn/PS4-Games-Installer/releases/latest/download/Playarr.self.sha256";
@@ -70,47 +70,20 @@ bool writeBinaryAtomic(const std::string& path, const void* data, size_t size) {
     return ok;
 }
 
-bool copyFileAtomic(const std::string& src, const std::string& dst) {
-    int in = open(src.c_str(), O_RDONLY);
-    if (in < 0) return false;
-    const std::string tmp = dst + ".tmp";
-    int out = open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0755);
-    if (out < 0) { close(in); return false; }
-    unsigned char buf[65536];
-    bool ok = true;
-    for (;;) {
-        const ssize_t r = read(in, buf, sizeof(buf));
-        if (r == 0) break;
-        if (r < 0) { ok = false; break; }
-        ssize_t off = 0;
-        while (off < r) {
-            const ssize_t w = write(out, buf + off, static_cast<size_t>(r - off));
-            if (w <= 0) { ok = false; break; }
-            off += w;
-        }
-        if (!ok) break;
-    }
-    close(in);
-    if (ok) ok = fsync(out) == 0;
-    if (close(out) != 0) ok = false;
-    if (ok) ok = rename(tmp.c_str(), dst.c_str()) == 0;
-    if (!ok) unlink(tmp.c_str());
-    return ok;
-}
-
-std::string sha256OfFile(const std::string& path) {
+std::string readBinaryFile(const std::string& path, size_t maxBytes) {
     int fd = open(path.c_str(), O_RDONLY);
     if (fd < 0) return {};
-    Sha256 h;
-    unsigned char buf[65536];
+    std::string out;
+    char buf[65536];
     for (;;) {
         const ssize_t n = read(fd, buf, sizeof(buf));
         if (n < 0) { close(fd); return {}; }
         if (n == 0) break;
-        h.update(buf, static_cast<size_t>(n));
+        if (out.size() + static_cast<size_t>(n) > maxBytes) { close(fd); return {}; }
+        out.append(buf, static_cast<size_t>(n));
     }
     close(fd);
-    return h.hexDigest();
+    return out;
 }
 
 void saveInstalledMarkers(const std::string& dir, const std::string& sha, const std::string& tag) {
@@ -173,7 +146,10 @@ bool tryUpdateFromServer(const std::string& dir, const Settings& settings) {
         return (it && cJSON_IsString(it)) ? it->valuestring : "";
     };
     const auto* rdy = cJSON_GetObjectItemCaseSensitive(root.get(), "self_local_ready");
-    if (!rdy || !cJSON_IsTrue(rdy)) return false;
+    if (!rdy || !cJSON_IsTrue(rdy)) {
+        loaderLog(dir, "server: self_local_ready=false (tag=" + str("tag") + ")");
+        return false;
+    }
     const std::string remoteSha = parseSha256HexToken(str("self_sha256"));
     const std::string remoteTag = str("tag");
     std::string url = str("bgft_self_download_url");
@@ -195,25 +171,23 @@ bool tryUpdateFromGitHub(const std::string& dir) {
     return tryDownloadSelf(dir, kGitHubSelfUrl, remoteSha, "github-latest", "github");
 }
 
-void ensureBundledFallback(const std::string& dir, const std::string& bundledVer) {
+void ensureBundledFallback(const std::string& dir, const std::string& bundledVer, const std::string& bundledSelfBytes) {
     const std::string dest = dir + "/Playarr.self";
     const std::string localPkgVer = readSmallText(dir + "/Playarr.self.pkgver");
     const bool pkgUpdated = !bundledVer.empty() && bundledVer != localPkgVer;
     if (fileExistsNonEmpty(dest) && !pkgUpdated) return;
 
-    const char* src = fileExistsNonEmpty(kBundledSelfSandbox) ? kBundledSelfSandbox
-                    : fileExistsNonEmpty(kBundledSelfApp0) ? kBundledSelfApp0 : nullptr;
-    if (!src) {
-        loaderLog(dir, "bundled Playarr.self not found");
+    if (bundledSelfBytes.size() < kMinSelfBytes) {
+        loaderLog(dir, "bundled /app0/Playarr.self missing or too small (" + std::to_string(bundledSelfBytes.size()) + " bytes)");
         return;
     }
-    if (copyFileAtomic(src, dest)) {
-        const std::string sha = sha256OfFile(dest);
+    if (writeBinaryAtomic(dest, bundledSelfBytes.data(), bundledSelfBytes.size())) {
+        const std::string sha = sha256Hex(bundledSelfBytes);
         saveInstalledMarkers(dir, sha, "bundled");
         if (!bundledVer.empty()) atomicWrite(dir + "/Playarr.self.pkgver", bundledVer);
-        loaderLog(dir, "copied bundled Playarr.self from " + std::string(src));
+        loaderLog(dir, "installed bundled Playarr.self (" + std::to_string(bundledSelfBytes.size()) + " bytes, pkgver=" + bundledVer + ")");
     } else {
-        loaderLog(dir, "failed copying bundled Playarr.self");
+        loaderLog(dir, "failed writing bundled Playarr.self");
     }
 }
 }
@@ -224,15 +198,16 @@ int main(int argc, char** argv) {
     sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_SYSTEM_SERVICE);
     sceSystemServiceHideSplashScreen();
 
-    // Read sandbox /app0 resources BEFORE libjbc changes the filesystem root.
+    // Read ALL sandbox /app0 resources BEFORE libjbc changes the filesystem root.
     const std::string bundledVer = readSmallText(kBundledVerPath);
+    std::string bundledSelfBytes = readBinaryFile(kBundledSelfApp0, kMaxSelfBytes);
     try { prepareHttpTrust(); } catch (...) {}
     try { prepareConsole(); } catch (...) {
         return finishApplication(1);
     }
 
     const std::string dir = applicationDataDirectory();
-    loaderLog(dir, "=== Playarr-Loader start ===");
+    loaderLog(dir, "=== Playarr-Loader start (pkgver=" + bundledVer + ", bundled=" + std::to_string(bundledSelfBytes.size()) + ") ===");
 
     Settings settings;
     try {
@@ -242,7 +217,9 @@ int main(int argc, char** argv) {
         loaderLog(dir, std::string("loadSettings warning: ") + e.what());
     }
 
-    ensureBundledFallback(dir, bundledVer);
+    ensureBundledFallback(dir, bundledVer, bundledSelfBytes);
+    bundledSelfBytes.clear();
+    bundledSelfBytes.shrink_to_fit();
 
     // 1. Fast LAN-first check via Playarr Server (plain HTTP when configured).
     // 2. Direct GitHub Releases fallback (HTTPS via packaged cacert.pem).

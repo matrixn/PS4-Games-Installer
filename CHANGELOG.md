@@ -1,5 +1,10 @@
 # Changelog
 
+## r50.54
+
+- Fix **Playarr-Loader** failing on PS4 11.00 with `bundled Playarr.self not found`: read `/app0/Playarr.self` into memory **before** `prepareConsole()` (`libjbc`) alters the sandbox root, then write it atomically to `/data/PS4-Game-Installer/Playarr.self`.
+- Add explicit `self_local_ready` and bundled-size logging in `/data/PS4-Game-Installer/loader.log`.
+
 ## r50.53
 
 - Introduce **Playarr-Loader** (`src/loader.cpp` + header-only FIPS 180-4 `src/sha256.hpp`), a Store-Loader-style 2-stage bootloader (`eboot.bin`) that hot-updates `/data/PS4-Game-Installer/Playarr.self` without reinstalling the `.pkg`:
