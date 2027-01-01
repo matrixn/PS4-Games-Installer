@@ -103,7 +103,6 @@ class LoaderScreen {
 
         // Translucent Playarr glass card.
         canvas_->rounded(cx, cy, cw, ch, 28, kPanel, 232);
-        canvas_->strokeRounded(cx, cy, cw, ch, 28, 2, kAccent, 115);
 
         // Subtle top inner sheen bar.
         canvas_->rounded(cx + 40, cy + 1, cw - 80, 2, 1, kAccent, 90);
@@ -113,7 +112,6 @@ class LoaderScreen {
         const int ix = (kW - iconSz) / 2;
         const int iy = cy + 44;
         canvas_->rounded(ix - 8, iy - 8, iconSz + 16, iconSz + 16, 30, kAccent, 30);
-        canvas_->strokeRounded(ix - 4, iy - 4, iconSz + 8, iconSz + 8, 26, 2, kAccent, 130);
         if (icon_.width > 0 && icon_.height > 0) {
             canvas_->imageRounded(icon_, ix, iy, iconSz, iconSz, 22, 255, true);
         } else {
@@ -200,7 +198,6 @@ public:
         const int bx = (kW - bw) / 2;
         const int by = cy + 324;
         canvas_->rounded(bx, by, bw, bh, bh / 2, 0x0a1c30, 230);
-        canvas_->strokeRounded(bx, by, bw, bh, bh / 2, 1, kAccent, 70);
         if (pct > 0) {
             const int fillW = std::max(bh, (bw * pct) / 100);
             canvas_->rounded(bx, by, fillW, bh, bh / 2, kBlue, 255);

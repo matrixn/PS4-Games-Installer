@@ -11,6 +11,11 @@ namespace psgi {
 namespace {
 constexpr uint32_t White = 0xf2f7ff, Muted = 0x9bbdd8, Accent = 0x7ae5e0, Blue = 0x267bb8, Panel = 0x102c49;
 const char* Copyright = "Created by e1z0 (c) 2026 Vintage2000.org";
+void leftAccentBar(Canvas& c, int x, int y, int h, uint32_t color, uint8_t alpha = 235) {
+    const int inset = std::min(16, std::max(6, h / 5));
+    const int bh = std::max(8, h - inset * 2);
+    c.rounded(x + 2, y + inset, 4, bh, 2, color, alpha);
+}
 void scrollIndicator(Canvas& c, size_t total, size_t start, size_t count, int x, int top, int height) {
     if (!count || total <= count || height < 60) return;
     const size_t shown = std::min(count, total - std::min(start, total));
@@ -170,7 +175,6 @@ void Renderer::panel(Canvas& c, int x, int y, int w, int h, const std::string& t
     c.rectangle(0, 0, Canvas::Width, Canvas::Height, 0x020b17, 170);
     c.rounded(x + 6, y + 10, w, h, 20, 0x00040d, 90);
     c.rounded(x, y, w, h, 20, Panel, 250);
-    c.strokeRounded(x, y, w, h, 20, 1, 0xffffff, 36);
     c.text(title, x + 40, y + 68, 36, White, w - 80);
 }
 void Renderer::menu(Canvas& c, const std::vector<std::string>& rows, size_t selected,
@@ -183,8 +187,8 @@ void Renderer::menu(Canvas& c, const std::vector<std::string>& rows, size_t sele
     for (size_t i = start; i < rows.size() && i - start < count; ++i) {
         int top = y + int(i - start) * rowHeight;
         if (i == selected) {
-            c.rounded(x, top - 32, contentWidth, rowHeight - 4, 10, Blue, 185);
-            c.strokeRounded(x, top - 32, contentWidth, rowHeight - 4, 10, 1, Accent, 190);
+            c.rounded(x, top - 32, contentWidth, rowHeight - 4, 10, 0x163a5f, 235);
+            leftAccentBar(c, x, top - 32, rowHeight - 4, Accent);
         }
         c.text(rows[i], x + 20, top, 27, i == selected ? White : Muted, contentWidth - 40);
     }
@@ -205,7 +209,7 @@ void Renderer::drawNotification(Canvas& c, const Ui& ui, double time) {
     const int y = bottom ? 1080-margin-height : margin;
     c.rounded(x+4, y+6, width, height, 14, 0x00040d, 140);
     c.rounded(x, y, width, height, 14, 0x102c49, 248);
-    c.strokeRounded(x, y, width, height, 14, 1, Accent, 190);
+    leftAccentBar(c, x, y, height, Accent);
     c.text("Playarr", x+24, y+33, 18, Accent, width-48);
     wrapped(c, notificationText, x+24, y+69, width-48, 21, 2, White);
 }
@@ -229,7 +233,6 @@ void Renderer::drawQueueBar(Canvas& c, const Ui& ui) {
     constexpr int pw = 880, ph = 30, px = (Canvas::Width - pw) / 2, py = 10;
     c.rounded(px, py, pw, ph, 10, 0x081728, 236);
     if (pct > 0.0) c.rounded(px, py, std::max(12, int(pw * pct)), ph, 10, Blue, 120);
-    c.strokeRounded(px, py, pw, ph, 10, 1, Accent, 165);
     std::string label = queueStageName(active->stage) + ": " + active->entry.name;
     if (active->total) label += "  " + std::to_string(unsigned(pct * 100.0 + 0.5)) + "%";
     if (active->bytesPerSecond && (active->stage == QueueStage::Downloading || active->stage == QueueStage::Installing))
@@ -260,25 +263,21 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             constexpr int tw = 74, th = 36;
             c.text(on ? "ON" : "OFF", x - 52, y + 25, 16, on ? Accent : Muted, 46);
             c.rounded(x, y, tw, th, th / 2, on ? Blue : 0x1a3149, 255);
-            if (on) c.rounded(x, y, tw, th, th / 2, Accent, 120);
-            c.strokeRounded(x, y, tw, th, th / 2, focused ? 2 : 1, on ? Accent : 0x4f6d88, focused ? 240 : 140);
+            if (on) c.rounded(x, y, tw, th, th / 2, Accent, focused ? 140 : 110);
             const int knobX = on ? (x + tw - 31) : (x + 5);
             c.rounded(knobX, y + 5, 26, 26, 13, on ? White : 0xb5cade, 255);
         };
 
         // Top header bar (full-screen, no sidebar).
         c.imageRounded(*(playarrIcon ? playarrIcon : placeholder), 96, 44, 52, 52, 12, 255, true);
-        c.strokeRounded(94, 42, 56, 56, 14, 1, Accent, 130);
         c.boldText("Settings", 168, 84, 38, White, 420);
         c.rounded(366, 56, 92, 28, 14, 0x123250, 220);
-        c.strokeRounded(366, 56, 92, 28, 14, 1, Accent, 110);
         c.text(PSGI_VERSION, 366 + (92 - c.textWidth(PSGI_VERSION, 15)) / 2, 76, 15, Accent, 84);
 
         const std::string badgeText = ui.settingsNotice.empty() ? "Auto-saved" : ui.settingsNotice;
         const int badgeW = std::min(720, c.textWidth(badgeText, 18) + 52);
         const int badgeX = 1824 - badgeW;
         c.rounded(badgeX, 50, badgeW, 40, 20, 0x0e2844, 230);
-        c.strokeRounded(badgeX, 50, badgeW, 40, 20, 1, Accent, ui.settingsNotice.empty() ? 95 : 190);
         c.rounded(badgeX + 18, 65, 10, 10, 5, Accent, 255);
         c.text(badgeText, badgeX + 38, 76, 18, ui.settingsNotice.empty() ? Muted : White, badgeW - 50);
 
@@ -291,8 +290,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             const int tx = tabStartX + i * (tabW + tabGap);
             const bool active = (static_cast<size_t>(i) == ui.settingsTab);
             c.rounded(tx, 128, tabW, 74, 16, active ? 0x15395d : 0x0b2036, active ? 245 : 195);
-            c.strokeRounded(tx, 128, tabW, 74, 16, active ? 2 : 1, active ? Accent : 0xffffff, active ? 215 : 28);
-            if (active) c.rounded(tx + 24, 194, tabW - 48, 4, 2, Accent, 255);
+            if (active) leftAccentBar(c, tx, 128, 74, Accent);
             c.boldText(tabTitles[i], tx + 24, 160, 23, active ? White : Muted, tabW - 48);
             c.text(tabSubs[i], tx + 24, 186, 15, active ? Accent : 0x7698b5, tabW - 48);
         }
@@ -308,8 +306,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             constexpr int rx = 96, rw = 1728;
 
             c.rounded(rx, ry, rw, rowH, 16, focused ? 0x163a5f : 0x0c223a, focused ? 245 : 210);
-            c.strokeRounded(rx, ry, rw, rowH, 16, focused ? 2 : 1, focused ? Accent : 0xffffff, focused ? 225 : 22);
-            if (focused) c.rounded(rx + 2, ry + 18, 5, rowH - 36, 3, Accent, 255);
+            if (focused) leftAccentBar(c, rx, ry, rowH, Accent);
 
             std::string title, desc, actionLabel, cycleValue, urlValue;
             bool isToggle = false, toggleOn = false, isCycle = false, isUrl = false;
@@ -409,8 +406,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             } else if (isCycle) {
                 constexpr int pw = 290, ph = 46;
                 const int px = rightEdge - pw, py = ry + 23;
-                c.rounded(px, py, pw, ph, ph / 2, focused ? 0x0e2c4a : 0x091c30, 245);
-                c.strokeRounded(px, py, pw, ph, ph / 2, focused ? 2 : 1, focused ? Accent : 0x456582, focused ? 225 : 130);
+                c.rounded(px, py, pw, ph, ph / 2, focused ? 0x0d2b47 : 0x091c30, 245);
                 c.text("<", px + 18, py + 31, 22, focused ? Accent : Muted);
                 c.text(">", px + pw - 30, py + 31, 22, focused ? Accent : Muted);
                 const int vw = c.textWidth(cycleValue, 20);
@@ -420,20 +416,17 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 const int editX = rightEdge - editW;
                 const int boxX = editX - boxGap - boxW;
                 const int boxY = ry + 22;
-                c.rounded(boxX, boxY, boxW, boxH, 12, 0x061729, 245);
-                c.strokeRounded(boxX, boxY, boxW, boxH, 12, focused ? 2 : 1, focused ? Accent : 0x3b5b78, focused ? 220 : 120);
+                c.rounded(boxX, boxY, boxW, boxH, 12, focused ? 0x071d33 : 0x061729, 245);
                 const std::string shown = urlValue.empty() ? "Not set — press X to enter URL" : urlValue;
                 c.text(shown, boxX + 18, boxY + 31, 18, urlValue.empty() ? Muted : White, boxW - 36);
 
                 c.rounded(editX, boxY, editW, boxH, 12, focused ? Blue : 0x163450, 255);
-                c.strokeRounded(editX, boxY, editW, boxH, 12, 1, Accent, focused ? 240 : 120);
                 const int ew = c.textWidth("Edit", 19);
                 c.text("Edit", editX + (editW - ew) / 2, boxY + 31, 19, White);
             } else {
                 constexpr int bw = 184, bh = 46;
                 const int bx = rightEdge - bw, by = ry + 23;
                 c.rounded(bx, by, bw, bh, bh / 2, focused ? Blue : 0x122f4b, 245);
-                c.strokeRounded(bx, by, bw, bh, bh / 2, focused ? 2 : 1, focused ? Accent : 0x456582, focused ? 235 : 125);
                 const int lw = c.textWidth(actionLabel, 19);
                 c.text(actionLabel, bx + (bw - lw) / 2, by + 30, 19, White, bw - 28);
             }
@@ -503,16 +496,12 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             if (glass) {
                 c.rounded(x+4, y+8, w, h, 20, 0x00030a, 95);
                 c.rounded(x, y, w, h, 20, 0x0d1526, 206);
-                c.strokeRounded(x, y, w, h, 20, 1, theme.border, 155);
             } else if (library) {
                 c.rounded(x+3, y+6, w, h, 18, 0x00040c, 85);
                 c.rounded(x, y, w, h, 18, 0x0f1726, 232);
-                c.strokeRounded(x, y, w, h, 18, 1, 0xffffff, 34);
             } else {
-                const auto edge = dashboard ? theme.border : 0x31343b;
                 const auto fill = dashboard ? 0x0c1018 : 0x111317;
                 c.rounded(x, y, w, h, 14, fill, 240);
-                c.strokeRounded(x, y, w, h, 14, 1, edge, dashboard ? 120 : 100);
             }
         };
         // Enum values retain their on-disk meaning across releases.
@@ -524,10 +513,8 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         } else if (library) {
             panel(65, 92, 385, 773);
             c.imageRounded(cover, 81, 108, 353, 470, 14);
-            c.strokeRounded(81, 108, 353, 470, 14, 1, 0xffffff, 38);
             const std::string st = packageStatus(game);
             c.rounded(93, 604, 156, 30, 15, theme.primary, 42);
-            c.strokeRounded(93, 604, 156, 30, 15, 1, theme.primary, 175);
             c.text(st, 110, 625, 15, theme.primary, 130);
             c.text("BASE GAME", 95, 672, 16, Muted, 330);
             c.text(game.version.empty() ? "Version unknown" : "Version " + game.version, 95, 706, 23, White, 330);
@@ -536,7 +523,6 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         } else {
             panel(65, 75, 385, 665);
             c.imageRounded(cover, 80, 90, 355, 475, glass ? 14 : 10);
-            if (glass) c.strokeRounded(80, 90, 355, 475, 14, 1, 0xffffff, 42);
             c.text("BASE GAME", 95, 608, 17, theme.primary, 330);
             c.text(packageStatus(game), 95, 646, 25, White, 330);
             c.text(game.version.empty() ? "Version unknown" : "Version " + game.version, 95, 686, 20, Muted, 330);
@@ -563,7 +549,6 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             // Subtle floating glass rail behind the tab pills
             const int railW = 5 * tabWidth + 4 * tabGap + 16;
             c.rounded(tabX - 8, tabY - 7, railW, 60, 30, 0x0b1220, 175);
-            c.strokeRounded(tabX - 8, tabY - 7, railW, 60, 30, 1, 0xffffff, 28);
         }
         for (size_t i = 0; i < 5; ++i) {
             const int x = tabX + int(i) * (tabWidth + tabGap);
@@ -575,20 +560,18 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     tabTextCol = theme.onPrimary;
                 } else if (library) {
                     c.rounded(x, tabY, tabWidth, 46, 12, 0x1a2840, 240);
-                    c.strokeRounded(x, tabY, tabWidth, 46, 12, 2, theme.primary, 225);
+                    leftAccentBar(c, x, tabY, 46, theme.primary);
                     tabTextCol = White;
                 } else if (focusStyle) {
                     c.rounded(x + 8, tabY + 46, tabWidth - 16, 4, 2, theme.primary, 255);
                     tabTextCol = theme.primary;
                 } else {
-                    // Dashboard / Adaptive OLED Glow: crisp pill with clean SDF ring, NO flat cut-through line
                     c.rounded(x, tabY, tabWidth, 46, 23, theme.glow, 185);
-                    c.strokeRounded(x, tabY, tabWidth, 46, 23, 2, theme.primary, 235);
+                    leftAccentBar(c, x + 4, tabY, 46, theme.primary);
                     tabTextCol = White;
                 }
             } else if (dashboard) {
                 c.rounded(x, tabY, tabWidth, 46, 23, 0xffffff, 12);
-                c.strokeRounded(x, tabY, tabWidth, 46, 23, 1, 0xffffff, 24);
             } else if (library) {
                 c.rounded(x, tabY, tabWidth, 46, 12, 0xffffff, 10);
             }
@@ -656,11 +639,11 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     } else if (library) {
                         rowFill = selectedRow ? 0x1b2c48 : 0x121c2e;
                         c.rounded(rowsX, y-32, rowsW, 49, 10, rowFill, 240);
-                        c.strokeRounded(rowsX, y-32, rowsW, 49, 10, selectedRow ? 2 : 1, selectedRow ? theme.primary : 0xffffff, selectedRow ? 220 : 26);
+                        if (selectedRow) leftAccentBar(c, rowsX, y-32, 49, theme.primary);
                     } else {
                         rowFill = selectedRow ? theme.glow : 0x101721;
                         c.rounded(rowsX, y-32, rowsW, 49, 10, rowFill, 235);
-                        c.strokeRounded(rowsX, y-32, rowsW, 49, 10, selectedRow ? 2 : 1, selectedRow ? theme.border : 0x344354, selectedRow ? 235 : 95);
+                        if (selectedRow) leftAccentBar(c, rowsX, y-32, 49, theme.primary);
                     }
                     auto contrastText = [](uint32_t bg) -> uint32_t {
                         auto lin = [](double v) { v /= 255.0; return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
@@ -761,7 +744,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             const int tx = 260, ty = 190, tw = 1400, th = 690;
             c.rounded(tx, ty, tw, th, 14, 0x070a10, 246);
             c.rounded(tx + 12, ty + 10, tw - 24, 42, 9, 0x101828, 255);
-            c.strokeRounded(tx, ty, tw, th, 14, 2, Accent, 210);
+            leftAccentBar(c, tx, ty, th, Accent, 180);
             c.text("VIDEO DEBUG CONSOLE  (L2 / R2 scroll  •  Disable Debug mode in Settings to hide)", tx + 26, ty + 37, 18, Accent, tw - 52);
             const size_t maxLines = 18;
             const size_t start = std::min(ui.videoDebugScroll, ui.videoDebugLogs.size() > maxLines ? ui.videoDebugLogs.size() - maxLines : 0);
@@ -866,7 +849,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         const int y=268+int(i-sidebarStart)*57;
         if(focus) {
             c.rounded(56,y-35,262,50,12,ui.sidebar ? Blue : Panel,210);
-            c.strokeRounded(56,y-35,262,50,12,1,Accent,ui.sidebar ? 210 : 120);
+            leftAccentBar(c, 56, y - 35, 50, Accent, ui.sidebar ? 245 : 150);
         }
         c.text(sidebarRows[i].name,genre ? 94 : 78,y,genre ? 22 : 27,focus ? White : Muted,genre ? 197 : 220);
     }
@@ -876,8 +859,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
     if (onAvailableList) {
         auto chip = [&](int x, const std::string& label, bool active) -> int {
             const int cw = c.textWidth(label, 16) + 28;
-            c.rounded(x, 178, cw, 34, 17, active ? 0x123e60 : 0x0d253d, 235);
-            c.strokeRounded(x, 178, cw, 34, 17, 1, active ? Accent : 0x456582, active ? 225 : 120);
+            c.rounded(x, 178, cw, 34, 17, active ? 0x144166 : 0x0d253d, 235);
             c.text(label, x + 14, 201, 16, active ? Accent : Muted, cw - 20);
             return x + cw + 10;
         };
@@ -901,7 +883,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             const auto& g = ui.available[banner[idx]];
             const auto [updCount, dlcCount] = ui.relatedPackageCounts(g.titleId);
             c.rounded(366, 228, 1492, 298, 18, Panel, 232);
-            c.strokeRounded(366, 228, 1492, 298, 18, bannerFocus ? 2 : 1, bannerFocus ? Accent : 0xffffff, bannerFocus ? 210 : 32);
+            if (bannerFocus) leftAccentBar(c, 366, 228, 298, Accent);
             auto img = artwork.request(coverArtwork(g), bannerFocus, true);
             if (!img) img = artwork.request(g, bannerFocus);
             c.imageRounded(*(img ? img : placeholder), 392, 252, 230, 246, 14);
@@ -952,7 +934,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 const int cx = 366 + int(ci) * 377;
                 const bool catFocus = !ui.sidebar && ui.dashboardOnCategories && ui.dashboardCatIndex == ci;
                 c.rounded(cx, 576, 360, 350, 14, Panel, 224);
-                c.strokeRounded(cx, 576, 360, 350, 14, catFocus ? 2 : 1, catFocus ? Accent : 0xffffff, catFocus ? 210 : 28);
+                if (catFocus) leftAccentBar(c, cx, 576, 350, Accent);
                 c.text(trTaxonomy(ui.settings.language, cat), cx + 18, 610, 22, White, 250);
                 c.rounded(cx + 286, 588, 56, 28, 14, Blue, 210);
                 c.text(std::to_string(list.size()), cx + 306, 608, 15, White, 30);
@@ -962,7 +944,10 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     const auto [u, d] = ui.relatedPackageCounts(g.titleId);
                     const int gy = 656 + int(gi) * 66;
                     const bool rowFocus = catFocus && ui.dashboardCatItem == gi;
-                    if (rowFocus) c.rounded(cx + 10, gy - 20, 340, 58, 8, Blue, 220);
+                    if (rowFocus) {
+                        c.rounded(cx + 10, gy - 20, 340, 58, 8, 0x18416b, 235);
+                        leftAccentBar(c, cx + 10, gy - 20, 58, Accent);
+                    }
                     c.text(g.name, cx + 20, gy + 2, 18, White, 320);
                     std::string sub = (g.size ? shortSize(g.size) : "PKG");
                     if (u) sub += " • " + std::to_string(u) + "U";
@@ -1008,8 +993,8 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 const auto& entry = ui.entries()[ui.visible[position].index];
                 int x = 366 + col * 376;
                 bool focus = position == ui.position() && !ui.sidebar;
-                c.rounded(x, y, 330, 319, 14, Panel, focus ? 245 : 196);
-                c.strokeRounded(x, y, 330, 319, 14, focus ? 2 : 1, focus ? Accent : 0xffffff, focus ? 225 : 26);
+                c.rounded(x, y, 330, 319, 14, focus ? 0x153658 : Panel, focus ? 245 : 196);
+                if (focus) leftAccentBar(c, x, y, 319, Accent);
                 auto image = artwork.request(entry, focus);
                 c.imageRounded(*(image ? image : placeholder), x + 55, y + 12, 220, 204, 10);
                 if (!state(entry).empty()) {
@@ -1111,8 +1096,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             const int ry = 178 + int(i) * 82;
             const bool focused = (i == ui.filterDrawerIndex);
             c.rounded(1388, ry, 496, 68, 14, focused ? 0x163a5f : 0x102842, focused ? 248 : 210);
-            c.strokeRounded(1388, ry, 496, 68, 14, focused ? 2 : 1, focused ? Accent : 0xffffff, focused ? 225 : 22);
-            if (focused) c.rounded(1390, ry + 14, 4, 40, 2, Accent, 255);
+            if (focused) leftAccentBar(c, 1388, ry, 68, Accent);
             c.text(rows[i].first, 1412, ry + 41, 21, focused ? White : 0xd0e2f5, 210);
             if (i == 5) {
                 const bool on = ui.settings.notInstalledOnly;
@@ -1120,21 +1104,18 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 c.text(on ? "ON" : "OFF", sx - 44, sy + 23, 15, on ? Accent : Muted, 40);
                 c.rounded(sx, sy, 68, 34, 17, on ? Blue : 0x1a3149, 255);
                 if (on) c.rounded(sx, sy, 68, 34, 17, Accent, 120);
-                c.strokeRounded(sx, sy, 68, 34, 17, 1, on ? Accent : 0x4f6d88, 180);
                 c.rounded(on ? sx + 38 : sx + 4, sy + 4, 26, 26, 13, on ? White : 0xb5cade, 255);
             } else if (i == 6 || i == 7) {
                 const std::string tag = i == 6 ? "Reset" : "Open >";
                 const int tw = c.textWidth(tag, 17) + 30;
                 const int tx = 1864 - tw;
                 c.rounded(tx, ry + 16, tw, 36, 18, focused ? Blue : 0x163450, 240);
-                c.strokeRounded(tx, ry + 16, tw, 36, 18, 1, Accent, focused ? 225 : 100);
                 c.text(tag, tx + 15, ry + 40, 17, White, tw - 20);
             } else {
                 const std::string val = rows[i].second;
                 constexpr int pw = 236;
                 const int px = 1864 - pw, py = ry + 15;
-                c.rounded(px, py, pw, 38, 19, 0x091c30, 245);
-                c.strokeRounded(px, py, pw, 38, 19, 1, focused ? Accent : 0x456582, focused ? 210 : 120);
+                c.rounded(px, py, pw, 38, 19, focused ? 0x0d2b47 : 0x091c30, 245);
                 c.text("<", px + 14, py + 26, 19, focused ? Accent : Muted);
                 c.text(">", px + pw - 24, py + 26, 19, focused ? Accent : Muted);
                 const int vw = c.textWidth(val, 17);

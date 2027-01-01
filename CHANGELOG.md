@@ -1,5 +1,9 @@
 # Changelog
 
+## r50.64
+
+- Remove all wrap-around `strokeRounded` selection/outline borders across the entire UI (`src/render.cpp` and `src/loader.cpp`) and standardize focus feedback on a crisp, subtle rounded **left accent bar** (`leftAccentBar`) — covering `Settings` tabs/cards/controls, `Available` tiles/chips/filter drawer, `Sidebar`, `Dashboard` banner and genre cards, `GamePage` tabs/rows, `menu()` lists, toast notifications, queue pill, modals, and `Playarr-Loader`.
+
 ## r50.63
 
 - Remove the expandable genre list (`[+] / [-]`) under **Available** in the sidebar for cleaner navigation (`Dashboard`, `Installed`, `Available`, `Server favorites`, `Settings`).
