@@ -1,5 +1,9 @@
 # Changelog
 
+## r50.59
+
+- GitHub-only test release to verify live direct GitHub `Playarr.self` hot update (`r50.58` → `r50.59`) on PS4 11.00 + GoldHEN: appends `[LIVE]` to the **About** screen auto-update line.
+
 ## r50.58
 
 - Fix direct GitHub `Playarr.self` download TLS trust failure (`0x8095F00C` / `verify=0x00000020`) on `release-assets.githubusercontent.com`: load **both** Let's Encrypt compatibility intermediates (`YR1` and `YR2`) from `assets/letsencrypt-gen-y.pem` in `src/http.cpp` instead of only `letsEncryptCert.front()` (`YR1`).
