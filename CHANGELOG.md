@@ -1,5 +1,9 @@
 # Changelog
 
+## r50.57
+
+- Show `Auto-update: Playarr-Loader (Direct GitHub + SHA-256).` on the **About** screen to verify direct GitHub hot self-updates on PS4 11.00 + GoldHEN.
+
 ## r50.56
 
 - Fix direct GitHub auto-update failing with `0x80431073` (`SCE_HTTP_ERROR_TOO_LARGE_RESPONSE_HEADER` — GitHub's CSP header is 5.5 KB vs `libSceHttp`'s 5 KB default):
