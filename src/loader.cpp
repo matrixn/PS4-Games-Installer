@@ -4,6 +4,7 @@
 #include "account.hpp"
 #include "json.hpp"
 #include "platform.hpp"
+#include "revision.hpp"
 #include "settings.hpp"
 #include "sha256.hpp"
 #include <cstdio>
@@ -28,19 +29,33 @@ constexpr const char* kGitHubSelfUrl = "https://github.com/matrixn/PS4-Games-Ins
 constexpr size_t kMaxSelfBytes = 32u * 1024u * 1024u;
 constexpr size_t kMinSelfBytes = 16u * 1024u;
 
+off_t fileSizeBytes(const std::string& path) {
+    int fd = open(path.c_str(), O_RDONLY);
+    if (fd < 0) return -1;
+    const off_t sz = lseek(fd, 0, SEEK_END);
+    close(fd);
+    return sz;
+}
+
 void loaderLog(const std::string& dir, const std::string& msg) {
     const std::string path = dir + "/loader.log";
-    struct stat st{};
-    const bool trunc = stat(path.c_str(), &st) == 0 && st.st_size > 64 * 1024;
+    const off_t sz = fileSizeBytes(path);
+    const bool trunc = sz > 64 * 1024;
     if (FILE* f = std::fopen(path.c_str(), trunc ? "wb" : "ab")) {
         std::fprintf(f, "%s\n", msg.c_str());
         std::fclose(f);
     }
 }
 
+std::string trimSpace(std::string s) {
+    while (!s.empty() && (s.back() == '\n' || s.back() == '\r' || s.back() == ' ' || s.back() == '\t')) s.pop_back();
+    size_t i = 0;
+    while (i < s.size() && (s[i] == '\n' || s[i] == '\r' || s[i] == ' ' || s[i] == '\t')) ++i;
+    return s.substr(i);
+}
+
 bool fileExistsNonEmpty(const std::string& path) {
-    struct stat st{};
-    return stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode) && st.st_size >= static_cast<off_t>(kMinSelfBytes);
+    return fileSizeBytes(path) >= static_cast<off_t>(kMinSelfBytes);
 }
 
 std::string readSmallText(const std::string& path) {
@@ -152,6 +167,18 @@ bool tryUpdateFromServer(const std::string& dir, const Settings& settings) {
     }
     const std::string remoteSha = parseSha256HexToken(str("self_sha256"));
     const std::string remoteTag = str("tag");
+    const std::string curTag = trimSpace(readSmallText(dir + "/Playarr.self.tag"));
+    // Never downgrade a newer local/bundled build to an older mirrored release.
+    if (const auto cmpBundled = compareClientTags(remoteTag, PSGI_VERSION); cmpBundled && *cmpBundled <= 0) {
+        loaderLog(dir, "server: skipped (remote " + remoteTag + " <= bundled " + PSGI_VERSION + ")");
+        return true;
+    }
+    if (!curTag.empty() && curTag != "bundled") {
+        if (const auto cmpCur = compareClientTags(remoteTag, curTag); cmpCur && *cmpCur <= 0) {
+            loaderLog(dir, "server: up to date (remote " + remoteTag + " <= installed " + curTag + ")");
+            return true;
+        }
+    }
     std::string url = str("bgft_self_download_url");
     if (url.empty()) url = str("self_download_url");
     if (!url.empty() && url[0] == '/') url = origin + url;
@@ -173,7 +200,7 @@ bool tryUpdateFromGitHub(const std::string& dir) {
 
 void ensureBundledFallback(const std::string& dir, const std::string& bundledVer, const std::string& bundledSelfBytes) {
     const std::string dest = dir + "/Playarr.self";
-    const std::string localPkgVer = readSmallText(dir + "/Playarr.self.pkgver");
+    const std::string localPkgVer = trimSpace(readSmallText(dir + "/Playarr.self.pkgver"));
     const bool pkgUpdated = !bundledVer.empty() && bundledVer != localPkgVer;
     if (fileExistsNonEmpty(dest) && !pkgUpdated) return;
 
@@ -184,7 +211,7 @@ void ensureBundledFallback(const std::string& dir, const std::string& bundledVer
     if (writeBinaryAtomic(dest, bundledSelfBytes.data(), bundledSelfBytes.size())) {
         const std::string sha = sha256Hex(bundledSelfBytes);
         saveInstalledMarkers(dir, sha, "bundled");
-        if (!bundledVer.empty()) atomicWrite(dir + "/Playarr.self.pkgver", bundledVer);
+        if (!bundledVer.empty()) atomicWrite(dir + "/Playarr.self.pkgver", bundledVer + "\n");
         loaderLog(dir, "installed bundled Playarr.self (" + std::to_string(bundledSelfBytes.size()) + " bytes, pkgver=" + bundledVer + ")");
     } else {
         loaderLog(dir, "failed writing bundled Playarr.self");
@@ -199,7 +226,7 @@ int main(int argc, char** argv) {
     sceSystemServiceHideSplashScreen();
 
     // Read ALL sandbox /app0 resources BEFORE libjbc changes the filesystem root.
-    const std::string bundledVer = readSmallText(kBundledVerPath);
+    const std::string bundledVer = trimSpace(readSmallText(kBundledVerPath));
     std::string bundledSelfBytes = readBinaryFile(kBundledSelfApp0, kMaxSelfBytes);
     try { prepareHttpTrust(); } catch (...) {}
     try { prepareConsole(); } catch (...) {
@@ -228,12 +255,13 @@ int main(int argc, char** argv) {
     }
 
     const std::string targetSelf = dir + "/Playarr.self";
-    if (!fileExistsNonEmpty(targetSelf)) {
-        loaderLog(dir, "FATAL: no Playarr.self available to launch");
+    const off_t targetSz = fileSizeBytes(targetSelf);
+    if (targetSz < static_cast<off_t>(kMinSelfBytes)) {
+        loaderLog(dir, "FATAL: no Playarr.self available to launch (size=" + std::to_string(targetSz) + ")");
         return finishApplication(1);
     }
 
-    loaderLog(dir, "Launching " + targetSelf);
+    loaderLog(dir, "Launching " + targetSelf + " (" + std::to_string(targetSz) + " bytes)");
     restoreConsoleCredentials();
     const int rc = sceSystemServiceLoadExec(targetSelf.c_str(), nullptr);
     // Only reached if LoadExec itself failed.

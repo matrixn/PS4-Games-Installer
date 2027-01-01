@@ -1,5 +1,10 @@
 # Changelog
 
+## r50.55
+
+- Fix **Playarr-Loader** false `FATAL: no Playarr.self available to launch` on PS4 11.00 after writing `Playarr.self`: replace `stat()` with `open()` + `lseek(SEEK_END)` (avoiding OpenOrbis `struct stat` ABI mismatch).
+- Trim whitespace on `pkgver`/`tag` markers and guard against downgrading a newer bundled/installed `Playarr.self` to an older mirrored release on the server (`compareClientTags`).
+
 ## r50.54
 
 - Fix **Playarr-Loader** failing on PS4 11.00 with `bundled Playarr.self not found`: read `/app0/Playarr.self` into memory **before** `prepareConsole()` (`libjbc`) alters the sandbox root, then write it atomically to `/data/PS4-Game-Installer/Playarr.self`.
