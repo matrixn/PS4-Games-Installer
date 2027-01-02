@@ -12,6 +12,62 @@ namespace psgi {
 namespace {
 constexpr uint32_t White = 0xf4f7fa, Muted = 0x8fa3b8, Accent = 0x38bdf8, Gold = 0xd4a857, Blue = 0x183d63, Panel = 0x0d1624;
 const char* Copyright = "Based on PS4 Games Installer by e1z0 (c) 2026 Vintage2000.org";
+// Smooth circular spinning conic-gradient ring around the transparent Playarr logo:
+// Dacian Gold (#d4a857) -> Light Blue (#38bdf8) -> Dark Gray (#233042) -> White (#f8fafc) -> Gold.
+void drawLogoRing(Canvas& c, float cx, float cy, float radius, float thickness, double time) {
+    const float outer = radius + thickness * 0.5f + 12.0f;
+    const float inner = std::max(0.0f, radius - thickness * 0.5f - 10.0f);
+    const int minX = std::max(0, int(std::floor(cx - outer)));
+    const int maxX = std::min(Canvas::Width - 1, int(std::ceil(cx + outer)));
+    const int minY = std::max(0, int(std::floor(cy - outer)));
+    const int maxY = std::min(Canvas::Height - 1, int(std::ceil(cy + outer)));
+    constexpr float kTwoPi = 6.283185307f;
+    const float rot = static_cast<float>(std::fmod(time * 1.15, kTwoPi));
+    // 4-stop smooth cyclic gradient: Gold -> Light Blue -> Dark Gray -> White -> Gold
+    const float stops[4][3] = {
+        {212.0f, 168.0f,  87.0f}, // Gold (#d4a857)
+        { 56.0f, 189.0f, 248.0f}, // Light Blue (#38bdf8)
+        { 35.0f,  48.0f,  66.0f}, // Dark Gray (#233042)
+        {250.0f, 252.0f, 255.0f}, // Crisp White (#fafcff)
+    };
+    for (int py = minY; py <= maxY; ++py) {
+        const float dy = (float(py) + 0.5f) - cy;
+        for (int px = minX; px <= maxX; ++px) {
+            const float dx = (float(px) + 0.5f) - cx;
+            const float dist = std::sqrt(dx * dx + dy * dy);
+            if (dist < inner || dist > outer) continue;
+            const float dr = std::fabs(dist - radius);
+            const float halfT = thickness * 0.5f;
+            float ringA = std::clamp(halfT + 0.7f - dr, 0.0f, 1.0f);
+            float haloA = 0.0f;
+            if (dr > halfT) {
+                const float g = 1.0f - std::min(1.0f, (dr - halfT) / 11.5f);
+                haloA = g * g * 0.44f;
+            }
+            const float a = std::min(1.0f, ringA * 0.96f + haloA);
+            if (a < 0.008f) continue;
+            float ang = std::atan2(dy, dx) - rot;
+            while (ang < 0.0f) ang += kTwoPi;
+            while (ang >= kTwoPi) ang -= kTwoPi;
+            const float u = (ang / kTwoPi) * 4.0f;
+            const int i0 = int(std::floor(u)) & 3;
+            const int i1 = (i0 + 1) & 3;
+            const float f = u - std::floor(u);
+            const float s = f * f * (3.0f - 2.0f * f);
+            const float rr = stops[i0][0] + (stops[i1][0] - stops[i0][0]) * s;
+            const float gg = stops[i0][1] + (stops[i1][1] - stops[i0][1]) * s;
+            const float bb = stops[i0][2] + (stops[i1][2] - stops[i0][2]) * s;
+            uint32_t& dst = c.pixels[size_t(py) * Canvas::Width + px];
+            const float dstR = float((dst >> 16) & 255u);
+            const float dstG = float((dst >> 8) & 255u);
+            const float dstB = float(dst & 255u);
+            const unsigned oR = unsigned(std::clamp(rr * a + dstR * (1.0f - a), 0.0f, 255.0f));
+            const unsigned oG = unsigned(std::clamp(gg * a + dstG * (1.0f - a), 0.0f, 255.0f));
+            const unsigned oB = unsigned(std::clamp(bb * a + dstB * (1.0f - a), 0.0f, 255.0f));
+            dst = 0xff000000u | (oR << 16) | (oG << 8) | oB;
+        }
+    }
+}
 void leftAccentBar(Canvas& c, int x, int y, int h, uint32_t color, uint8_t alpha = 245) {
     const int inset = std::min(16, std::max(6, h / 5));
     const int bh = std::max(8, h - inset * 2);
@@ -293,11 +349,12 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             c.rounded(knobX, y + 5, 26, 26, 13, on ? 0xf6ecd3 : 0xa5bacf, 255);
         };
 
-        // Top header bar (full-screen, no sidebar) — large clean transparent Playarr emblem.
-        c.image(*(playarrIcon ? playarrIcon : placeholder), 88, 16, 82, 82);
-        c.boldText("Settings", 184, 78, 38, White, 420);
-        c.rounded(384, 50, 92, 28, 14, 0x0d1c2e, 200);
-        c.text(PSGI_VERSION, 384 + (92 - c.textWidth(PSGI_VERSION, 15)) / 2, 70, 15, Gold, 84);
+        // Top header bar (full-screen, no sidebar) — large clean transparent Playarr emblem + spinning 4-color gradient ring.
+        drawLogoRing(c, 128.0f, 56.0f, 48.0f, 3.6f, ui.draft.animations ? time : 0.0);
+        c.image(*(playarrIcon ? playarrIcon : placeholder), 82, 10, 92, 92);
+        c.boldText("Settings", 192, 78, 38, White, 420);
+        c.rounded(392, 50, 92, 28, 14, 0x0d1c2e, 200);
+        c.text(PSGI_VERSION, 392 + (92 - c.textWidth(PSGI_VERSION, 15)) / 2, 70, 15, Gold, 84);
 
         const std::string badgeText = ui.settingsNotice.empty() ? "Auto-saved" : ui.settingsNotice;
         const int badgeW = std::min(720, c.textWidth(badgeText, 18) + 52);
@@ -874,45 +931,14 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         if (currentBackground) c.image(*currentBackground, 0, 0, Canvas::Width, Canvas::Height, 48 * alpha / 255, true);
     }
     {
-        // Large clean transparent Playarr emblem floating over a soft pulsing Dacian Gold + Electric Cyan aura.
-        const int bx = 42, by = 28, bw = 96, bh = 96;
-        const float cx = bx + bw * 0.5f, cy = by + bh * 0.5f;
-        const float pulseAng = static_cast<float>(std::fmod(time * 1.15, 6.283185307));
-        const int maxR = 58;
-        for (int py = int(cy) - maxR; py <= int(cy) + maxR; ++py) {
-            if (py < 0 || py >= Canvas::Height) continue;
-            for (int px = int(cx) - maxR; px <= int(cx) + maxR; ++px) {
-                if (px < 0 || px >= Canvas::Width) continue;
-                const float dx = (px + 0.5f) - cx, dy = (py + 0.5f) - cy;
-                const float d = std::sqrt(dx * dx + dy * dy);
-                if (d > float(maxR)) continue;
-                const float fall = 1.0f - (d / float(maxR));
-                float a = fall * fall * 0.34f;
-                if (a > 0.006f) {
-                    float ang = std::atan2(dy, dx);
-                    if (ang < 0) ang += 6.283185307f;
-                    float da = std::fabs(ang - pulseAng);
-                    if (da > 3.14159265f) da = 6.283185307f - da;
-                    const float p = std::clamp(1.0f - da / 1.35f, 0.0f, 1.0f);
-                    const float e = p * p;
-                    const float rr = (212.0f * (1.0f - e) + 56.0f * e) / 255.0f;
-                    const float gg = (168.0f * (1.0f - e) + 189.0f * e) / 255.0f;
-                    const float bb = (87.0f * (1.0f - e) + 248.0f * e) / 255.0f;
-                    uint32_t& dst = c.pixels[py * Canvas::Width + px];
-                    float dr = float((dst >> 16) & 0xFF) / 255.0f;
-                    float dg = float((dst >> 8) & 0xFF) / 255.0f;
-                    float db = float(dst & 0xFF) / 255.0f;
-                    uint32_t outR = uint32_t(std::min(1.0f, rr * a + dr * (1.0f - a)) * 255.0f);
-                    uint32_t outG = uint32_t(std::min(1.0f, gg * a + dg * (1.0f - a)) * 255.0f);
-                    uint32_t outB = uint32_t(std::min(1.0f, bb * a + db * (1.0f - a)) * 255.0f);
-                    dst = 0xFF000000u | (outR << 16) | (outG << 8) | outB;
-                }
-            }
-        }
+        // Larger clean transparent Playarr emblem framed by the spinning 4-color conic gradient ring
+        // (Dacian Gold / Light Blue / Dark Gray / Crisp White).
+        const int bx = 34, by = 18, bw = 114, bh = 114;
+        drawLogoRing(c, bx + bw * 0.5f, by + bh * 0.5f, 58.0f, 4.2f, ui.settings.animations ? time : 0.0);
         c.image(*(playarrIcon ? playarrIcon : placeholder), bx, by, bw, bh, 255, false);
     }
-    c.text("Playarr", 152, 92, 42, White);
-    c.text(PSGI_VERSION, 318, 126, 18, Gold);
+    c.text("Playarr", 168, 92, 44, White);
+    c.text(PSGI_VERSION, 336, 126, 18, Gold);
     if (!ui.settings.activeProfile.empty()) c.text("Server: "+ui.settings.activeProfile,580,127,18,Accent,760);
 
     // Top-right status cluster above the subtle header line (y=151):

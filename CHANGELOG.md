@@ -1,5 +1,17 @@
 # Changelog
 
+## r50.80
+
+- **HD Anti-Aliased SDF Lighting & Full-Petal Dacian Motifs (`src/canvas.cpp`)**:
+  - Replaced 1-px integer pixel drawing with exact **SDF anti-aliased grooves, arcs, and additive luminous bloom** (eliminating the jagged/8-bit appearance).
+  - Rebuilt `pulseAlong` with continuous per-pixel SDF fade (smooth silk comet trails with zero beading).
+  - Rebuilt **Sarmizegetusa Andesite Sun Discs** with **full radial-gradient triangular petals**, sweeping gold/white/cyan illumination, and double mystic aura.
+  - Thickened and intensified **wolf-tooth chevrons** (with glowing inner triangle waves), **step-meanders**, **Dacian royal spirals**, and **jewel socket nodes** with stronger saturated glow.
+  - Fixed OpenOrbis `clang++` `std::clamp` float/double overload deduction in `grooveLine`.
+- **Larger Client Logo & Restored 4-Color Spinning Ring (`src/render.cpp`)**:
+  - Enlarged the transparent Draco logo to **`114×114`** in the main header (`Settings`: **`92×92`**).
+  - Restored the smooth spinning conic-gradient halo ring around both logos using **Dacian Gold (`#d4a857`) → Light Blue (`#38bdf8`) → Dark Gray (`#233042`) → Crisp White (`#fafcff`)**.
+
 ## r50.79
 
 - **Clean-Cropped & Enlarged Transparent Logo (Client & Loader)**:
