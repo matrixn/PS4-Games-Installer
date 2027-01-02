@@ -276,7 +276,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
     if(focus!=textFocus){textFocus=focus;textFocusChanged=time;}
     const auto textTime=std::max(0.0,time-textFocusChanged);
     if (ui.screen == Screen::Splash) {
-        c.image(*(playarrIcon ? playarrIcon : placeholder), 904, 330, 112, 112);
+        c.image(*(playarrIcon ? playarrIcon : placeholder), 830, 232, 260, 260);
         c.centered("Loading Playarr", 560, 48, White);
         for (int i = 0; i < 3; ++i) c.rounded(925 + i * 28, 608, 10, 10, 5, Accent,
             uint8_t(100 + 150 * (.5 + .5 * std::sin(time * 3 - i))));
@@ -293,11 +293,11 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             c.rounded(knobX, y + 5, 26, 26, 13, on ? 0xf6ecd3 : 0xa5bacf, 255);
         };
 
-        // Top header bar (full-screen, no sidebar).
-        c.imageRounded(*(playarrIcon ? playarrIcon : placeholder), 96, 44, 52, 52, 12, 255, true);
-        c.boldText("Settings", 168, 84, 38, White, 420);
-        c.rounded(366, 56, 92, 28, 14, 0x0d1c2e, 200);
-        c.text(PSGI_VERSION, 366 + (92 - c.textWidth(PSGI_VERSION, 15)) / 2, 76, 15, Gold, 84);
+        // Top header bar (full-screen, no sidebar) — large clean transparent Playarr emblem.
+        c.image(*(playarrIcon ? playarrIcon : placeholder), 88, 16, 82, 82);
+        c.boldText("Settings", 184, 78, 38, White, 420);
+        c.rounded(384, 50, 92, 28, 14, 0x0d1c2e, 200);
+        c.text(PSGI_VERSION, 384 + (92 - c.textWidth(PSGI_VERSION, 15)) / 2, 70, 15, Gold, 84);
 
         const std::string badgeText = ui.settingsNotice.empty() ? "Auto-saved" : ui.settingsNotice;
         const int badgeW = std::min(720, c.textWidth(badgeText, 18) + 52);
@@ -874,33 +874,27 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         if (currentBackground) c.image(*currentBackground, 0, 0, Canvas::Width, Canvas::Height, 48 * alpha / 255, true);
     }
     {
-        // Refined Dacian Gold frame with a traveling Electric Cyan pulse around the official Playarr logo.
-        const int bx = 51, by = 49, bw = 64, bh = 64, br = 16;
-        const int pad = 10;
+        // Large clean transparent Playarr emblem floating over a soft pulsing Dacian Gold + Electric Cyan aura.
+        const int bx = 42, by = 28, bw = 96, bh = 96;
         const float cx = bx + bw * 0.5f, cy = by + bh * 0.5f;
         const float pulseAng = static_cast<float>(std::fmod(time * 1.15, 6.283185307));
-        for (int py = by - pad; py < by + bh + pad; ++py) {
-            for (int px = bx - pad; px < bx + bw + pad; ++px) {
-                if (px < 0 || px >= Canvas::Width || py < 0 || py >= Canvas::Height) continue;
-                float qx = std::fabs(px + 0.5f - cx) - (bw * 0.5f - br);
-                float qy = std::fabs(py + 0.5f - cy) - (bh * 0.5f - br);
-                float dist = std::hypot(std::max(qx, 0.0f), std::max(qy, 0.0f)) + std::min(std::max(qx, qy), 0.0f) - br;
-                float a = 0.0f;
-                if (dist > 0.0f && dist < 9.0f) {
-                    float t = 1.0f - (dist / 9.0f);
-                    a = t * t * 0.55f;
-                } else if (dist <= 0.0f && dist >= -3.5f) {
-                    float inner = std::min(1.0f, std::max(0.0f, (dist + 3.5f) / 1.2f));
-                    a = 0.90f * inner;
-                }
-                if (a > 0.004f) {
-                    float ang = std::atan2(py + 0.5f - cy, px + 0.5f - cx);
+        const int maxR = 58;
+        for (int py = int(cy) - maxR; py <= int(cy) + maxR; ++py) {
+            if (py < 0 || py >= Canvas::Height) continue;
+            for (int px = int(cx) - maxR; px <= int(cx) + maxR; ++px) {
+                if (px < 0 || px >= Canvas::Width) continue;
+                const float dx = (px + 0.5f) - cx, dy = (py + 0.5f) - cy;
+                const float d = std::sqrt(dx * dx + dy * dy);
+                if (d > float(maxR)) continue;
+                const float fall = 1.0f - (d / float(maxR));
+                float a = fall * fall * 0.34f;
+                if (a > 0.006f) {
+                    float ang = std::atan2(dy, dx);
                     if (ang < 0) ang += 6.283185307f;
                     float da = std::fabs(ang - pulseAng);
                     if (da > 3.14159265f) da = 6.283185307f - da;
-                    const float p = std::clamp(1.0f - da / 1.15f, 0.0f, 1.0f);
+                    const float p = std::clamp(1.0f - da / 1.35f, 0.0f, 1.0f);
                     const float e = p * p;
-                    // Blend Dacian Gold (#d4a857) -> Electric Cyan (#38bdf8) pulse
                     const float rr = (212.0f * (1.0f - e) + 56.0f * e) / 255.0f;
                     const float gg = (168.0f * (1.0f - e) + 189.0f * e) / 255.0f;
                     const float bb = (87.0f * (1.0f - e) + 248.0f * e) / 255.0f;
@@ -915,10 +909,10 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 }
             }
         }
-        c.imageRounded(*(playarrIcon ? playarrIcon : placeholder), bx + 4, by + 4, bw - 8, bh - 8, br - 4, 255, true);
+        c.image(*(playarrIcon ? playarrIcon : placeholder), bx, by, bw, bh, 255, false);
     }
-    c.text("Playarr", 132, 94, 39, White);
-    c.text(PSGI_VERSION, 290, 127, 18, Gold);
+    c.text("Playarr", 152, 92, 42, White);
+    c.text(PSGI_VERSION, 318, 126, 18, Gold);
     if (!ui.settings.activeProfile.empty()) c.text("Server: "+ui.settings.activeProfile,580,127,18,Accent,760);
 
     // Top-right status cluster above the subtle header line (y=151):

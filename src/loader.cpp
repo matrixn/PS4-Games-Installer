@@ -37,7 +37,7 @@ using Json = std::unique_ptr<cJSON, decltype(&cJSON_Delete)>;
 constexpr const char* kBundledSelfApp0 = "/app0/Playarr.self";
 constexpr const char* kBundledVerPath  = "/app0/assets/self-version.txt";
 constexpr const char* kFontPath        = "/app0/assets/font.ttf";
-constexpr const char* kIconPath        = "/app0/assets/icon.png";
+constexpr const char* kIconPath        = "/app0/assets/playarr-icon.png";
 constexpr size_t kMaxSelfBytes = 32u * 1024u * 1024u;
 constexpr size_t kMinSelfBytes = 16u * 1024u;
 
@@ -107,19 +107,18 @@ class LoaderScreen {
         // Subtle top inner sheen bar.
         canvas_->rounded(cx + 40, cy + 1, cw - 80, 2, 1, kAccent, 90);
 
-        // Playarr icon in a sleek rounded frame with subtle accent ring.
-        constexpr int iconSz = 124;
+        // Clean enlarged transparent Playarr emblem floating directly on the glass card.
+        constexpr int iconSz = 168;
         const int ix = (kW - iconSz) / 2;
-        const int iy = cy + 44;
-        canvas_->rounded(ix - 8, iy - 8, iconSz + 16, iconSz + 16, 30, kAccent, 30);
+        const int iy = cy + 20;
         if (icon_.width > 0 && icon_.height > 0) {
-            canvas_->imageRounded(icon_, ix, iy, iconSz, iconSz, 22, 255, true);
+            canvas_->image(icon_, ix, iy, iconSz, iconSz, 255, false);
         } else {
-            canvas_->rounded(ix, iy, iconSz, iconSz, 22, kBlue, 255);
+            canvas_->rounded(ix, iy, iconSz, iconSz, 28, kBlue, 255);
         }
 
         // Brand title.
-        canvas_->boldText("Playarr", (kW - canvas_->textWidth("Playarr", 48)) / 2, cy + 236, 48, kWhite);
+        canvas_->boldText("Playarr", (kW - canvas_->textWidth("Playarr", 48)) / 2, cy + 244, 48, kWhite);
 
         // Small quiet footer inside card.
         const std::string footer = std::string("Playarr Launcher  •  ") + PSGI_VERSION;

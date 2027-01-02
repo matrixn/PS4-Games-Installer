@@ -1,5 +1,14 @@
 # Changelog
 
+## r50.79
+
+- **Clean-Cropped & Enlarged Transparent Logo (Client & Loader)**:
+  - Removed all outer dark background and concentric rings from the official **Sarmizegetusa Draco Hybrid** logo (flood-fill with inner-diamond shield protection), cropping tightly so the dragon and `△○×□` symbols fill ~96% of the icon.
+  - Updated `assets/playarr-icon.png` (512×512 RGBA), `assets/icon.png` (512×512 RGBA), `assets/icon.svg`, and embedded `src/playarr_logo_embed.hpp` (224×224 RGBA PNG, 82.3 KB) for full transparency directly on the steel-slate UI even after `Playarr.self` hot-updates.
+  - Added clean opaque `assets/icon0.png` (512×512 RGB on `#0e1d30`, zero outer rings) for PS4 home-screen `sce_sys/icon0.png` via `scripts/metadata.py`.
+  - Preserved alpha (`RGBA`) in `Makefile` `assets/icon.png` rule and pointed `src/loader.cpp` to `/app0/assets/playarr-icon.png`.
+  - Enlarged logo rendering without square clipping frames across main header (`96×96` over soft gold+cyan aura), `Settings` header (`82×82`), `Splash` (`260×260`), and `Playarr-Loader` (`168×168`).
+
 ## r50.77
 
 - **Embedded Official Logo in `Playarr.self` (`src/playarr_logo_embed.hpp`, `src/render.cpp`)**:

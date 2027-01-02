@@ -28,7 +28,7 @@ files = {
     "assets/cJSON-LICENSE.txt": Path("third_party/cjson/LICENSE"),
     "assets/stb-LICENSE.txt": Path("third_party/stb/LICENSE"),
     "assets/THIRD_PARTY.txt": Path("THIRD_PARTY.md"),
-    "sce_sys/icon0.png": Path("assets/playarr-icon.png"),
+    "sce_sys/icon0.png": Path("assets/icon0.png"),
     "sce_sys/about/right.sprx": sdk / "samples/hello_world/sce_sys/about/right.sprx",
     "sce_module/libc.prx": sdk / "samples/hello_world/sce_module/libc.prx",
     "sce_module/libSceFios2.prx": sdk / "samples/hello_world/sce_module/libSceFios2.prx",

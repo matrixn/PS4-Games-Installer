@@ -99,7 +99,7 @@ deploy:
 assets: assets/icon.png
 assets/icon.png: assets/icon.svg
 	rsvg-convert $< -o build-icon.tmp
-	python3 -c 'from PIL import Image; Image.open("build-icon.tmp").convert("RGB").save("assets/icon.png")'
+	python3 -c 'from PIL import Image; Image.open("build-icon.tmp").convert("RGBA").save("assets/icon.png")'
 	rm build-icon.tmp
 
 build/ps4/%.o: src/%.cpp
