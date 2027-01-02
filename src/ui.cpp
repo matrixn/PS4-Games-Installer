@@ -63,8 +63,20 @@ bool Ui::take(Command& out) {
 }
 void Ui::rebuild() {
     std::map<std::string,std::string> genreMap;
-    for(const auto& entry:available)if(packageKind(entry)==0)for(const auto& name:entry.igdb.genres)genreMap.emplace(lower(name),name);
+    std::map<std::string,std::string> srcMap;
+    for(const auto& entry:available){
+        if(packageKind(entry)==0)for(const auto& name:entry.igdb.genres)genreMap.emplace(lower(name),name);
+        const auto sl=entrySourceLabel(entry);
+        if(!sl.empty())srcMap.emplace(lower(sl),sl);
+    }
     genreNames.clear(); for(const auto& genre:genreMap)genreNames.push_back(genre.second);
+    sourceNames.clear(); for(const auto& s:srcMap)sourceNames.push_back(s.second);
+    std::sort(sourceNames.begin(),sourceNames.end(),[](const std::string& a,const std::string& b){
+        const bool al=lower(a)=="local",bl=lower(b)=="local";
+        if(al!=bl)return al;
+        return lower(a)<lower(b);
+    });
+    if(!remoteSource.empty()&&std::find_if(sourceNames.begin(),sourceNames.end(),[&](const std::string& s){return lower(s)==lower(remoteSource);})==sourceNames.end())remoteSource.clear();
     if (serverFavoritesOnly && !hasServerFavorites()) serverFavoritesOnly = false;
     matchInstalled(available, installed, queued);
     std::set<std::string> queuedTitles;
@@ -99,7 +111,7 @@ void Ui::rebuild() {
     }
     player.apply(installed); player.apply(available); player.apply(pending);
     visible = makeView(entries(), settings, library, query, filter, updatesOnly && library == Library::Available, remoteGenre,
-                       serverFavoritesOnly && library == Library::Available, serverGroupByGame);
+                       serverFavoritesOnly && library == Library::Available, serverGroupByGame, remoteSource);
     uniqueShown = installable = 0; std::vector<bool> seen(entries().size());
     for (const auto& item : visible) if (!seen[item.index]) {
         seen[item.index] = true; ++uniqueShown;
@@ -128,7 +140,7 @@ ViewState Ui::captureView() const {
     for (size_t i = 0; i < 2; ++i) {
         const auto which = i ? Library::Available : Library::Installed;
         const auto& list = i ? available : installed;
-        const auto view = makeView(list, settings, which, query, filter, updatesOnly && i, remoteGenre, serverFavoritesOnly && i, serverGroupByGame);
+        const auto view = makeView(list, settings, which, query, filter, updatesOnly && i, remoteGenre, serverFavoritesOnly && i, serverGroupByGame, remoteSource);
         auto& cursor = state.cursor[i]; cursor.index = selected[i];
         if (!view.empty()) {
             const auto& entry = list[view[std::min(selected[i], view.size() - 1)].index];
@@ -150,7 +162,7 @@ void Ui::restoreView(const ViewState& state) {
     sidebarIndex = activeSidebarIndex();
     for (size_t i = 0; i < 2; ++i) {
         const auto& list = i ? available : installed;
-        const auto view = makeView(list, settings, i ? Library::Available : Library::Installed, query, filter, updatesOnly && i, remoteGenre, serverFavoritesOnly && i, serverGroupByGame);
+        const auto view = makeView(list, settings, i ? Library::Available : Library::Installed, query, filter, updatesOnly && i, remoteGenre, serverFavoritesOnly && i, serverGroupByGame, remoteSource);
         const auto& cursor = state.cursor[i];
         selected[i] = view.empty() ? 0 : std::min(cursor.index, view.size() - 1);
         std::optional<size_t> fallback;
@@ -280,6 +292,7 @@ std::vector<std::string> Ui::options() const {
 }
 std::vector<std::pair<std::string, std::string>> Ui::filterDrawerRows() const {
     return {
+        {"Source", remoteSource.empty() ? "All sources" : remoteSource},
         {"Genre", remoteGenre.empty() ? "All genres" : remoteGenre},
         {"View", layoutName(settings.layout)},
         {"Grouping", groupName(settings.grouping)},
@@ -291,6 +304,7 @@ std::vector<std::pair<std::string, std::string>> Ui::filterDrawerRows() const {
     };
 }
 void Ui::resetAvailableFilters() {
+    remoteSource.clear();
     remoteGenre.clear();
     settings.grouping = Grouping::None;
     settings.sort = SortField::Name;
@@ -1015,6 +1029,19 @@ void Ui::handle(Button b) {
         const int dir = (b == Button::Left) ? -1 : 1;
         switch (filterDrawerIndex) {
             case 0: {
+                const int n = static_cast<int>(sourceNames.size()) + 1;
+                int cur = 0;
+                if (!remoteSource.empty()) {
+                    for (size_t i = 0; i < sourceNames.size(); ++i)
+                        if (lower(sourceNames[i]) == lower(remoteSource)) { cur = static_cast<int>(i) + 1; break; }
+                }
+                cur = (cur + dir + n) % n;
+                remoteSource = cur == 0 ? "" : sourceNames[static_cast<size_t>(cur - 1)];
+                selected[static_cast<int>(library)] = 0;
+                rebuild();
+                break;
+            }
+            case 1: {
                 const int n = static_cast<int>(genreNames.size()) + 1;
                 int cur = 0;
                 if (!remoteGenre.empty()) {
@@ -1027,35 +1054,35 @@ void Ui::handle(Button b) {
                 rebuild();
                 break;
             }
-            case 1:
+            case 2:
                 settings.layout = settings.layout == Layout::Tiles ? Layout::Summary : Layout::Tiles;
                 quickSave();
                 break;
-            case 2:
+            case 3:
                 settings.grouping = static_cast<Grouping>((static_cast<int>(settings.grouping) + dir + 7) % 7);
                 selected[static_cast<int>(library)] = 0;
                 quickSave();
                 break;
-            case 3:
+            case 4:
                 settings.sort = static_cast<SortField>((static_cast<int>(settings.sort) + dir + 5) % 5);
                 settings.descending = settings.sort != SortField::Name;
                 selected[static_cast<int>(library)] = 0;
                 quickSave();
                 break;
-            case 4:
+            case 5:
                 settings.descending = !settings.descending;
                 selected[static_cast<int>(library)] = 0;
                 quickSave();
                 break;
-            case 5:
+            case 6:
                 settings.notInstalledOnly = !settings.notInstalledOnly;
                 selected[static_cast<int>(library)] = 0;
                 quickSave();
                 break;
-            case 6:
+            case 7:
                 if (b == Button::Cross) resetAvailableFilters();
                 break;
-            case 7:
+            case 8:
                 if (b == Button::Cross) { filterDrawer = false; menuIndex = 0; screen = Screen::Options; }
                 break;
         }

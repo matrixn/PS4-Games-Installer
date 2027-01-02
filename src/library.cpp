@@ -123,15 +123,24 @@ bool matchesLocal(const Entry& entry, const LocalFilter& filter) {
     return true;
 }
 std::vector<VisibleEntry> makeView(const std::vector<Entry>& entries, const Settings& s,
-                                 Library library, const std::string& query, const LocalFilter& filter, bool updatesOnly, const std::string& genre, bool serverFavoritesOnly, bool groupByGame) {
+                                 Library library, const std::string& query, const LocalFilter& filter, bool updatesOnly, const std::string& genre, bool serverFavoritesOnly, bool groupByGame, const std::string& source) {
     std::vector<VisibleEntry> out;
     auto q = lower(query);
+    const std::string srcFilter = lower(source);
     std::map<std::string, std::string> titleNames;
     if (s.grouping == Grouping::Title) for (const auto& e : entries) if (!e.titleId.empty() && packageKind(e) == 0) titleNames[e.titleId] = e.name;
     // When viewing Available games across Both storages, collapse duplicate base-game entries
     // sharing the same Title ID into a single card while GamePage lists every downloadable source.
     std::map<std::string, size_t> groupedBasePos;
     const bool collapseMultiSource = (groupByGame && library == Library::Available && !updatesOnly && s.grouping != Grouping::Title);
+    std::set<std::string> sourceMatchTitles;
+    if (!srcFilter.empty() && collapseMultiSource) {
+        for (const auto& e : entries) {
+            if (packageKind(e) == 0 && !e.titleId.empty() && lower(entrySourceLabel(e)) == srcFilter) {
+                sourceMatchTitles.insert(lower(e.titleId));
+            }
+        }
+    }
     for (size_t i = 0; i < entries.size(); ++i) {
         const auto& e = entries[i];
         if (library == Library::Available) {
@@ -139,6 +148,11 @@ std::vector<VisibleEntry> makeView(const std::vector<Entry>& entries, const Sett
             if (addon != updatesOnly) continue;
             if (serverFavoritesOnly && !e.serverFavorite) continue;
             if (!updatesOnly && !genre.empty() && std::none_of(e.igdb.genres.begin(),e.igdb.genres.end(),[&](const std::string& name){ return lower(name)==lower(genre); })) continue;
+            if (!srcFilter.empty()) {
+                const bool exactMatch = lower(entrySourceLabel(e)) == srcFilter;
+                const bool groupMatch = collapseMultiSource && packageKind(e) == 0 && !e.titleId.empty() && sourceMatchTitles.count(lower(e.titleId));
+                if (!exactMatch && !groupMatch) continue;
+            }
         }
         if (!matchesLocal(e, filter)) continue;
         if (library == Library::Available && s.notInstalledOnly && e.installed) continue;
@@ -150,11 +164,13 @@ std::vector<VisibleEntry> makeView(const std::vector<Entry>& entries, const Sett
             const std::string key = lower(e.titleId);
             auto found = groupedBasePos.find(key);
             if (found != groupedBasePos.end()) {
-                // Prefer local representative over cloud when both exist; keep all sources in entries[].
+                // Prefer source-filtered match, then local representative over cloud.
                 const auto& existing = entries[out[found->second].index];
+                const bool newSrc = !srcFilter.empty() && lower(entrySourceLabel(e)) == srcFilter;
+                const bool oldSrc = !srcFilter.empty() && lower(entrySourceLabel(existing)) == srcFilter;
                 const bool newLocal = lower(entrySourceLabel(e)) == "local";
                 const bool oldLocal = lower(entrySourceLabel(existing)) == "local";
-                if (newLocal && !oldLocal) out[found->second].index = i;
+                if ((newSrc && !oldSrc) || (newSrc == oldSrc && newLocal && !oldLocal)) out[found->second].index = i;
                 continue;
             }
             groupedBasePos[key] = out.size();

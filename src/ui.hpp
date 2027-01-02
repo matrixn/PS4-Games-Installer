@@ -56,6 +56,7 @@ class Ui {
     bool hasServerFavorites() const;
     size_t uniqueShown = 0, installable = 0;
     std::vector<std::string> genreNames;
+    std::vector<std::string> sourceNames;
     bool handleBrowsing(Button button);
     bool handleDetails(Button button);
     void applySearch(const std::string& text);
@@ -93,6 +94,7 @@ public:
     size_t sidebarIndex = 0;
     bool genresExpanded = false, detailsExpanded = false, technicalExpanded = false;
     std::string remoteGenre;
+    std::string remoteSource;
     size_t detailIndex = 0, mediaIndex = 0;
     Screen featureReturn = Screen::Options, maintenanceReturn = Screen::Options;
     StorageUsage usage;
@@ -174,6 +176,7 @@ public:
     Entry screenshot() const;
     std::vector<std::string> videoRows() const;
     std::vector<std::string> genres() const;
+    std::vector<std::string> sources() const;
     std::vector<SidebarRow> sidebarRows() const;
     size_t activeSidebarIndex() const;
     void rebuild();

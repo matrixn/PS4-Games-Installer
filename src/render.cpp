@@ -1433,6 +1433,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             return x + cw + 10;
         };
         int cx = 668;
+        cx = chip(cx, "Source: " + (ui.remoteSource.empty() ? "All" : ui.remoteSource), !ui.remoteSource.empty());
         cx = chip(cx, "Genre: " + (ui.remoteGenre.empty() ? "All" : ui.remoteGenre), !ui.remoteGenre.empty());
         cx = chip(cx, "Sort: " + sortName(ui.settings.sort) + (ui.settings.descending ? " v" : " ^"), ui.settings.sort != SortField::Name || ui.settings.descending);
         cx = chip(cx, ui.settings.notInstalledOnly ? "Not installed" : "All pkgs", ui.settings.notInstalledOnly);
@@ -1718,15 +1719,15 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             c.rounded(1388, ry, 496, 68, 14, focused ? 0x162942 : 0x0f1b2c, focused ? 248 : 215);
             if (focused) leftAccentBar(c, 1388, ry, 68, Accent);
             c.text(rows[i].first, 1412, ry + 41, 21, focused ? White : 0xd0e2f5, 210);
-            if (i == 5) {
+            if (rows[i].first == "Not installed only") {
                 const bool on = ui.settings.notInstalledOnly;
                 const int sx = 1786, sy = ry + 17;
                 c.text(on ? "ON" : "OFF", sx - 44, sy + 23, 15, on ? Accent : Muted, 40);
                 c.rounded(sx, sy, 68, 34, 17, on ? Blue : 0x1a3149, 255);
                 if (on) c.rounded(sx, sy, 68, 34, 17, Accent, 120);
                 c.rounded(on ? sx + 38 : sx + 4, sy + 4, 26, 26, 13, on ? White : 0xb5cade, 255);
-            } else if (i == 6 || i == 7) {
-                const std::string tag = i == 6 ? "Reset" : "Open >";
+            } else if (rows[i].first == "Reset filters" || rows[i].first == "More options") {
+                const std::string tag = rows[i].first == "Reset filters" ? "Reset" : "Open >";
                 const int tw = c.textWidth(tag, 17) + 30;
                 const int tx = 1864 - tw;
                 c.rounded(tx, ry + 16, tw, 36, 18, focused ? Blue : 0x163450, 240);

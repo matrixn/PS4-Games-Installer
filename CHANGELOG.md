@@ -1,5 +1,14 @@
 # Changelog
 
+## r50.93
+
+- **Source Filter on `Available` (`src/ui.hpp`, `src/library.hpp`, `src/library.cpp`, `src/ui.cpp`, `src/render.cpp`)**:
+  - Added **`Source: All`** (or any single server source: `local`, `cloud-feral`, `cloud-torbox`, `cloud-<host>`) chip in the `Available` toolbar and top row of the **`Options` → `Filters & View` drawer**.
+  - Works seamlessly with both `group_by_game = true` (keeps games present on the selected source and highlights that source) and `false`.
+- **Ungrouped Source Badges & Drawer Fix (`src/ui_details.cpp`, `src/render.cpp`)**:
+  - When `group_by_game` is `false`, each separate card now shows only its own source tag rather than all sources sharing the `Title ID`.
+  - Replaced fragile hardcoded row indices in the `Filters & View` drawer renderer with row-label checks so `Not installed only`, `Reset filters`, and `More options` align cleanly.
+
 ## r50.91
 
 - **Speed Test Moved to `Square` (`□`) (`src/ui_details.cpp`, `src/render.cpp`)**:

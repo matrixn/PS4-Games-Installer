@@ -235,6 +235,7 @@ bool Ui::handleDetails(Button button) {
     return true;
 }
 std::vector<std::string> Ui::genres() const { return genreNames; }
+std::vector<std::string> Ui::sources() const { return sourceNames; }
 bool Ui::hasServerFavorites() const {
     return std::any_of(available.begin(), available.end(), [](const Entry& entry) {
         return entry.serverFavorite && packageKind(entry) == 0;
@@ -265,6 +266,10 @@ std::vector<std::string> Ui::entrySourceLabels(const Entry& entry) const {
         for (const auto& existing : out) if (lower(existing) == lower(lbl)) return;
         out.push_back(lbl);
     };
+    if (!serverGroupByGame) {
+        pushUnique(entrySourceLabel(entry));
+        return out;
+    }
     if (!entry.titleId.empty() && packageKind(entry) == 0) {
         for (const auto& av : available) {
             if (packageKind(av) == 0 && lower(av.titleId) == lower(entry.titleId)) {
