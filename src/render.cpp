@@ -487,7 +487,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     actionLabel = "Manage  >"; break;
                 case 7:
                     title = "Background Animation";
-                    desc = "Enable animated Geto-Dacian motifs, mystic aura, neon pulses, and soft random flicker.";
+                    desc = "Enable subtle floating ocean bubbles and smooth UI animations.";
                     isToggle = true; toggleOn = ui.draft.animations; break;
                 case 8:
                     title = "Refresh on Startup";

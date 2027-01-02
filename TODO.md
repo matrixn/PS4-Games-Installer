@@ -1,5 +1,6 @@
 - [x] Verify **Playarr-Loader** (`sceSystemServiceLoadExec("/data/PS4-Game-Installer/Playarr.self", nullptr)`) boot on PS4 11.00 + GoldHEN (`r50.55` confirmed loading 23 installed games + 190 remote packages).
-- [ ] Verify r50.87 **`interiorOpaque` `memcpy` + `roundedWithHole()` + `fullSize=false` tile covers + pre-baked `stars()`** live `[● XX FPS]` (and optional Debug `b:X u:X p:Xms` breakdown if still slow) on `Installed` / `Available` on PS4 11.00 + GoldHEN.
+- [ ] Verify r50.88 **restored classic ocean bubbles background** (keeping enlarged Draco logo, rounded diamond ring, and all `r50.86`/`r50.87` optimizations) live `[● XX FPS]` on PS4 11.00 + GoldHEN.
+- [x] Check r50.87 performance on PS4 11.00 + GoldHEN (user reported noticeably smoother performance, requested restoring pre-redesign background for now).
 - [x] Measure r50.86 **Pillow `GaussianBlur` glow sprites + pre-scaled `image()`/`imageRounded()` caches + division-free `blend()`** live FPS on PS4 11.00 + GoldHEN (**`Settings 44 FPS`**, **`Dashboard 37 FPS`**, **`Installed`/`Available 12 FPS`**).
 - [x] Measure r50.85 **cached background + integer-blit sprites** real **FPS** readout on PS4 11.00 + GoldHEN (`Dashboard > 30 FPS`, game pages `13 FPS` — fixed in `r50.86`).
 - [ ] Fix `tests/artwork_test.cpp:106` pre-existing expectation (`loaded->width == 384` vs `512×512` `assets/icon.png` decoded at `maximum=768` since `r50.79`).

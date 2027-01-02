@@ -1,5 +1,13 @@
 # Changelog
 
+## r50.88
+
+- **Restore Pre-Redesign Classic Ocean Background (`src/canvas.cpp`, `src/render.cpp`)**:
+  - Reverted `Canvas::background()` from the sanctuary/circuit/Dacian motif experiment back to the original clean ocean gradient + 18 gently drifting AA bubbles (`r50.32`), optimized with a cached static gradient buffer (`std::memcpy`) and pre-baked per-bubble fill/ring alpha masks.
+  - Removed unused `src/glow_sprites_embed.hpp` (preserved in git history at `r50.87`).
+  - Kept the enlarged transparent Sarmizegetusa Draco logo + softly-rounded 4-color spinning diamond ring, `PLYR00001`, `[● XX FPS]` pill + Debug timing, and all `r50.86`/`r50.87` rendering optimizations.
+  - Updated the `Background Animation` setting description to match the restored bubbles.
+
 ## r50.87
 
 - **`Installed` / `Available` Performance Pass (`src/canvas.hpp`, `src/canvas.cpp`, `src/render.cpp`)**:
