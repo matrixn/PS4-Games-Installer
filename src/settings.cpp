@@ -127,6 +127,7 @@ Settings parseSettings(const std::string& text) {
     else if (!destination.empty()) throw std::runtime_error("Invalid installation destination");
     s.refreshOnStart = boolean(root.get(), "refresh_on_start", true);
     s.debugMode = boolean(root.get(), "debug_mode", false);
+    s.wizardCompleted = boolean(root.get(), "wizard_completed", false);
     if (const auto* lang = cJSON_GetObjectItemCaseSensitive(root.get(), "language"); cJSON_IsString(lang) && std::string(lang->valuestring) == "ro")
         s.language = "ro";
     return s;
@@ -168,6 +169,7 @@ std::string serializeSettings(const Settings& input) {
         cJSON_AddStringToObject(root.get(), "install_destination", s.installPreference == InstallDestination::External ? "external" : "internal");
     cJSON_AddBoolToObject(root.get(), "refresh_on_start", s.refreshOnStart);
     cJSON_AddBoolToObject(root.get(), "debug_mode", s.debugMode);
+    cJSON_AddBoolToObject(root.get(), "wizard_completed", s.wizardCompleted);
     cJSON_AddStringToObject(root.get(), "language", s.language == "ro" ? "ro" : "en");
     std::unique_ptr<char, decltype(&cJSON_free)> out(printJson(root.get(),true), cJSON_free);
     if (!out) throw std::runtime_error("Settings allocation failed");
@@ -273,6 +275,37 @@ Settings loadSettings(const std::string& directory) {
 #endif
     saveSettings(directory, settings);
     return settings;
+}
+bool isLocalhostUrl(const std::string& url) {
+    const auto scheme = url.find("://");
+    if (scheme == std::string::npos) return false;
+    const auto hostStart = scheme + 3;
+    auto hostEnd = url.find_first_of(":/?#", hostStart);
+    if (hostEnd == std::string::npos) hostEnd = url.size();
+    std::string host = lower(url.substr(hostStart, hostEnd - hostStart));
+    if (host == "localhost" || host == "127.0.0.1" || host == "[::1]") return true;
+    // Handle raw IPv6 bracket form if port followed after ]
+    if (!url.empty() && hostStart < url.size() && url[hostStart] == '[') {
+        const auto close = url.find(']', hostStart);
+        if (close != std::string::npos && lower(url.substr(hostStart, close - hostStart + 1)) == "[::1]") return true;
+    }
+    return false;
+}
+std::string normalizeServerFeedUrl(const std::string& raw) {
+    const auto start = raw.find_first_not_of(" \t\r\n");
+    if (start == std::string::npos) return "";
+    const auto end = raw.find_last_not_of(" \t\r\n");
+    std::string u = raw.substr(start, end - start + 1);
+    while (!u.empty() && u.back() == '/') u.pop_back();
+    if (!isHttpUrl(u)) return u;
+    const auto scheme = u.find("://");
+    if (scheme == std::string::npos) return u;
+    const auto slash = u.find('/', scheme + 3);
+    if (slash == std::string::npos) return u + "/feeds/games";
+    const std::string path = lower(u.substr(slash));
+    if (path.empty() || path == "/" || path == "/library" || path == "/login" || path == "/guide" || path == "/admin")
+        return u.substr(0, slash) + "/feeds/games";
+    return u;
 }
 void saveSettings(const std::string& directory, const Settings& s) {
     std::string text = serializeSettings(s);

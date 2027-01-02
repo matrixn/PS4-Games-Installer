@@ -241,9 +241,27 @@ void Ui::finishEdit(const std::optional<std::string>& text) {
         return;
     }
     if (editKind == EditKind::SourceUrl) {
-        if (!text->empty() && !isHttpUrl(*text)) { settingsNotice = status = "Invalid URL. Use http:// or https:// with no spaces."; return; }
-        draft.sources.at(editSource).url = *text;
-        settingsNotice = "Saving URL...";
+        if (!text->empty() && !isHttpUrl(*text)) {
+            const std::string msg = "Invalid URL. Use http:// or https:// with no spaces.";
+            settingsNotice = wizardNotice = status = msg;
+            return;
+        }
+        const std::string normalized = text->empty() ? std::string() : normalizeServerFeedUrl(*text);
+        draft.sources.at(editSource).url = normalized;
+        if (keyboardReturn == Screen::Wizard) {
+            setupSource = draft.sources[0];
+            sourceReport = {};
+            if (isLocalhostUrl(normalized))
+                wizardNotice = "Warning: on PS4, localhost points to the console itself. Enter your PC/NAS LAN IP instead.";
+            else if (normalized != *text && !normalized.empty())
+                wizardNotice = "URL normalized to " + normalized + " — press Test Connection.";
+            else
+                wizardNotice = normalized.empty() ? "Enter a server URL or click Use on the test server." : "URL updated. Press Test Connection to verify.";
+        } else {
+            settingsNotice = isLocalhostUrl(normalized)
+                ? "Warning: on PS4, localhost points to the console itself. Use your PC/NAS LAN IP."
+                : "Saving URL...";
+        }
     } else {
         std::string category = lower(*text);
         if (category.empty() || category.size() > 32 || category == "ps5" || category.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_- ") != std::string::npos) {
@@ -292,7 +310,7 @@ std::vector<size_t> Ui::settingIndices() const {
         case 2: // Storage
             return {19, 12, 10, 15, 16};
         default: // Account
-            return {18, 24, 25};
+            return {18, 24, 25, 26, 27};
     }
 }
 std::vector<std::string> Ui::settingRows() const {
@@ -308,7 +326,9 @@ std::vector<std::string> Ui::settingRows() const {
         draft.language == "ro" ? "Limba: Romana" : "Language: English",
         draft.debugMode ? "Debug mode: On" : "Debug mode: Off",
         "Link Console / Account (/activate)",
-        "Check for Playarr update"};
+        "Check for Playarr update",
+        "Run Setup Wizard",
+        "Reset All Settings"};
     std::vector<std::string> rows;
     for (auto index : settingIndices()) rows.push_back(all.at(index));
     return rows;
@@ -389,10 +409,36 @@ void Ui::saveLocalDraft() {
     command.entry = pending; command.personal = localDraft; command.returnToActions = quickAssignment;
     commands.push_back(std::move(command));
 }
+void Ui::openWizard(size_t step) {
+    draft = settings;
+    wizardStep = std::min<size_t>(step, 2);
+    wizardFocus = (wizardStep == 0) ? 1 : 0;
+    wizardForceRun = false;
+    wizardPairRequested = false;
+    sourceTesting = false;
+    sourceReport = {};
+    wizardNotice.clear();
+    if (!draft.sources.empty()) setupSource = draft.sources[0];
+    screen = Screen::Wizard;
+}
+void Ui::finishWizard(bool refreshIfConfigured) {
+    draft.wizardCompleted = true;
+    settings.wizardCompleted = true;
+    saveDraft();
+    screen = Screen::Dashboard;
+    homeDashboard = true;
+    sidebar = false;
+    wizardForceRun = false;
+    if (refreshIfConfigured && !draft.sources.empty() && !draft.sources[0].url.empty()) {
+        settings = draft;
+        emit(CommandType::Refresh);
+    }
+}
 void Ui::handle(Button b) {
     const auto previousDraft = draft;
     struct SaveOnChange { Ui* ui; Settings previous; ~SaveOnChange() { if (!sameSettings(previous, ui->draft) && !sameSettings(ui->settings, ui->draft)) ui->saveDraft(); } } saveOnChange{this, previousDraft};
-    const auto startDiscovery = [this] {
+    const auto startDiscovery = [this](Screen retScreen = Screen::Settings) {
+        discoveryReturn = retScreen;
         screen = Screen::Discovery;
         discovered.clear(); discoveryIndex = 0; discovering = true;
         discoveryNotice = "Searching..."; emit(CommandType::Discover);
@@ -400,18 +446,201 @@ void Ui::handle(Button b) {
     if (handleDetails(b)) return;
     // Circle and dialogs are handled before dashboard shortcuts.
     if (screen == Screen::Keyboard) return;
+    if (screen == Screen::ConfirmResetSettings) {
+        if (b == Button::Circle) screen = Screen::Settings;
+        else if (b == Button::Cross) {
+            emit(CommandType::ResetSettings);
+            settingsNotice = "Resetting settings...";
+        }
+        return;
+    }
+    if (screen == Screen::Wizard) {
+        auto enterStep = [&](size_t step) {
+            wizardStep = std::min<size_t>(step, 2);
+            wizardNotice.clear();
+            if (wizardStep == 0) {
+                wizardFocus = 1; // Default focus on Next
+            } else if (wizardStep == 1) {
+                wizardFocus = 0;
+                if (!draft.sources.empty()) setupSource = draft.sources[0];
+            } else {
+                const bool hasUrl = !draft.sources.empty() && !draft.sources[0].url.empty() && !isLocalhostUrl(draft.sources[0].url);
+                wizardFocus = hasUrl ? 4 : 0; // Finish or Back to Server Setup
+                if (hasUrl && !consoleLinked && !wizardPairRequested) {
+                    wizardPairRequested = true;
+                    settings = draft;
+                    consolePairingBusy = consolePairingCode.empty();
+                    consolePairingNotice = consolePairingCode.empty() ? "Generating pairing code..." : "Waiting for activation in your browser...";
+                    commands.push_back({CommandType::PairConsole, {}, 0, consolePairingCode.empty() ? "new" : "poll"});
+                }
+            }
+        };
+        if (b == Button::Triangle) { finishWizard(false); return; } // Cancel & explore UI
+        if (b == Button::Options) {
+            if (wizardStep < 2) enterStep(wizardStep + 1);
+            else finishWizard(true);
+            return;
+        }
+        if (b == Button::Circle) {
+            if (wizardStep == 0) finishWizard(false);
+            else enterStep(wizardStep - 1);
+            return;
+        }
+        if (wizardStep == 0) {
+            // Focus: 0=Language toggle, 1=Next, 2=Skip, 3=Cancel
+            if (b == Button::Up) wizardFocus = 0;
+            else if (b == Button::Down) { if (wizardFocus == 0) wizardFocus = 1; }
+            else if (b == Button::Left) {
+                if (wizardFocus == 0) { draft.language = draft.language == "ro" ? "en" : "ro"; settings.language = draft.language; }
+                else wizardFocus = wizardFocus > 1 ? wizardFocus - 1 : 3;
+            } else if (b == Button::Right) {
+                if (wizardFocus == 0) { draft.language = draft.language == "ro" ? "en" : "ro"; settings.language = draft.language; }
+                else wizardFocus = wizardFocus < 3 ? wizardFocus + 1 : 1;
+            } else if (b == Button::Cross) {
+                if (wizardFocus == 0) { draft.language = draft.language == "ro" ? "en" : "ro"; settings.language = draft.language; }
+                else if (wizardFocus == 1 || wizardFocus == 2) enterStep(1);
+                else finishWizard(false);
+            }
+            return;
+        }
+        if (wizardStep == 1) {
+            // Focus: 0=URL, 1=Test, 2=Scan LAN, 3=Use Public Test Server, 4=Back, 5=Skip, 6=Next, 7=Cancel
+            if (b == Button::Up) {
+                if (wizardFocus >= 4) wizardFocus = 3;
+                else if (wizardFocus == 3) wizardFocus = 1;
+                else if (wizardFocus == 1 || wizardFocus == 2) wizardFocus = 0;
+                else wizardFocus = 6;
+            } else if (b == Button::Down) {
+                if (wizardFocus == 0) wizardFocus = 1;
+                else if (wizardFocus == 1 || wizardFocus == 2) wizardFocus = 3;
+                else if (wizardFocus == 3) wizardFocus = 6;
+                else wizardFocus = 0;
+            } else if (b == Button::Left) {
+                if (wizardFocus == 2) wizardFocus = 1;
+                else if (wizardFocus == 1) wizardFocus = 2;
+                else if (wizardFocus >= 4) wizardFocus = wizardFocus > 4 ? wizardFocus - 1 : 7;
+            } else if (b == Button::Right) {
+                if (wizardFocus == 1) wizardFocus = 2;
+                else if (wizardFocus == 2) wizardFocus = 1;
+                else if (wizardFocus >= 4) wizardFocus = wizardFocus < 7 ? wizardFocus + 1 : 4;
+            } else if (b == Button::Cross) {
+                if (wizardFocus == 0) {
+                    beginEdit(EditKind::SourceUrl, 0, draft.sources.empty() ? "" : draft.sources[0].url);
+                } else if (wizardFocus == 1) {
+                    if (draft.sources.empty() || draft.sources[0].url.empty()) {
+                        wizardNotice = "Enter a server URL first (or click Use on the public test server).";
+                    } else {
+                        const std::string norm = normalizeServerFeedUrl(draft.sources[0].url);
+                        draft.sources[0].url = norm;
+                        setupSource = draft.sources[0];
+                        setupSourceIndex = 0;
+                        if (isLocalhostUrl(norm)) {
+                            sourceReport = {};
+                            wizardNotice = "On PS4, localhost points to the console itself. Enter your PC/NAS LAN IP.";
+                        } else {
+                            testSetupSource();
+                            wizardNotice = "Testing connection to " + norm + "...";
+                        }
+                    }
+                } else if (wizardFocus == 2) {
+                    startDiscovery(Screen::Wizard);
+                } else if (wizardFocus == 3) {
+                    if (draft.sources.empty()) draft.sources.push_back({"games", ""});
+                    draft.sources[0].url = kPublicTestServerUrl;
+                    setupSource = draft.sources[0];
+                    setupSourceIndex = 0;
+                    sourceReport = {};
+                    testSetupSource();
+                    wizardNotice = "Using public test server — testing connection...";
+                } else if (wizardFocus == 4) {
+                    enterStep(0);
+                } else if (wizardFocus == 5 || wizardFocus == 6) {
+                    if (!draft.sources.empty() && !draft.sources[0].url.empty())
+                        draft.sources[0].url = normalizeServerFeedUrl(draft.sources[0].url);
+                    enterStep(2);
+                } else {
+                    finishWizard(false);
+                }
+            }
+            return;
+        }
+        // Step 2: Link Console
+        const bool hasUrl = !draft.sources.empty() && !draft.sources[0].url.empty() && !isLocalhostUrl(draft.sources[0].url);
+        if (!hasUrl) {
+            // Focus: 0=Back, 1=Skip, 2=Finish, 3=Cancel
+            if (b == Button::Left) wizardFocus = wizardFocus > 0 ? wizardFocus - 1 : 3;
+            else if (b == Button::Right) wizardFocus = wizardFocus < 3 ? wizardFocus + 1 : 0;
+            else if (b == Button::Cross) {
+                if (wizardFocus == 0) enterStep(1);
+                else finishWizard(false);
+            }
+            return;
+        }
+        // Focus: 0=Check/Confirm, 1=New Code, 2=Back, 3=Skip, 4=Finish, 5=Cancel
+        if (b == Button::Up) {
+            if (wizardFocus >= 2) wizardFocus = 0;
+            else wizardFocus = 4;
+        } else if (b == Button::Down) {
+            if (wizardFocus < 2) wizardFocus = 4;
+            else wizardFocus = 0;
+        } else if (b == Button::Left) {
+            if (wizardFocus == 1) wizardFocus = 0;
+            else if (wizardFocus == 0) wizardFocus = 1;
+            else wizardFocus = wizardFocus > 2 ? wizardFocus - 1 : 5;
+        } else if (b == Button::Right) {
+            if (wizardFocus == 0) wizardFocus = 1;
+            else if (wizardFocus == 1) wizardFocus = 0;
+            else wizardFocus = wizardFocus < 5 ? wizardFocus + 1 : 2;
+        } else if (b == Button::Square) {
+            settings = draft;
+            consolePairingBusy = true;
+            consolePairingNotice = "Generating a fresh pairing code...";
+            commands.push_back({CommandType::PairConsole, {}, 0, "new"});
+        } else if (b == Button::Cross) {
+            if (wizardFocus == 0) {
+                settings = draft;
+                consolePairingBusy = consolePairingCode.empty();
+                commands.push_back({CommandType::PairConsole, {}, 0, consolePairingCode.empty() ? "new" : "poll"});
+            } else if (wizardFocus == 1) {
+                settings = draft;
+                consolePairingBusy = true;
+                consolePairingNotice = "Generating a fresh pairing code...";
+                commands.push_back({CommandType::PairConsole, {}, 0, "new"});
+            } else if (wizardFocus == 2) {
+                enterStep(1);
+            } else if (wizardFocus == 3 || wizardFocus == 4) {
+                finishWizard(true);
+            } else {
+                finishWizard(false);
+            }
+        }
+        return;
+    }
     if (screen == Screen::Discovery) {
         if (b == Button::Circle) {
-            screen = Screen::Settings;
+            screen = discoveryReturn;
             discovering = false;
         } else if (b == Button::Triangle && !discovering) {
-            startDiscovery();
+            startDiscovery(discoveryReturn);
         } else if (!discovered.empty()) {
             moveMenuSelection(b, discoveryIndex, discovered.size());
             if (b == Button::Cross) {
                 discovering = false;
-                draft.sources.at(0).url = discovered.at(discoveryIndex);
-                screen = Screen::Settings; settingsTab = 0; settingsIndex = 0;
+                if (draft.sources.empty()) draft.sources.push_back({"games", ""});
+                const std::string chosen = normalizeServerFeedUrl(discovered.at(discoveryIndex));
+                draft.sources.at(0).url = chosen;
+                if (discoveryReturn == Screen::Wizard) {
+                    setupSource = draft.sources[0];
+                    setupSourceIndex = 0;
+                    sourceReport = {};
+                    screen = Screen::Wizard;
+                    wizardStep = 1;
+                    wizardFocus = 1;
+                    testSetupSource();
+                    wizardNotice = "Found server — testing " + chosen + "...";
+                } else {
+                    screen = Screen::Settings; settingsTab = 0; settingsIndex = 0;
+                }
             }
         }
         return;
@@ -605,6 +834,7 @@ void Ui::handle(Button b) {
         if (screen == Screen::Splash) screen = Screen::ConfirmExit;
         else if (screen == Screen::Settings) { screen = Screen::Dashboard; sidebar = true; }
         else if (screen == Screen::ConfirmUnlink) screen = Screen::Settings;
+        else if (screen == Screen::ConfirmResetSettings) screen = Screen::Settings;
         else if (screen == Screen::PairConsole) screen = Screen::Settings;
         else if (screen == Screen::GameStyle) screen = Screen::Settings;
         else if (screen == Screen::Sources) screen = Screen::Settings;
@@ -718,6 +948,8 @@ void Ui::handle(Button b) {
                 }
                 break;
             case 24: emit(CommandType::CheckUpdate); settingsNotice = "Checking GitHub for Playarr updates..."; break;
+            case 25: openWizard(0); break;
+            case 26: screen = Screen::ConfirmResetSettings; break;
         }
         return;
     }

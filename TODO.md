@@ -1,4 +1,5 @@
 - [x] Verify **Playarr-Loader** (`sceSystemServiceLoadExec("/data/PS4-Game-Installer/Playarr.self", nullptr)`) boot on PS4 11.00 + GoldHEN (`r50.55` confirmed loading 23 installed games + 190 remote packages).
+- [ ] Verify r50.89 **3-step Setup Wizard** (Welcome + Language + disclaimer, Server URL + Test + Scan LAN + Public Test Server, Link Console), URL normalization / `localhost` warning, **`Run Setup Wizard`**, **`Reset All Settings`**, and **`L2+R2`** boot shortcut on PS4 11.00 + GoldHEN.
 - [ ] Verify r50.88 **restored classic ocean bubbles background** (keeping enlarged Draco logo, rounded diamond ring, and all `r50.86`/`r50.87` optimizations) live `[● XX FPS]` on PS4 11.00 + GoldHEN.
 - [x] Check r50.87 performance on PS4 11.00 + GoldHEN (user reported noticeably smoother performance, requested restoring pre-redesign background for now).
 - [x] Measure r50.86 **Pillow `GaussianBlur` glow sprites + pre-scaled `image()`/`imageRounded()` caches + division-free `blend()`** live FPS on PS4 11.00 + GoldHEN (**`Settings 44 FPS`**, **`Dashboard 37 FPS`**, **`Installed`/`Available 12 FPS`**).

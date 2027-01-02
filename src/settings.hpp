@@ -22,8 +22,11 @@ struct Settings {
     Grouping grouping = Grouping::None;
     SortField sort = SortField::Name;
     bool descending = false, notInstalledOnly = false, animations = true, refreshOnStart = true, debugMode = false;
+    bool wizardCompleted = false;
     std::string language = "en";
 };
+bool isLocalhostUrl(const std::string& url);
+std::string normalizeServerFeedUrl(const std::string& raw);
 std::string sortName(SortField field);
 void syncActiveProfile(Settings& settings);
 void addServerProfile(Settings& settings, const std::string& name);

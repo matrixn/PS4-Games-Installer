@@ -1,5 +1,19 @@
 # Changelog
 
+## r50.89
+
+- **3-Step First-Run Setup Wizard (`src/ui.hpp`, `src/ui.cpp`, `src/app.cpp`, `src/render.cpp`, `src/main.cpp`)**:
+  - Auto-opens on **non-branded** builds when `wizard_completed` is `false` and no server URL is configured (skipped on branded builds).
+  - **Step 1 — Welcome**: Language toggle (`English` / `Romana`), 3 concise summary cards, and subtle open-source / ban / misuse disclaimer.
+  - **Step 2 — Server URL & Test**: Editable URL field (`X`), `Test Connection`, `Scan Local Network`, and a **`PUBLIC TEST / DEMO SERVER`** card (`https://playarr.raduta.synology.me/feeds/games`) with one-press **`Use Server`** auto-fill & test.
+  - **Step 3 — Link Console (Optional)**: Benefits overview, auto-generated pairing code + server-specific `/activate` URL when configured (or friendly skip/back message when no server is set).
+  - Consistent **`Back` / `Cancel` / `Skip` / `Next` (`Finish`)** controls across all 3 steps, persisting `wizard_completed: true`.
+- **Smart URL Normalization & `localhost` Guard (`src/settings.hpp`, `src/settings.cpp`, `src/app.cpp`)**:
+  - Auto-normalizes bare origins (`https://host`, `http://ip:port`) and web UI paths (`/library`, `/login`, `/guide`, `/admin`) to `/feeds/games`, with automatic `/games` fallback in `TestSource` and `Refresh`.
+  - Detects `localhost` / `127.0.0.1` / `[::1]` and shows a clear PS4-specific warning.
+- **Wizard Re-run & Settings Reset (`Settings → Account` & Boot Shortcut)**:
+  - Added **`Run Setup Wizard`**, **`Reset All Settings`** (with confirmation modal `Screen::ConfirmResetSettings` deleting `config.json` and unlinking the console token while preserving games/ratings/history), and **`L2 + R2`** hold shortcut during `Splash`.
+
 ## r50.88
 
 - **Restore Pre-Redesign Classic Ocean Background (`src/canvas.cpp`, `src/render.cpp`)**:

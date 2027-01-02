@@ -14,9 +14,9 @@ enum class Button { Up, Down, Left, Right, Cross, Circle, Square, Triangle, Opti
 // Selectable lists wrap at both ends; first supports lists with reserved rows.
 void moveMenuSelection(Button button, size_t& selection, size_t count, size_t first = 0);
 enum class Screen { Splash, Dashboard, Options, Settings, GameStyle, GamePage, Sources, Storage, Details, Actions, Rating, LocalInfo, PickCategory, PickTags, DiscardLocal, Collections, ConfirmDeleteCollection, About, ConfirmExit, ConfirmInstall, InstallError, ConfirmUninstall, Discard, Keyboard,
-    BulkMenu, ConfirmBulkClear, SavedCollections, EditSaved, ConfirmDeleteSaved, Queue, QueueDetails, ConfirmCancelQueue, Backups, BackupFiles, ConfirmRestore, SourceSetup, Packages, Cleanup, ConfirmCleanup, Diagnostics, Search, ConfirmClearSearches, JumpLetter, ServerProfiles, ConfirmDeleteProfile, Screenshots, Videos, ArchiveAccount, Discovery, ConfirmUnlink, PairConsole };
+    BulkMenu, ConfirmBulkClear, SavedCollections, EditSaved, ConfirmDeleteSaved, Queue, QueueDetails, ConfirmCancelQueue, Backups, BackupFiles, ConfirmRestore, SourceSetup, Packages, Cleanup, ConfirmCleanup, Diagnostics, Search, ConfirmClearSearches, JumpLetter, ServerProfiles, ConfirmDeleteProfile, Screenshots, Videos, ArchiveAccount, Discovery, ConfirmUnlink, PairConsole, Wizard, ConfirmResetSettings };
 enum class CommandType { Refresh, Save, Test, Storage, SetStorage, ClearArtwork, RefreshArtwork, Install, Uninstall, Rate, SaveLocalInfo, CreateCollection, RenameCollection, DeleteCollection, Launch, Keyboard, Quit,
-    BulkAssign, SaveSavedCollection, DeleteSavedCollection, ScanBackups, ExportBackup, RestoreBackup, TestSource, RetryQueue, CancelQueue, ClearQueue, RefreshQueue, ScanUsage, RunStorageDiagnostics, RepairStorage, CleanStaging, ExportDiagnostics, SaveSession, RemoveQueue, OpenMedia, ArchiveSignIn, ArchiveSignOut, Discover, PairConsole, UnlinkConsole, CheckUpdate };
+    BulkAssign, SaveSavedCollection, DeleteSavedCollection, ScanBackups, ExportBackup, RestoreBackup, TestSource, RetryQueue, CancelQueue, ClearQueue, RefreshQueue, ScanUsage, RunStorageDiagnostics, RepairStorage, CleanStaging, ExportDiagnostics, SaveSession, RemoveQueue, OpenMedia, ArchiveSignIn, ArchiveSignOut, Discover, PairConsole, UnlinkConsole, CheckUpdate, ResetSettings };
 struct Command {
     CommandType type; Entry entry; size_t source = 0; std::string text;
     std::optional<Settings> configuration = {}; std::optional<LocalInfo> personal = {}; std::string previous = {};
@@ -58,6 +58,15 @@ public:
     size_t discoveryIndex = 0;
     bool discovering = false;
     std::string discoveryNotice;
+    Screen discoveryReturn = Screen::Settings;
+    size_t wizardStep = 0;
+    size_t wizardFocus = 0;
+    bool wizardForceRun = false;
+    bool wizardPairRequested = false;
+    std::string wizardNotice;
+    static constexpr const char* kPublicTestServerUrl = "https://playarr.raduta.synology.me/feeds/games";
+    void openWizard(size_t step = 0);
+    void finishWizard(bool refreshIfConfigured);
     PlayerData player;
     std::vector<Entry> installed, available;
     std::set<std::string> queued;

@@ -412,9 +412,21 @@ void App::refresh(bool remote) {
         size_t count = 0;
         for (const auto& source : settings.sources) if (!source.url.empty()) {
             if (worker->cancelled) throw std::runtime_error("Refresh cancelled");
+            const std::string normUrl = normalizeServerFeedUrl(source.url);
+            if (isLocalhostUrl(normUrl))
+                throw std::runtime_error(source.category + ": On PS4, localhost points to the console itself. Enter your PC/NAS LAN IP.");
             try {
                 log("Fetching remote catalog: "+source.category);
-                const auto document=httpGet(source.url,MaxCatalogBytes,&worker->cancelled);
+                std::string document;
+                try {
+                    document = httpGet(normUrl, MaxCatalogBytes, &worker->cancelled);
+                } catch (const std::exception&) {
+                    const auto origin = serverOriginFromFeedUrl(normUrl);
+                    if (normUrl.find("/feeds/games") != std::string::npos && !origin.empty())
+                        document = httpGet(origin + "/games", MaxCatalogBytes, &worker->cancelled);
+                    else
+                        throw;
+                }
                 log("Parsing remote catalog: "+std::to_string(document.size())+" bytes");
                 mergeCatalog(combined,parseCatalog(document,source.category));
             }
@@ -437,7 +449,7 @@ void App::refresh(bool remote) {
 }
 void App::tick(double elapsed, Video& video) {
     // Auto-regenerate an expired pairing code after a short countdown while modal stays open.
-    if (!demo && ui.screen == Screen::PairConsole && !ui.consoleLinked && !ui.consolePairingBusy &&
+    if (!demo && (ui.screen == Screen::PairConsole || (ui.screen == Screen::Wizard && ui.wizardStep == 2)) && !ui.consoleLinked && !ui.consolePairingBusy &&
         !ui.consolePairingCode.empty() && ui.consolePairingExpiresAt > 0) {
         static int64_t lastAutoRefreshAt = 0;
         const int64_t nowSec = nowUtcEpoch();
@@ -554,8 +566,14 @@ void App::tick(double elapsed, Video& video) {
         }
         if (result->sourceReport) {
             ui.sourceTesting = false;
-            if (result->sourceReport->source.url == ui.setupSource.url && result->sourceReport->source.category == ui.setupSource.category) ui.sourceReport = *result->sourceReport;
-            ui.featureNotice = ui.sourceReport.message;
+            if (result->sourceReport->source.url == ui.setupSource.url || ui.screen == Screen::Wizard) {
+                ui.sourceReport = *result->sourceReport;
+                if (result->sourceReport->success && !result->sourceReport->source.url.empty() && !ui.draft.sources.empty()) {
+                    ui.draft.sources[0].url = result->sourceReport->source.url;
+                    ui.setupSource.url = result->sourceReport->source.url;
+                }
+            }
+            ui.featureNotice = ui.wizardNotice = ui.sourceReport.message;
         }
         if (result->local && playerWritable) {
             auto next = ui.player;
@@ -704,7 +722,12 @@ void App::tick(double elapsed, Video& video) {
         if (startRemote && !worker->busy()) { startRemote = false; refresh(true); }
     }
     if (bootReady && ui.screen == Screen::Splash) {
-        ui.screen = Screen::Dashboard;
+        const bool emptyServer = ui.settings.sources.empty() || ui.settings.sources[0].url.empty();
+        if (ui.wizardForceRun || (!isBrandedBuild() && !ui.settings.wizardCompleted && emptyServer)) {
+            ui.openWizard(0);
+        } else {
+            ui.screen = Screen::Dashboard;
+        }
         if (!pendingUpdateNotice.empty()) {
             ui.status = ui.settingsNotice = pendingUpdateNotice;
             pendingUpdateNotice.clear();
@@ -831,7 +854,11 @@ void App::tick(double elapsed, Video& video) {
                                 ui.consolePairingCode.clear();
                                 ui.consolePairingExpiresAt = 0;
                                 ui.consolePairingBusy = false;
-                                ui.screen = Screen::Settings;
+                                if (ui.screen == Screen::Wizard) {
+                                    ui.wizardNotice = "Linked to " + acc.userEmail + "!";
+                                } else {
+                                    ui.screen = Screen::Settings;
+                                }
                                 const auto body = buildConsoleSyncJson(acc, "11.00", PSGI_VERSION, ui.installed);
                                 httpPostJson(origin + "/api/v1/console/sync", body, acc.deviceToken);
                                 ui.settingsNotice = ui.status = "Paired with " + acc.userEmail + " • Synced " + std::to_string(ui.installed.size()) + " games!";
@@ -1144,15 +1171,66 @@ void App::tick(double elapsed, Video& video) {
                     });
                     break;
                 }
+                case CommandType::ResetSettings: {
+                    if (!demo) {
+                        unlink((directory + "/config.json").c_str());
+                        auto acc = loadAccountState(directory);
+                        acc.deviceToken.clear();
+                        acc.userEmail.clear();
+                        acc.userName.clear();
+                        acc.pairingCode.clear();
+                        acc.pairingExpiresAt.clear();
+                        acc.verificationUrl.clear();
+                        saveAccountState(directory, acc);
+                    }
+                    ui.settings = Settings{};
+                    ui.draft = ui.settings;
+                    saved = ui.settings;
+                    if (!demo) saveSettings(directory, ui.settings);
+                    ui.consoleLinked = false;
+                    ui.consoleLinkedEmail.clear();
+                    ui.consoleLinkedName.clear();
+                    ui.consolePairingCode.clear();
+                    ui.consolePairingUrl.clear();
+                    ui.consolePairingExpiresAt = 0;
+                    ui.available.clear();
+                    ui.rebuild();
+                    ui.openWizard(0);
+                    ui.status = ui.wizardNotice = "Settings reset. Starting Setup Wizard.";
+                    if (!demo) log("Settings reset to defaults; reopened Setup Wizard");
+                    break;
+                }
                 case CommandType::TestSource: {
-                    const auto source = command.candidate.value();
+                    auto source = command.candidate.value();
+                    source.url = normalizeServerFeedUrl(source.url);
                     if (!worker->start([this, source] {
                         Result r; r.kind = ResultKind::SourceTest; SourceReport report; report.source = source;
-                        try { report = inspectSource(source, httpGet(source.url, MaxCatalogBytes, &worker->cancelled)); }
-                        catch (const std::exception& e) { report.message = sourceFailure(source, e.what()); }
+                        if (isLocalhostUrl(source.url)) {
+                            report.message = "On PS4, localhost points to the console itself. Enter your PC/NAS LAN IP (e.g. http://192.168.0.10:3000/feeds/games).";
+                            r.message = report.message; r.sourceReport = std::move(report); return r;
+                        }
+                        try {
+                            report = inspectSource(source, httpGet(source.url, MaxCatalogBytes, &worker->cancelled));
+                        } catch (const std::exception& e) {
+                            const std::string err = e.what();
+                            const auto origin = serverOriginFromFeedUrl(source.url);
+                            const bool triedFeeds = source.url.find("/feeds/games") != std::string::npos;
+                            if (triedFeeds && !origin.empty()) {
+                                Source alt = source;
+                                alt.url = origin + "/games";
+                                try {
+                                    report = inspectSource(alt, httpGet(alt.url, MaxCatalogBytes, &worker->cancelled));
+                                    report.source = alt;
+                                } catch (...) {
+                                    report.message = sourceFailure(source, err);
+                                }
+                            } else {
+                                report.message = sourceFailure(source, err);
+                            }
+                        }
                         r.message = report.message; r.sourceReport = std::move(report); return r;
                     })) { ui.sourceTesting = false; throw std::runtime_error("Wait for the current operation, then test this source again"); }
-                    ui.loading = true; ui.featureNotice = ui.status = "Testing source URL and catalog format..."; break;
+                    ui.loading = true; ui.featureNotice = ui.wizardNotice = ui.status = "Testing source URL and catalog format..."; break;
                 }
                 case CommandType::RetryQueue: {
                     if (cleaningStaging) throw std::runtime_error("Wait for storage cleanup before queuing packages");

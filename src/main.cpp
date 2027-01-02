@@ -254,8 +254,16 @@ static int runApplication(int argc, char** argv) {
             double seconds = std::chrono::duration<double>(frameStart - start).count();
             video.pollKeyboard(app.ui);
             auto buttons = video.input(app.ui);
-            if (app.ui.screen != Screen::Splash)
+            if (app.ui.screen == Screen::Splash) {
+                bool sawL2 = false, sawR2 = false;
+                for (Button button : buttons) {
+                    if (button == Button::L2) sawL2 = true;
+                    if (button == Button::R2) sawR2 = true;
+                }
+                if (sawL2 && sawR2) app.ui.wizardForceRun = true;
+            } else {
                 for (Button button : buttons) app.ui.handle(button);
+            }
             app.tick(seconds, video);
             renderer.draw(canvas, app.ui, app.artwork, seconds);
             const auto _presT0 = std::chrono::steady_clock::now();

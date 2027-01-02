@@ -1,4 +1,5 @@
 #include "render.hpp"
+#include "account.hpp"
 #include "i18n.hpp"
 #include "metadata.hpp"
 #include "playarr_logo_embed.hpp"
@@ -329,7 +330,7 @@ void Renderer::drawNotification(Canvas& c, const Ui& ui, double time) {
         lastStatus = ui.status;
         if (!lastStatus.empty()) { notificationText = lastStatus; notificationStarted = time; }
     }
-    if (ui.screen == Screen::Splash || notificationText.empty() || time < notificationStarted || time - notificationStarted >= 5.0) return;
+    if (ui.screen == Screen::Splash || ui.screen == Screen::Wizard || notificationText.empty() || time < notificationStarted || time - notificationStarted >= 5.0) return;
     constexpr int width = 620, height = 124, margin = 55;
     const auto position = ui.settings.notificationPosition;
     int x = 1920 - margin - width;
@@ -344,7 +345,7 @@ void Renderer::drawNotification(Canvas& c, const Ui& ui, double time) {
     wrapped(c, notificationText, x+24, y+69, width-48, 21, 2, White);
 }
 void Renderer::drawQueueBar(Canvas& c, const Ui& ui) {
-    if (ui.screen == Screen::Splash) return;
+    if (ui.screen == Screen::Splash || ui.screen == Screen::Wizard) return;
     const QueueItem* active = nullptr;
     size_t activeCount = 0;
     for (const auto& job : ui.downloads) {
@@ -405,6 +406,248 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         c.centered("Loading Playarr", 560, 48, White);
         for (int i = 0; i < 3; ++i) c.rounded(925 + i * 28, 608, 10, 10, 5, Accent,
             uint8_t(100 + 150 * (.5 + .5 * std::sin(time * 3 - i))));
+        return;
+    }
+    if (ui.screen == Screen::Wizard) {
+        const bool ro = (ui.draft.language == "ro");
+        auto tx = [&](const char* en, const char* roTxt) -> const char* { return ro ? roTxt : en; };
+
+        // Clean top header with hero Playarr Draco emblem & spinning rounded diamond ring
+        drawLogoRing(c, 130.0f, 76.0f, 52.0f, 16.5f, 4.4f, ui.draft.animations ? time : 0.0);
+        c.image(*(playarrIcon ? playarrIcon : placeholder), 84, 30, 92, 92);
+        c.boldText("Playarr", 198, 82, 40, White, 300);
+        c.text(tx("Setup Wizard", "Asistent configurare"), 198, 112, 18, Gold, 320);
+
+        // 3-step pill stepper centered in header
+        const char* stepNames[3] = {
+            tx("1  Welcome", "1  Bun venit"),
+            tx("2  Server", "2  Server"),
+            tx("3  Link Console", "3  Asociere consola")
+        };
+        const int stepW = 240, stepGap = 20;
+        int sx = (Canvas::Width - (stepW * 3 + stepGap * 2)) / 2;
+        for (size_t i = 0; i < 3; ++i) {
+            const bool active = (i == ui.wizardStep);
+            const bool done = (i < ui.wizardStep);
+            const uint32_t bg = active ? 0x14385c : (done ? 0x0e3429 : 0x0b1a2b);
+            const uint32_t fg = active ? White : (done ? 0x6ee7b7 : Muted);
+            c.rounded(sx, 54, stepW, 44, 22, bg, 238);
+            if (active) leftAccentBar(c, sx, 54, 44, Gold);
+            const int tw = c.textWidth(stepNames[i], 18);
+            c.boldText(stepNames[i], sx + (stepW - tw) / 2, 83, 18, fg, stepW - 24);
+            sx += stepW + stepGap;
+        }
+        c.text(PSGI_VERSION, 1780, 82, 18, Muted, 100);
+        c.rectangle(84, 146, 1752, 1, 0x638aad, 65);
+
+        // Main glass wizard container
+        constexpr int px = 140, py = 178, pw = 1640, ph = 720;
+        c.rounded(px, py, pw, ph, 22, 0x091626, 228);
+
+        auto drawPillBtn = [&](int x, int y, int w, int h, const std::string& label, bool focused, bool primary, bool subtle = false) {
+            const uint32_t bg = primary ? (focused ? Gold : 0x9b7a3c) : (subtle ? (focused ? 0x1b3550 : 0x0d1f33) : (focused ? 0x16446e : 0x0e243b));
+            const uint32_t ink = primary ? 0x091320u : (focused ? White : 0xc5d6e6);
+            c.rounded(x, y, w, h, h / 2, bg, 245);
+            if (focused && !primary) leftAccentBar(c, x, y, h, Accent);
+            const int lw = c.textWidth(label, 20);
+            c.boldText(label, x + (w - lw) / 2, y + h / 2 + 7, 20, ink, w - 24);
+        };
+
+        if (ui.wizardStep == 0) {
+            // STEP 1: Welcome
+            c.boldText(tx("Welcome to Playarr for PS4", "Bine ai venit in Playarr pentru PS4"), px + 60, py + 76, 40, White, 1100);
+            c.text(tx("Let's get your console connected in a couple of quick steps.", "Hai sa iti conectam consola in cativa pasi simpli."), px + 60, py + 114, 22, Muted, 1050);
+
+            // Language pill toggle (top-right inside card)
+            const bool langFocus = (ui.wizardFocus == 0);
+            const int lx = px + pw - 360, ly = py + 48;
+            c.rounded(lx, ly, 300, 50, 25, langFocus ? 0x16446e : 0x0c1e31, 245);
+            if (langFocus) leftAccentBar(c, lx, ly, 50, Accent);
+            const std::string langLabel = ro ? "<  Limba: Romana  >" : "<  Language: English  >";
+            const int lw = c.textWidth(langLabel, 19);
+            c.boldText(langLabel, lx + (300 - lw) / 2, ly + 32, 19, langFocus ? White : Accent, 276);
+
+            // 3 concise summary cards
+            struct InfoCard { const char* kicker; const char* title; const char* body1; const char* body2; uint32_t bar; };
+            const InfoCard cards[3] = {
+                {
+                    tx("CLIENT APP", "APLICATIE CLIENT"),
+                    tx("Browse & Install", "Rasfoire & Instalare"),
+                    tx("Fast native PS4 library for installed games,", "Biblioteca nativa rapida pentru jocurile"),
+                    tx("updates, DLC, covers, ratings and trailers.", "instalate, update-uri, DLC, coperte si trailere."),
+                    Accent
+                },
+                {
+                    tx("PLAYARR SERVER", "SERVER PLAYARR"),
+                    tx("Self-Hosted or Cloud", "Self-Hosted sau Cloud"),
+                    tx("Connect your NAS/PC, Feral Hosting or TorBox", "Conecteaza NAS/PC, Feral Hosting sau TorBox"),
+                    tx("with automatic IGDB metadata and HLS video.", "cu metadate IGDB si streaming video HLS."),
+                    Gold
+                },
+                {
+                    tx("QUICK SETUP", "CONFIGURARE RAPIDA"),
+                    tx("Only 2 Things Next", "Doar 2 pasi rapizi"),
+                    tx("Step 2: Enter or scan your Server URL & test.", "Pasul 2: Introdu / scaneaza URL-ul si testeaza."),
+                    tx("Step 3: Optionally link this PS4 account.", "Pasul 3: Optional, asociaza consola cu contul."),
+                    0x34d399u
+                }
+            };
+            const int cw = 480, ch = 260, cgap = 40;
+            for (int i = 0; i < 3; ++i) {
+                const int cx = px + 60 + i * (cw + cgap);
+                const int cy = py + 170;
+                c.rounded(cx, cy, cw, ch, 16, 0x061524, 232);
+                leftAccentBar(c, cx, cy + 20, ch - 40, cards[i].bar, 210);
+                c.boldText(cards[i].kicker, cx + 30, cy + 48, 15, cards[i].bar, cw - 48);
+                c.boldText(cards[i].title, cx + 30, cy + 92, 27, White, cw - 48);
+                c.text(cards[i].body1, cx + 30, cy + 148, 19, 0xd0dfee, cw - 48);
+                c.text(cards[i].body2, cx + 30, cy + 180, 19, Muted, cw - 48);
+            }
+
+            // Subtle disclaimer at bottom of welcome card
+            c.rounded(px + 60, py + 476, pw - 120, 74, 12, 0x0b1a29, 200);
+            c.text(tx("Disclaimer: Independent open-source homebrew tool. Provided as-is without warranties.",
+                      "Disclaimer: Aplicatie homebrew open-source independenta, oferita ca atare fara garantii."),
+                   px + 86, py + 508, 16, Muted, pw - 172);
+            c.text(tx("The author is not responsible for banned consoles, account actions, or misuse of this application.",
+                      "Autorul nu este raspunzator pentru console banate, sanctiuni ale contului sau utilizarea necorespunzatoare."),
+                   px + 86, py + 534, 16, 0x6f849c, pw - 172);
+
+            // Bottom wizard bar
+            drawPillBtn(px + 60, py + 610, 190, 56, tx("Cancel", "Anuleaza"), ui.wizardFocus == 3, false, true);
+            drawPillBtn(px + pw - 490, py + 610, 190, 56, tx("Skip", "Sari peste"), ui.wizardFocus == 2, false);
+            drawPillBtn(px + pw - 270, py + 610, 210, 56, tx("Next  >", "Urmatorul  >"), ui.wizardFocus == 1, true);
+        } else if (ui.wizardStep == 1) {
+            // STEP 2: Server URL & Test Connection
+            c.boldText(tx("Connect to a Playarr Server", "Conectare la serverul Playarr"), px + 60, py + 72, 36, White, 1200);
+            c.text(tx("Enter your server URL (bare domain or /feeds/games). Never use localhost on PS4.",
+                      "Introdu adresa serverului (domeniu sau /feeds/games). Nu folosi localhost pe PS4."),
+                   px + 60, py + 108, 20, Muted, 1300);
+
+            const std::string curUrl = ui.draft.sources.empty() ? "" : ui.draft.sources[0].url;
+            const bool fUrl = (ui.wizardFocus == 0);
+            c.rounded(px + 60, py + 148, pw - 120, 92, 16, fUrl ? 0x0e2a47 : 0x061524, 240);
+            if (fUrl) leftAccentBar(c, px + 60, py + 162, 64, Accent);
+            c.boldText(tx("SERVER / GAMES JSON URL  (Press X to edit)", "URL SERVER / GAMES JSON  (Apasa X pentru editare)"),
+                       px + 92, py + 178, 15, fUrl ? Accent : Gold, pw - 200);
+            c.text(curUrl.empty() ? tx("Not configured yet — press X or choose a button below", "Neconfigurat — apasa X sau alege o optiune de mai jos") : curUrl,
+                   px + 92, py + 216, 23, curUrl.empty() ? Muted : White, pw - 210);
+
+            // Action row: Test Connection + Scan Local Network
+            drawPillBtn(px + 60, py + 266, 300, 56, ui.sourceTesting ? tx("Testing...", "Se testeaza...") : tx("Test Connection", "Testeaza conexiunea"), ui.wizardFocus == 1, false);
+            drawPillBtn(px + 382, py + 266, 340, 56, tx("Scan Local Network", "Cauta in reteaua locala"), ui.wizardFocus == 2, false);
+
+            // Test status readout inline beside buttons
+            const bool ok = ui.sourceReport.success;
+            const std::string statusLine = !ui.wizardNotice.empty() ? ui.wizardNotice
+                : (ok ? ui.sourceReport.message : tx("Tip: bare URLs auto-append /feeds/games automatically.", "Sfat: adresele simple primesc automat /feeds/games."));
+            const uint32_t stCol = ok ? 0x6ee7b7 : (isLocalhostUrl(curUrl) ? 0xfca5a5 : (ui.wizardNotice.empty() ? Muted : Accent));
+            c.text(statusLine, px + 748, py + 301, 18, stCol, pw - 820);
+
+            // Public Test Server quick-fill card
+            const bool fPub = (ui.wizardFocus == 3);
+            c.rounded(px + 60, py + 362, pw - 120, 122, 16, fPub ? 0x102d4a : 0x061524, 232);
+            if (fPub) leftAccentBar(c, px + 60, py + 380, 86, Gold);
+            c.boldText(tx("PUBLIC TEST / DEMO SERVER", "SERVER PUBLIC DE TEST"), px + 92, py + 398, 15, Gold, 800);
+            c.text(Ui::kPublicTestServerUrl, px + 92, py + 434, 22, White, 1100);
+            c.text(tx("Use this hosted server to test Playarr immediately without setting up Docker.",
+                      "Foloseste acest server pentru a testa Playarr instant, fara sa configurezi Docker."),
+                   px + 92, py + 464, 17, Muted, 1100);
+            drawPillBtn(px + pw - 290, py + 396, 200, 52, tx("Use Server", "Foloseste"), fPub, fPub);
+
+            // Bottom wizard bar
+            drawPillBtn(px + 60, py + 610, 170, 56, tx("<  Back", "<  Inapoi"), ui.wizardFocus == 4, false);
+            drawPillBtn(px + 250, py + 610, 170, 56, tx("Cancel", "Anuleaza"), ui.wizardFocus == 7, false, true);
+            drawPillBtn(px + pw - 490, py + 610, 190, 56, tx("Skip", "Sari peste"), ui.wizardFocus == 5, false);
+            drawPillBtn(px + pw - 270, py + 610, 210, 56, tx("Next  >", "Urmatorul  >"), ui.wizardFocus == 6, true);
+        } else {
+            // STEP 3: Link Console (optional)
+            const std::string curUrl = ui.draft.sources.empty() ? "" : ui.draft.sources[0].url;
+            const bool hasUrl = !curUrl.empty() && !isLocalhostUrl(curUrl);
+            c.boldText(tx("Link This PS4 Console (Optional)", "Asociaza aceasta consola PS4 (Optional)"), px + 60, py + 72, 36, White, 1200);
+            c.text(tx("Linking connects your console to your account on the selected Playarr server.",
+                      "Asocierea conecteaza consola la contul tau de pe serverul Playarr selectat."),
+                   px + 60, py + 108, 20, Muted, 1300);
+
+            // Left column: 3 short benefits
+            c.rounded(px + 60, py + 148, 520, 390, 16, 0x061524, 232);
+            leftAccentBar(c, px + 60, py + 170, 346, Gold, 200);
+            c.boldText(tx("WHY LINK?", "DE CE SA ASOCIEZI?"), px + 92, py + 194, 16, Gold, 440);
+            c.boldText(tx("• Sync Installed Games", "• Sincronizare jocuri instalate"), px + 92, py + 244, 22, White, 450);
+            c.text(tx("See your PS4 library on the web dashboard.", "Vezi biblioteca PS4 in panoul web."), px + 110, py + 276, 17, Muted, 430);
+            c.boldText(tx("• Online Status & Stats", "• Status online si statistici"), px + 92, py + 332, 22, White, 450);
+            c.text(tx("Track linked badge, activity and history.", "Status Linked in header si istoric."), px + 110, py + 364, 17, Muted, 430);
+            c.boldText(tx("• Multi-Server Ready", "• Pentru orice server Playarr"), px + 92, py + 420, 22, White, 450);
+            c.text(tx("Works with self-hosted or our public server.", "Merge cu self-hosted sau serverul public."), px + 110, py + 452, 17, Muted, 430);
+
+            // Right column: pairing code card or no-server guidance
+            const int rx = px + 620, rw = pw - 680;
+            c.rounded(rx, py + 148, rw, 390, 16, 0x061524, 240);
+            if (ui.consoleLinked) {
+                leftAccentBar(c, rx, py + 170, 346, 0x22c55e);
+                c.boldText(tx("CONSOLE LINKED", "CONSOLA ASOCIATA"), rx + 42, py + 240, 18, 0x86efac, rw - 84);
+                const std::string who = !ui.consoleLinkedEmail.empty() ? ui.consoleLinkedEmail : tx("Playarr account", "Cont Playarr");
+                c.boldText(who, rx + 42, py + 300, 34, White, rw - 84);
+                c.text(tx("Your PS4 is connected and ready to sync. Press Finish to start browsing!",
+                          "Consola este conectata si gata de sincronizare. Apasa Finalizeaza!"),
+                       rx + 42, py + 360, 20, Muted, rw - 84);
+                drawPillBtn(rx + 42, py + 440, 260, 52, tx("Sync Now", "Sincronizeaza"), ui.wizardFocus == 0, false);
+            } else if (!hasUrl) {
+                leftAccentBar(c, rx, py + 170, 346, 0xf59e0b);
+                c.boldText(tx("NO SERVER CONFIGURED", "NICIUN SERVER CONFIGURAT"), rx + 42, py + 240, 18, 0xfde68a, rw - 84);
+                c.boldText(tx("Skip for now or go back", "Sari acum sau mergi inapoi"), rx + 42, py + 298, 32, White, rw - 84);
+                c.text(tx("Linking needs a valid Playarr server URL to generate your pairing code.",
+                          "Asocierea necesita un URL Playarr valid pentru a genera codul de pairing."),
+                       rx + 42, py + 350, 19, Muted, rw - 84);
+                c.text(tx("You can press Finish to explore the interface and link later in Settings > Account.",
+                          "Poti apasa Finalizeaza pentru a explora interfata si sa asociezi mai tarziu din Setari."),
+                       rx + 42, py + 388, 19, Muted, rw - 84);
+                drawPillBtn(rx + 42, py + 448, 290, 52, tx("<  Configure Server", "<  Configureaza Server"), ui.wizardFocus == 0, true);
+            } else {
+                const int64_t nowSec = std::chrono::duration_cast<std::chrono::seconds>(
+                    std::chrono::system_clock::now().time_since_epoch()).count();
+                const bool hasExp = ui.consolePairingExpiresAt > 0;
+                const int64_t remaining = hasExp ? (ui.consolePairingExpiresAt - nowSec) : 0;
+                const bool expired = !ui.consolePairingBusy && !ui.consolePairingCode.empty() && hasExp && remaining <= 0;
+                leftAccentBar(c, rx, py + 170, 346, expired ? 0xf59e0b : Accent);
+
+                const std::string activateUrl = !ui.consolePairingUrl.empty() ? ui.consolePairingUrl : (serverOriginFromFeedUrl(curUrl) + "/activate");
+                c.boldText(tx("OPEN THIS ADDRESS & ENTER THE CODE:", "DESCHIDE ADRESA SI INTRODU CODUL:"), rx + 42, py + 202, 16, Gold, rw - 84);
+                c.boldText(activateUrl, rx + 42, py + 236, 22, 0x93c5fd, rw - 84);
+
+                if (ui.consolePairingBusy || ui.consolePairingCode.empty()) {
+                    c.boldText(tx("Generating pairing code...", "Se genereaza codul..."), rx + 42, py + 322, 34, White, rw - 84);
+                } else {
+                    c.boldText(ui.consolePairingCode, rx + 42, py + 340, 76, expired ? 0x64748b : White, rw - 84);
+                }
+                const std::string note = !ui.wizardNotice.empty() ? ui.wizardNotice
+                    : (!ui.consolePairingNotice.empty() ? ui.consolePairingNotice : tx("Press Check / Confirm after entering the code.", "Apasa Verifica dupa ce introduci codul."));
+                c.text(note, rx + 42, py + 392, 18, expired ? 0xfde68a : Accent, rw - 84);
+
+                drawPillBtn(rx + 42, py + 448, 280, 52, tx("Check / Confirm", "Verifica / Confirma"), ui.wizardFocus == 0, false);
+                drawPillBtn(rx + 342, py + 448, 250, 52, tx("New Code", "Cod nou"), ui.wizardFocus == 1, false);
+            }
+
+            // Bottom wizard bar
+            if (!hasUrl) {
+                drawPillBtn(px + 60, py + 610, 170, 56, tx("<  Back", "<  Inapoi"), ui.wizardFocus == 0, false);
+                drawPillBtn(px + 250, py + 610, 170, 56, tx("Cancel", "Anuleaza"), ui.wizardFocus == 3, false, true);
+                drawPillBtn(px + pw - 490, py + 610, 190, 56, tx("Skip", "Sari peste"), ui.wizardFocus == 1, false);
+                drawPillBtn(px + pw - 270, py + 610, 210, 56, tx("Finish", "Finalizeaza"), ui.wizardFocus == 2, true);
+            } else {
+                drawPillBtn(px + 60, py + 610, 170, 56, tx("<  Back", "<  Inapoi"), ui.wizardFocus == 2, false);
+                drawPillBtn(px + 250, py + 610, 170, 56, tx("Cancel", "Anuleaza"), ui.wizardFocus == 5, false, true);
+                drawPillBtn(px + pw - 490, py + 610, 190, 56, tx("Skip", "Sari peste"), ui.wizardFocus == 3, false);
+                drawPillBtn(px + pw - 270, py + 610, 210, 56, tx("Finish", "Finalizeaza"), ui.wizardFocus == 4, true);
+            }
+        }
+
+        hints(c, px, 962, {
+            {Button::Cross, tx("Select", "Alege")},
+            {Button::Options, tx("Skip step", "Sari pasul")},
+            {Button::Triangle, tx("Cancel", "Anuleaza")},
+            {Button::Circle, ui.wizardStep == 0 ? tx("Cancel", "Anuleaza") : tx("Back", "Inapoi")}
+        }, 21);
         return;
     }
     if (ui.screen == Screen::Settings) {
@@ -564,6 +807,15 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     title = "Check for Playarr Update";
                     desc = "Query GitHub Releases directly (with server fallback). Updates install automatically on restart.";
                     actionLabel = "Check  >"; break;
+                case 26:
+                    title = "Run Setup Wizard";
+                    desc = "Re-open the 3-step Welcome, Server URL, and Link Console wizard without losing your settings.";
+                    actionLabel = "Open  >"; break;
+                case 27:
+                    title = "Reset All Settings";
+                    desc = "Clear config.json and unlink this PS4, then restart the Setup Wizard (useful for fresh testing).";
+                    actionLabel = "Reset  >";
+                    isDangerAction = true; break;
                 default:
                     title = "Setting"; desc = ""; break;
             }
@@ -1684,6 +1936,13 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             c.text("This removes the local pairing token from this PS4.", 490, 526, 23, Muted, 940);
             c.text("You can re-link anytime via Settings > Account.", 490, 566, 23, Muted, 940);
             hints(c, 490, 656, {{Button::Cross, "Confirm unlink"}, {Button::Circle, "Cancel"}}, 27); break;
+        }
+        case Screen::ConfirmResetSettings: {
+            panel(c, 420, 300, 1080, 450, "Reset all settings & run wizard?");
+            c.text("This deletes config.json and unlinks your console token.", 470, 454, 25, White, 980);
+            c.text("Your installed games, ratings and download history stay safe.", 470, 506, 23, Muted, 980);
+            c.text("Playarr will immediately restart the 3-step Setup Wizard.", 470, 550, 23, Accent, 980);
+            hints(c, 470, 668, {{Button::Cross, "Confirm reset"}, {Button::Circle, "Cancel"}}, 27); break;
         }
         case Screen::PairConsole: {
             const int64_t nowSec = std::chrono::duration_cast<std::chrono::seconds>(
