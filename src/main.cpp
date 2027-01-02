@@ -258,7 +258,10 @@ static int runApplication(int argc, char** argv) {
                 for (Button button : buttons) app.ui.handle(button);
             app.tick(seconds, video);
             renderer.draw(canvas, app.ui, app.artwork, seconds);
+            const auto _presT0 = std::chrono::steady_clock::now();
             video.present(canvas);
+            const double _presMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - _presT0).count();
+            app.ui.profPresMs = app.ui.profPresMs > 0.01f ? float(app.ui.profPresMs * 0.85 + _presMs * 0.15) : float(_presMs);
             ++fpsFrames;
             const double fpsElapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - fpsSampleTime).count();
             if (fpsElapsed >= 0.40) {

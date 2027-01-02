@@ -990,6 +990,60 @@ void Canvas::rounded(int x, int y, int w, int h, int radius, uint32_t color, uin
     }
 }
 
+void Canvas::roundedWithHole(int x, int y, int w, int h, int radius, uint32_t color, uint8_t alpha,
+                             int holeX, int holeY, int holeW, int holeH) {
+    if (holeW <= 0 || holeH <= 0) { rounded(x, y, w, h, radius, color, alpha); return; }
+    if (w <= 0 || h <= 0 || alpha == 0 || x >= Width || y >= Height || x + w <= 0 || y + h <= 0) return;
+    const float r = std::min({std::max(0.0f, float(radius)), w * 0.5f, h * 0.5f});
+    const int beginX = std::max(0, x - 1), endX = std::min(Width, x + w + 1);
+    const int beginY = std::max(0, y - 1), endY = std::min(Height, y + h + 1);
+    const int hx0 = std::max(x, holeX), hx1 = std::min(x + w, holeX + holeW);
+    const int hy0 = std::max(y, holeY), hy1 = std::min(y + h, holeY + holeH);
+    const float cx = x + w * 0.5f, cy = y + h * 0.5f;
+    const float hw = w * 0.5f, hh = h * 0.5f;
+    const int ir = int(std::ceil(r)) + 1;
+    const int innerL = x + ir, innerR = x + w - ir;
+    const int innerT = y + ir, innerB = y + h - ir;
+    for (int row = beginY; row < endY; ++row) {
+        auto* target = pixels.data() + size_t(row) * Width;
+        const bool midY = (row >= innerT && row < innerB);
+        const bool inHoleY = (row >= hy0 && row < hy1 && hx0 < hx1);
+        if (midY && row >= y && row < y + h) {
+            const int sx = std::max(0, x), ex = std::min(Width, x + w);
+            if (inHoleY) {
+                if (sx < hx0) blendColorSpan(target + sx, std::min(ex, hx0) - sx, color, alpha);
+                if (hx1 < ex) blendColorSpan(target + std::max(sx, hx1), ex - std::max(sx, hx1), color, alpha);
+            } else {
+                blendColorSpan(target + sx, ex - sx, color, alpha);
+            }
+            continue;
+        }
+        const float py = (row + 0.5f) - cy;
+        for (int col = beginX; col < endX; ++col) {
+            if (col >= innerL && col < innerR) {
+                if (row >= y && row < y + h) {
+                    const int spanEnd = std::min(endX, innerR);
+                    if (inHoleY) {
+                        if (col < hx0) blendColorSpan(target + col, std::min(spanEnd, hx0) - col, color, alpha);
+                        if (hx1 < spanEnd) blendColorSpan(target + std::max(col, hx1), spanEnd - std::max(col, hx1), color, alpha);
+                    } else {
+                        blendColorSpan(target + col, spanEnd - col, color, alpha);
+                    }
+                    col = spanEnd - 1;
+                }
+                continue;
+            }
+            const float d = roundedBoxSdf((col + 0.5f) - cx, py, hw, hh, r);
+            if (d >= 0.7f) continue;
+            float cov = 0.5f - d;
+            if (cov <= 0.0f) continue;
+            if (cov > 1.0f) cov = 1.0f;
+            const unsigned a = static_cast<unsigned>(cov * alpha + 0.5f);
+            if (a) target[col] = blend(target[col], color, a);
+        }
+    }
+}
+
 void Canvas::strokeRounded(int x, int y, int w, int h, int radius, int thickness, uint32_t color, uint8_t alpha) {
     if (w <= 0 || h <= 0 || thickness <= 0 || alpha == 0 || x >= Width || y >= Height || x + w <= 0 || y + h <= 0) return;
     const float r = std::min({std::max(0.0f, float(radius)), w * 0.5f, h * 0.5f});
@@ -1149,7 +1203,7 @@ ScaledImageEntry buildScaledImage(const Image& source, int w, int h, int radius,
         xtaps[lx - lx0] = {x0, std::min(x0 + 1, source.width - 1), uint16_t(std::clamp((sx - x0) * 256.0 + 0.5, 0.0, 256.0))};
     }
 
-    bool opaque = (lx0 == 0 && lx1 == w && ly0 == 0 && ly1 == h);
+    bool interiorOpaque = (lx0 == 0 && lx1 == w && ly0 <= out.innerT && ly1 >= out.innerB && out.innerT < out.innerB);
     for (int ly = ly0; ly < ly1; ++ly) {
         const double sy = std::clamp((ly - top + 0.5) * source.height / dh - 0.5, 0.0, double(source.height - 1));
         const int y0 = int(sy), y1 = std::min(y0 + 1, source.height - 1);
@@ -1159,15 +1213,16 @@ ScaledImageEntry buildScaledImage(const Image& source, int w, int h, int radius,
         const uint32_t* srow1 = source.pixels.data() + size_t(y1) * source.width;
         uint32_t* drow = out.argb.data() + size_t(ly) * w;
         const bool cornerY = rounded && (ly < ir || ly >= h - ir);
+        const bool inInteriorRow = (ly >= out.innerT && ly < out.innerB);
         const float py = (ly + 0.5f) - cy;
         for (int lx = lx0; lx < lx1; ++lx) {
             unsigned cov256 = 256u;
             if (cornerY && (lx < ir || lx >= w - ir)) {
                 const float d = roundedBoxSdf((lx + 0.5f) - cx, py, hw, hh, r);
-                if (d >= 0.7f) { opaque = false; continue; }
+                if (d >= 0.7f) continue;
                 const float c = std::clamp(0.5f - d, 0.0f, 1.0f);
                 cov256 = unsigned(c * 256.0f + 0.5f);
-                if (!cov256) { opaque = false; continue; }
+                if (!cov256) continue;
             }
             const auto& xt = xtaps[lx - lx0];
             const uint32_t fx = xt.fx, ifx = 256u - fx;
@@ -1179,11 +1234,11 @@ ScaledImageEntry buildScaledImage(const Image& source, int w, int h, int radius,
                 return (t0 * ify + t1 * fy + 32768u) >> 16;
             };
             const uint32_t a = (interp(24) * cov256) >> 8;
-            if (a != 255u) opaque = false;
+            if (inInteriorRow && a != 255u) interiorOpaque = false;
             drow[lx] = (a << 24) | (interp(16) << 16) | (interp(8) << 8) | interp(0);
         }
     }
-    out.allOpaque = opaque;
+    out.allOpaque = interiorOpaque;
     return out;
 }
 

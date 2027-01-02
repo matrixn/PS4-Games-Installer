@@ -5,8 +5,10 @@
 #include "revision.hpp"
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <initializer_list>
+#include <map>
 
 namespace psgi {
 namespace {
@@ -198,16 +200,19 @@ std::shared_ptr<Image> softened(const Image& input) {
 }
 std::string state(const Entry& e) { const auto text = packageStatus(e); return text == "Available" ? "" : text; }
 void stars(Canvas& c, unsigned rating, int x, int y, int size) {
-    if (!rating) return;
-    for (unsigned star = 0; star < 5; ++star) {
+    if (!rating || size < 4 || size > 64) return;
+    static std::map<int, std::vector<uint8_t>> maskCache;
+    auto& mask = maskCache[size];
+    if (mask.empty()) {
+        mask.assign(size_t(size) * size, 0);
         std::array<std::pair<double, double>, 10> points;
         for (size_t i = 0; i < points.size(); ++i) {
             const double angle = -1.57079632679 + i * .628318530718;
             const double radius = size * (i % 2 ? .22 : .49);
-            points[i] = {x + star * (size + 4) + size * .5 + std::cos(angle) * radius,
-                         y + size * .5 + std::sin(angle) * radius};
+            points[i] = {size * .5 + std::cos(angle) * radius,
+                         size * .5 + std::sin(angle) * radius};
         }
-        for (int row = y; row < y + size; ++row) {
+        for (int row = 0; row < size; ++row) {
             std::array<double, 10> crossings{}; size_t count = 0;
             for (size_t i = 0; i < points.size(); ++i) {
                 const auto a = points[i], b = points[(i + 1) % points.size()]; const double scan = row + .5;
@@ -216,9 +221,23 @@ void stars(Canvas& c, unsigned rating, int x, int y, int size) {
             }
             std::sort(crossings.begin(), crossings.begin() + count);
             for (size_t i = 0; i + 1 < count; i += 2) {
-                const int left = int(std::ceil(crossings[i])), right = int(std::floor(crossings[i + 1]));
-                c.rectangle(left, row, right - left + 1, 1, star < rating ? 0xe5b962 : 0x2b3e54);
+                const int left = std::max(0, int(std::ceil(crossings[i])));
+                const int right = std::min(size - 1, int(std::floor(crossings[i + 1])));
+                for (int col = left; col <= right; ++col) mask[size_t(row) * size + col] = 1;
             }
+        }
+    }
+    for (unsigned star = 0; star < 5; ++star) {
+        const uint32_t col = 0xff000000u | (star < rating ? 0xe5b962u : 0x2b3e54u);
+        const int sx = x + int(star) * (size + 4);
+        if (sx >= Canvas::Width || sx + size <= 0 || y >= Canvas::Height || y + size <= 0) continue;
+        const int x0 = std::max(0, sx), x1 = std::min(Canvas::Width, sx + size);
+        const int y0 = std::max(0, y), y1 = std::min(Canvas::Height, y + size);
+        for (int row = y0; row < y1; ++row) {
+            const uint8_t* mrow = mask.data() + size_t(row - y) * size + (x0 - sx);
+            uint32_t* drow = c.pixels.data() + size_t(row) * Canvas::Width + x0;
+            const int span = x1 - x0;
+            for (int i = 0; i < span; ++i) if (mrow[i]) drow[i] = col;
         }
     }
 }
@@ -352,7 +371,20 @@ void Renderer::drawQueueBar(Canvas& c, const Ui& ui) {
     c.text(label, px + 18, py + 21, 15, White, pw - 36);
 }
 void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
-    struct Overlay { Renderer* renderer; Canvas& canvas; const Ui& ui; double time; ~Overlay() { renderer->drawQueueBar(canvas, ui); renderer->drawNotification(canvas, ui, time); } } overlay{this, c, ui, time};
+    const auto _tDraw0 = std::chrono::steady_clock::now();
+    double _bgMs = 0.0;
+    struct Overlay {
+        Renderer* renderer; Canvas& canvas; Ui& ui; double time;
+        std::chrono::steady_clock::time_point t0; double* bgMs;
+        ~Overlay() {
+            renderer->drawQueueBar(canvas, ui);
+            renderer->drawNotification(canvas, ui, time);
+            const double totalMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+            const double uiMs = std::max(0.0, totalMs - *bgMs);
+            ui.profBgMs = ui.profBgMs > 0.01f ? float(ui.profBgMs * 0.85 + (*bgMs) * 0.15) : float(*bgMs);
+            ui.profUiMs = ui.profUiMs > 0.01f ? float(ui.profUiMs * 0.85 + uiMs * 0.15) : float(uiMs);
+        }
+    } overlay{this, c, ui, time, _tDraw0, &_bgMs};
     if (ui.screen == Screen::Settings)
         c.background(time, ui.draft.animations, BgLayout::Settings);
     else if (ui.screen == Screen::GamePage)
@@ -363,6 +395,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         c.background(time, ui.settings.animations, BgLayout::Dashboard);
     else
         c.background(time, ui.settings.animations, BgLayout::Grid);
+    _bgMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - _tDraw0).count();
     const Entry* selected = ui.current();
     const auto focus=selected ? selected->titleId+"|"+selected->url : "";
     if(focus!=textFocus){textFocus=focus;textFocusChanged=time;}
@@ -973,8 +1006,10 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             backgroundChanged = time;
         }
         unsigned alpha = ui.settings.animations ? std::min(255.0, std::max(0.0, (time - backgroundChanged) * 650)) : 255;
-        if (previousBackground && alpha < 255) c.image(*previousBackground, 0, 0, Canvas::Width, Canvas::Height, 48 * (255 - alpha) / 255, true);
-        if (currentBackground) c.image(*currentBackground, 0, 0, Canvas::Width, Canvas::Height, 48 * alpha / 255, true);
+        if (previousBackground && previousBackground != currentBackground && alpha < 255)
+            c.image(*previousBackground, 0, 0, Canvas::Width, Canvas::Height, 48 * (255 - alpha) / 255, true);
+        if (currentBackground && alpha > 0)
+            c.image(*currentBackground, 0, 0, Canvas::Width, Canvas::Height, 48 * alpha / 255, true);
     }
     {
         // Larger clean transparent Playarr emblem framed by a bold, softly rounded 4-color spinning diamond ring
@@ -1030,6 +1065,12 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         c.rounded(fx, fy, fw, 24, 12, 0x0a1728, 240);
         c.rounded(fx + 10, fy + 8, 8, 8, 4, ui.fps > 0.5f ? fpsCol : Muted, 255);
         c.boldText(fpsTxt, fx + 24, fy + 17, 16, ui.fps > 0.5f ? fpsCol : Muted, fw - 28);
+        if (ui.settings.debugMode) {
+            char pbuf[64];
+            std::snprintf(pbuf, sizeof(pbuf), "b:%.0f u:%.0f p:%.0fms", ui.profBgMs, ui.profUiMs, ui.profPresMs);
+            const int pw = c.textWidth(pbuf, 13) + 16;
+            c.text(pbuf, fx - pw - 6, fy + 16, 13, Muted, pw);
+        }
     }
     c.rectangle(54, 151, 1812, 1, 0x638aad, 65);
 
@@ -1075,7 +1116,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             const auto [updCount, dlcCount] = ui.relatedPackageCounts(g.titleId);
             c.rounded(366, 228, 1492, 298, 18, Panel, 188);
             if (bannerFocus) leftAccentBar(c, 366, 228, 298, Accent);
-            auto img = artwork.request(coverArtwork(g), bannerFocus, true);
+            auto img = artwork.request(coverArtwork(g), bannerFocus, false);
             if (!img) img = artwork.request(g, bannerFocus);
             c.imageRounded(*(img ? img : placeholder), 392, 252, 230, 246, 14);
             c.rounded(648, 250, 206, 30, 15, Gold, 42);
@@ -1187,11 +1228,19 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 bool focus = position == ui.position() && !ui.sidebar;
                 const uint32_t cardBg = focus ? 0x142b47 : 0x0a1524;
                 const uint8_t cardAlpha = focus ? 214 : 186;
-                // Modern elevated card with subtle transparency so etched circuits shine through
-                c.rounded(x, y, cardW, cardH, 16, cardBg, cardAlpha);
-                auto image = artwork.request(coverArtwork(entry), focus, true);
-                if (!image) image = artwork.request(entry, focus);
-                c.imageRounded(*(image ? image : placeholder), x + 6, y + 6, cardW - 12, artH, 12, 255, true);
+                // Modern elevated card with subtle transparency; skip blending pixels hidden behind opaque cover
+                auto image = artwork.request(coverArtwork(entry, true), focus, false);
+                if (!image) image = artwork.request(entry, focus, false);
+                const Image& cov = *(image ? image : placeholder);
+                const bool covOpaque = !cov.pixels.empty() &&
+                    (cov.pixels.front() >> 24) == 255 &&
+                    (cov.pixels[cov.pixels.size() / 2] >> 24) == 255 &&
+                    (cov.pixels.back() >> 24) == 255;
+                if (covOpaque)
+                    c.roundedWithHole(x, y, cardW, cardH, 16, cardBg, cardAlpha, x + 20, y + 20, cardW - 40, artH - 28);
+                else
+                    c.rounded(x, y, cardW, cardH, 16, cardBg, cardAlpha);
+                c.imageRounded(cov, x + 6, y + 6, cardW - 12, artH, 12, 255, true);
                 // Soft bottom scrim flush with artwork bottom; single outer card fill avoids double-alpha seams
                 c.rounded(x + 6, y + artH - 36, cardW - 12, 42, 0, 0x06111e, 150);
                 if (focus) leftAccentBar(c, x, y + 14, cardH - 28, Accent);
@@ -1265,8 +1314,8 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             if (ui.bulkMode && ui.markedTitles.count(entry.titleId)) c.text("[Selected]", 1008, y + 45, 15, Accent, 95);
         }
         if (selected) {
-            auto image = artwork.request(coverArtwork(*selected), true, true);
-            if (!image) image = artwork.request(*selected, true);
+            auto image = artwork.request(coverArtwork(*selected), true, false);
+            if (!image) image = artwork.request(*selected, true, false);
             c.rounded(1340, 252, 514, 622, 16, Panel, 180);
             c.image(*(image ? image : placeholder), 1366, 279, 462, 400);
             c.text(selected->name, 1372, 732, 30, White, 452);

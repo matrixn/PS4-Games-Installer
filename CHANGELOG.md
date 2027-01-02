@@ -1,5 +1,15 @@
 # Changelog
 
+## r50.87
+
+- **`Installed` / `Available` Performance Pass (`src/canvas.hpp`, `src/canvas.cpp`, `src/render.cpp`)**:
+  - Fixed `interiorOpaque` detection in `buildScaledImage()` so `std::memcpy` executes for interior rows of rounded covers (`8x imageRounded(warm)`: `0.46 ms → 0.30 ms`).
+  - Added `Canvas::roundedWithHole()` to avoid blending `~418k` hidden card pixels underneath opaque covers in `Tiles` view.
+  - Switched `Installed` / `Available` tile covers and `Dashboard` banner cover from `fullSize=true` (`1920×1080`) to `fullSize=false` (`768px` max) and avoided redundant `previousBackground` draws in `Summary` mode.
+  - Pre-baked `stars()` into cached `uint8_t` alpha masks per size (zero trig, sort, or per-scanline `rectangle()` calls per frame).
+- **Optional Debug Frame Breakdown (`src/ui.hpp`, `src/render.cpp`, `src/main.cpp`)**:
+  - Added lightweight `b:X u:X p:Xms` (`bg` / `ui` / `present`) timing displayed beside the FPS pill only when **`Debug Mode`** is enabled.
+
 ## r50.86
 
 - **Real Pillow `GaussianBlur` Glow Sprites (`src/glow_sprites_embed.hpp`, `src/canvas.cpp`)**:

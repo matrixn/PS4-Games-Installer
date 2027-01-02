@@ -85,6 +85,9 @@ public:
     uint64_t freeBytes = 0;
     uint64_t totalBytes = 0;
     float fps = 0.0f;
+    float profBgMs = 0.0f;
+    float profUiMs = 0.0f;
+    float profPresMs = 0.0f;
     InstallStorage storage;
     bool storageChecked = false;
     size_t storageIndex = 0;
