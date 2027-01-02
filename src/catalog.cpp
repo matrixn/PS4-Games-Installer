@@ -114,6 +114,8 @@ std::vector<Entry> parseCatalog(const std::string& text, const std::string& cate
         entry.release = field(item, "release");
         entry.contentId = field(item, "content_id");
         entry.description = field(item, "description");
+        entry.installNotes = field(item, "install_notes");
+        if (entry.installNotes.size() > 16384) entry.installNotes.resize(16384);
         entry.packageType = lower(field(item, "package_type"));
         if (const auto* igdb = cJSON_GetObjectItemCaseSensitive(item, "igdb"); cJSON_IsObject(igdb)) {
             std::unique_ptr<char, decltype(&cJSON_free)> json(printJson(igdb), cJSON_free);
@@ -122,7 +124,7 @@ std::vector<Entry> parseCatalog(const std::string& text, const std::string& cate
         entry.size = sizeField(item);
         entry.category = lower(category.empty() ? field(item, "category") : category);
         for (const cJSON* m = item->child; m && entry.metadata.size() < 64; m = m->next) {
-            if (std::string(m->string) == "igdb" || std::string(m->string) == "is_favorite" || std::string(m->string) == "is_excluded") continue;
+            if (std::string(m->string) == "igdb" || std::string(m->string) == "is_favorite" || std::string(m->string) == "is_excluded" || std::string(m->string) == "install_notes") continue;
             if (cJSON_IsString(m)) entry.metadata.emplace_back(m->string, std::string(m->valuestring).substr(0, 4096));
             else if (cJSON_IsNumber(m) || cJSON_IsBool(m)) {
                 std::unique_ptr<char, decltype(&cJSON_free)> value(printJson(m), cJSON_free);
@@ -189,6 +191,8 @@ std::string serializeCatalog(const std::vector<Entry>& entries) {
         set("version", e.version); set("min_fw", e.minFirmware); set("category", e.category);
         set("cover_url", e.coverUrl); set("release", e.release); set("content_id", e.contentId);
         set("description", e.description); set("size", std::to_string(e.size));
+        cJSON_DeleteItemFromObjectCaseSensitive(item, "install_notes");
+        if (!e.installNotes.empty()) cJSON_AddStringToObject(item, "install_notes", e.installNotes.c_str());
         cJSON_DeleteItemFromObjectCaseSensitive(item, "is_favorite");
         cJSON_DeleteItemFromObjectCaseSensitive(item, "is_excluded");
         cJSON_AddBoolToObject(item, "is_favorite", e.serverFavorite);

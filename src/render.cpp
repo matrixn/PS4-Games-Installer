@@ -566,24 +566,26 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
 
         const int tabX = focusStyle ? 675 : 500;
         const int tabY = library ? 268 : 260;
-        const int tabWidth = focusStyle ? 155 : 200;
-        const int tabGap = 12;
+        const int tabWidth = focusStyle ? 185 : 210;
+        const int tabGap = 10;
         size_t updateCount = 0, dlcCount = 0;
         for (auto index : relatedPackages(ui.available, game.titleId)) {
             const auto kind = packageKind(ui.available[index]);
             if (kind == 1) ++updateCount; else if (kind == 2) ++dlcCount;
         }
+        const bool hasNotes = !game.installNotes.empty();
         const std::string tabs[] = {"i  DETAILS", "v  UPDATES (" + std::to_string(updateCount) + ")",
-                                    "+  DLC (" + std::to_string(dlcCount) + ")", ">  MEDIA", "ALL INFO"};
+                                    "+  DLC (" + std::to_string(dlcCount) + ")", ">  MEDIA", "ALL INFO",
+                                    hasNotes ? "*  INSTALL NOTES" : "INSTALL NOTES"};
         if (glass) {
             // Subtle floating glass rail behind the tab pills
-            const int railW = 5 * tabWidth + 4 * tabGap + 16;
+            const int railW = 6 * tabWidth + 5 * tabGap + 16;
             c.rounded(tabX - 8, tabY - 7, railW, 60, 30, 0x0b1220, 175);
         }
-        for (size_t i = 0; i < 5; ++i) {
+        for (size_t i = 0; i < 6; ++i) {
             const int x = tabX + int(i) * (tabWidth + tabGap);
             const bool active = (i == ui.gameTab);
-            uint32_t tabTextCol = active ? White : 0xb5c4d6;
+            uint32_t tabTextCol = active ? White : (i == 5 && hasNotes ? Accent : 0xb5c4d6);
             if (active) {
                 if (glass) {
                     c.rounded(x, tabY, tabWidth, 46, 23, theme.primary, 240);
@@ -605,10 +607,10 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             } else if (library) {
                 c.rounded(x, tabY, tabWidth, 46, 12, 0xffffff, 10);
             }
-            const int labelSize = focusStyle ? 18 : 19;
+            const int labelSize = focusStyle ? 16 : 17;
             const int tw = c.textWidth(tabs[i], labelSize);
-            const int tx = x + std::max(10, (tabWidth - tw) / 2);
-            c.text(tabs[i], tx, tabY + 30, labelSize, tabTextCol, tabWidth - 16);
+            const int tx = x + std::max(8, (tabWidth - tw) / 2);
+            c.text(tabs[i], tx, tabY + 30, labelSize, tabTextCol, tabWidth - 12);
         }
 
         const int top = 365;
@@ -624,7 +626,32 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
 
         const int padding = 20;
         const int rowsX = listX + padding, rowsW = listW - 2*padding;
-        if (ui.gameTab == 4) {
+        if (ui.gameTab == 5) {
+            c.text("INSTALL NOTES", rowsX+12, top+48, 22, theme.primary, 260);
+            const auto lines = ui.installNoteLines(54);
+            if (!lines.empty()) {
+                const std::string pillTxt = "From Server";
+                const int pillW = 134, pillX = rowsX + rowsW - pillW - 12;
+                c.rounded(pillX, top + 24, pillW, 30, 15, theme.primary, 48);
+                c.text(pillTxt, pillX + (pillW - c.textWidth(pillTxt, 16)) / 2, top + 45, 16, theme.primary, pillW - 12);
+                const size_t visible = 10;
+                const size_t maxScroll = lines.size() > visible ? lines.size() - visible : 0;
+                ui.detailScroll = std::min(ui.detailScroll, maxScroll);
+                if (lines.size() > visible)
+                    scrollIndicator(c, lines.size(), ui.detailScroll, visible, rowsX + rowsW - 10, top + 82, 370);
+                const size_t shownEnd = std::min(lines.size(), ui.detailScroll + visible);
+                const int barH = std::max(36, int(shownEnd - ui.detailScroll) * 36);
+                leftAccentBar(c, rowsX + 4, top + 82, barH, theme.primary, 180);
+                for (size_t i = ui.detailScroll; i < shownEnd; ++i) {
+                    const int y = top + 108 + int(i - ui.detailScroll) * 36;
+                    if (!lines[i].empty())
+                        c.text(lines[i], rowsX + 22, y, 22, White, rowsW - 44);
+                }
+            } else {
+                wrapped(c, "No install notes have been added for this game yet. Add custom steps, backport notes, or warnings from the Playarr web UI on this game's detail page.",
+                        rowsX + 12, top + 112, rowsW - 24, 22, 4, Muted);
+            }
+        } else if (ui.gameTab == 4) {
             const auto rows = ui.detailRows();
             ui.detailScroll = std::min(ui.detailScroll, rows.size() > 9 ? rows.size() - 9 : size_t(0));
             for (size_t i = ui.detailScroll; i < std::min(rows.size(), ui.detailScroll+9); ++i) {
@@ -767,6 +794,11 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     c.text("YouTube  •  Press X for Video Modal", infoTextX, top+342, 16, Accent, infoTextW);
                     c.text(vid.url, infoTextX, top+374, 14, Muted, infoTextW);
                 }
+            } else if (ui.gameTab == 5) {
+                const auto lines = ui.installNoteLines(54);
+                c.text(lines.empty() ? "No notes attached" : std::to_string(lines.size()) + (lines.size() == 1 ? " line" : " lines"), infoTextX, top+262, 22, Accent, infoTextW);
+                if (lines.size() > 10)
+                    c.text("Use Up / Down to scroll", infoTextX, top+302, 20, Muted, infoTextW);
             }
         }
         c.text(ui.featureNotice, 75, 930, 21, Accent, 1750);
@@ -788,10 +820,23 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         c.rectangle(70, 965, 1780, 1, library ? theme.border : 0x638aad, 100);
         if (dashboard) c.rounded(65, 980, 1780, 72, 30, 0x0d1017, 245);
         const bool hasTrailer = !game.igdb.videos.empty() && !(ui.settings.debugMode && ui.gameTab == 3 && !ui.videoDebugLogs.empty());
-        if (hasTrailer) {
-            hints(c, 75, 1020, {{Button::Cross,ui.gameTab == 3 ? "Open media" : ui.gameTab == 4 ? "Expand" : "Install selected"}, {Button::Triangle,"Queue"}, {Button::R2,"Trailer"}, {Button::Circle,"Back"}, {Button::L1,"Tabs"}}, 23);
+        const char* crossHint = ui.gameTab == 3 ? "Open media" : ui.gameTab == 4 ? "Expand" : "Install selected";
+        if (ui.gameTab == 5) {
+            int hx = 75;
+            if (ui.installNoteLines(54).size() > 10) {
+                c.rounded(hx, 995, 76, 30, 6, 0x1a2c44, 230);
+                c.text("Up/Dn", hx + 11, 1017, 16, White, 60);
+                c.text("Scroll", hx + 86, 1020, 23, White);
+                hx += 86 + c.textWidth("Scroll", 23) + 32;
+            }
+            if (hasTrailer)
+                hints(c, hx, 1020, {{Button::Triangle,"Queue"}, {Button::R2,"Trailer"}, {Button::Circle,"Back"}, {Button::L1,"Tabs"}}, 23);
+            else
+                hints(c, hx, 1020, {{Button::Triangle,"Queue"}, {Button::Circle,"Back"}, {Button::L1,"Tabs"}}, 23);
+        } else if (hasTrailer) {
+            hints(c, 75, 1020, {{Button::Cross, crossHint}, {Button::Triangle,"Queue"}, {Button::R2,"Trailer"}, {Button::Circle,"Back"}, {Button::L1,"Tabs"}}, 23);
         } else {
-            hints(c, 75, 1020, {{Button::Cross,ui.gameTab == 3 ? "Open media" : ui.gameTab == 4 ? "Expand" : "Install selected"}, {Button::Triangle,"Queue"}, {Button::Circle,"Back"}, {Button::L1,"Tabs"}}, 23);
+            hints(c, 75, 1020, {{Button::Cross, crossHint}, {Button::Triangle,"Queue"}, {Button::Circle,"Back"}, {Button::L1,"Tabs"}}, 23);
         }
         return;
     }

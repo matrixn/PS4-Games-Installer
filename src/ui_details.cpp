@@ -55,6 +55,7 @@ std::vector<DetailRow> Ui::detailRows() const {
         }
     };
     add(entryDetails(pending));
+    if (!pending.installNotes.empty()) add({{"Install notes", pending.installNotes}});
     for(const auto& genre:displayCategories(pending))
         rows.push_back({tr(settings.language,"Filter genre","Filter genre"),genre,5});
     if(!pending.igdb.screenshots.empty())rows.push_back({tr(settings.language,"Screenshots","Screenshots"),std::to_string(pending.igdb.screenshots.size())+" images  >",3});
@@ -64,6 +65,39 @@ std::vector<DetailRow> Ui::detailRows() const {
     rows.push_back({"Tech. details",technicalExpanded ? "[-] Collapse" : "[+] Expand",2});
     if(technicalExpanded)add(entryTechnicalDetails(pending));
     return rows;
+}
+std::vector<std::string> Ui::installNoteLines(size_t maxChars) const {
+    std::vector<std::string> out;
+    if (gameEntry.installNotes.empty()) return out;
+    if (maxChars < 16) maxChars = 16;
+    std::string text = gameEntry.installNotes;
+    size_t start = 0;
+    while (start <= text.size()) {
+        auto nl = text.find('\n', start);
+        std::string line = text.substr(start, nl == std::string::npos ? nl : nl - start);
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        for (auto& ch : line) if (ch == '\t') ch = ' ';
+        if (line.empty()) {
+            out.push_back("");
+        } else {
+            while (!line.empty()) {
+                size_t cut = line.size();
+                if (cut > maxChars) {
+                    cut = line.rfind(' ', maxChars);
+                    if (cut == std::string::npos || cut < maxChars / 2) cut = maxChars;
+                    while (cut && (static_cast<unsigned char>(line[cut]) & 0xc0) == 0x80) --cut;
+                    if (!cut) cut = maxChars;
+                }
+                out.push_back(line.substr(0, cut));
+                if (cut >= line.size()) break;
+                line.erase(0, cut + (line[cut] == ' ' ? 1 : 0));
+            }
+        }
+        if (nl == std::string::npos) break;
+        start = nl + 1;
+    }
+    while (!out.empty() && out.back().empty()) out.pop_back();
+    return out;
 }
 std::vector<std::string> Ui::details() const {
     std::vector<std::string> result;
@@ -90,8 +124,16 @@ bool Ui::handleDetails(Button button) {
             return true;
         }
         if (button == Button::L1 || button == Button::R1) {
-            gameTab = (gameTab + (button == Button::L1 ? 4 : 1)) % 5;
+            gameTab = (gameTab + (button == Button::L1 ? 5 : 1)) % 6;
             gamePackageIndex = detailIndex = detailScroll = 0; pending = gameEntry; featureNotice.clear(); return true;
+        }
+        if (gameTab == 5) {
+            const auto lines = installNoteLines(54);
+            const size_t visible = 10;
+            const size_t maxScroll = lines.size() > visible ? lines.size() - visible : 0;
+            if (button == Button::Down && detailScroll < maxScroll) ++detailScroll;
+            else if (button == Button::Up && detailScroll > 0) --detailScroll;
+            return true;
         }
         if (gameTab == 3) {
             if (settings.debugMode && !videoDebugLogs.empty()) {

@@ -139,6 +139,7 @@ public:
     size_t tileRowIndex() const { return gridRowByPosition.empty() ? 0 : gridRowByPosition[position()]; }
     std::vector<std::string> details() const;
     std::vector<DetailRow> detailRows() const;
+    std::vector<std::string> installNoteLines(size_t maxChars = 54) const;
     void openDetails(Screen from);
     void openGamePage(const Entry& entry);
     std::vector<size_t> gamePackages() const;

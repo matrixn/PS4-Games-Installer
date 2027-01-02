@@ -18,6 +18,7 @@ std::vector<Entry> demoLibrary() {
         e.size = i == 0 ? 32000000000ULL : uint64_t(2 + i * 3) * 1000000000;
         e.version = "1.00"; e.release = "2026"; e.minFirmware = "11.00";
         e.description = "Desktop preview fixture. Names, IDs and sizes are sample data; no packages are downloaded.";
+        if (i == 0) e.installNotes = "1. Install the Base Game package first.\n2. Install Update v1.12 (includes backport for 5.05 / 6.72 / 9.00).\n3. Install any DLC packages after the update.\n\nNote: If trophies do not load on first launch, reboot the console once with GoldHEN active.";
         e.packageType="game";
         readIgdb(e,R"igdb({"schema_version":1,"publishers":["Example Publisher"],"developers":["Example Studio"],
           "genres":["Adventure","Shooter"],"themes":["Action","Science fiction"],

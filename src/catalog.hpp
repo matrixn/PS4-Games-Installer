@@ -48,7 +48,7 @@ struct RichMetadata {
 };
 struct Entry {
     std::string url, name, titleId, region, version, minFirmware, category;
-    std::string coverUrl, localIcon, release, contentId, description;
+    std::string coverUrl, localIcon, release, contentId, description, installNotes;
     std::string installedVersion, latestVersion;
     uint64_t size = 0, installedSize = 0;
     bool installed = false, queued = false, serverFavorite = false;

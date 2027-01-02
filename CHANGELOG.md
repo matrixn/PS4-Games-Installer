@@ -1,5 +1,12 @@
 # Changelog
 
+## r50.68
+
+- Add a dedicated **`INSTALL NOTES`** tab (tab index `5`) on **`Screen::GamePage`** displaying per-game custom installation steps/warnings sent from Playarr Server (`install_notes` in catalog JSON):
+  - Parsed and round-trip cached in `src/catalog.hpp` / `src/catalog.cpp` (16 KB max, excluded from duplicate `entry.metadata`), with unit coverage in `tests/catalog_test.cpp`.
+  - Shows a highlighted `*  INSTALL NOTES` tab label when notes exist, a `From Server` badge, UTF-8-safe word wrapping preserving blank lines/paragraphs, `Up / Down` scrolling with scroll indicator, and a friendly empty state when no notes are set.
+  - Added `"Install notes"` row to legacy `Screen::Details` when present.
+
 ## r50.67
 
 - Add a dedicated **`Screen::PairConsole`** glass modal when linking the PS4 to a Playarr account (`src/ui.hpp`, `src/ui.cpp`, `src/render.cpp`, `src/app.cpp`):

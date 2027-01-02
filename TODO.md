@@ -1,4 +1,5 @@
 - [x] Verify **Playarr-Loader** (`sceSystemServiceLoadExec("/data/PS4-Game-Installer/Playarr.self", nullptr)`) boot on PS4 11.00 + GoldHEN (`r50.55` confirmed loading 23 installed games + 190 remote packages).
+- [ ] Verify r50.68 **`INSTALL NOTES`** tab on `Screen::GamePage` (displaying live server `install_notes`, scrolling, and `* INSTALL NOTES` badge) on PS4 11.00 + GoldHEN with Playarr Server `v0.2.81+`.
 - [ ] Verify r50.67 **`Screen::PairConsole`** large pairing code modal, live expiry countdown bar, auto-refresh on expiry, `Square` new code, and `X` confirm on PS4 11.00 + GoldHEN.
 - [ ] Verify r50.66 **Settings → Account** `Linked` status badge, `Square` sync shortcut, and `Unlink` confirmation dialog on PS4 11.00 + GoldHEN.
 - [ ] Verify r50.65 **`O` back** inside the `Filters & View` drawer and **`L1 + O`** exit chord on PS4 11.00 + GoldHEN.

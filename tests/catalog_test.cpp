@@ -44,17 +44,19 @@ int main() {
     mergeCatalog(entries, entries);
     assert(entries.size() == 3);
     auto flagged = parseCatalog(R"({"DATA":{
-      "http://nas/favorite.pkg":{"name":"Favorite","is_favorite":true,"is_excluded":false},
+      "http://nas/favorite.pkg":{"name":"Favorite","is_favorite":true,"is_excluded":false,"install_notes":"1. Base\n2. Update"},
       "http://nas/ordinary.pkg":{"name":"Ordinary","is_favorite":false},
       "http://nas/hidden.pkg":{"name":"Hidden","is_favorite":true,"is_excluded":true},
       "http://nas/old-hidden.pkg":{"name":"Old hidden","is_excluded":"true"},
       "http://nas/old-favorite.pkg":{"name":"Old favorite","is_favorite":"true"}
     }})", "games");
     assert(flagged.size() == 3 && flagged[0].serverFavorite && !flagged[1].serverFavorite && flagged[2].serverFavorite);
+    assert(flagged[0].installNotes == "1. Base\n2. Update" && flagged[1].installNotes.empty());
     auto cachedFlags = parseCatalog(serializeCatalog(flagged), "");
     assert(cachedFlags.size() == 3 && cachedFlags[0].serverFavorite && !cachedFlags[1].serverFavorite && cachedFlags[2].serverFavorite);
+    assert(cachedFlags[0].installNotes == "1. Base\n2. Update" && cachedFlags[1].installNotes.empty());
     for (const auto& entry : cachedFlags) for (const auto& field : entry.metadata)
-        assert(field.first != "is_favorite" && field.first != "is_excluded");
+        assert(field.first != "is_favorite" && field.first != "is_excluded" && field.first != "install_notes");
     rejects([] { parseCatalog(R"({"DATA":[]})", "games"); });
     rejects([] { parseCatalog(R"({"DATA":{"file:///x":{"name":"x"}}})", "games"); });
     rejects([] { parseCatalog(R"({"DATA":{"http://nas/a":{"size":2}}})", "games"); });
