@@ -1,6 +1,8 @@
 - [x] Verify **Playarr-Loader** (`sceSystemServiceLoadExec("/data/PS4-Game-Installer/Playarr.self", nullptr)`) boot on PS4 11.00 + GoldHEN (`r50.55` confirmed loading 23 installed games + 190 remote packages).
-- [ ] Verify r50.82 **cached background + integer-blit sprites** real **FPS** readout (beneath HDD free-space bar) on PS4 11.00 + GoldHEN.
-- [ ] Optimize `Canvas::background()` software rendering on PS4 11.00 + GoldHEN (user reported severe stutter with per-frame SDF glow/bloom; plan: static `BgLayout` cache + pre-rendered integer-blit sprites + optional Debug FPS counter).
+- [ ] Verify r50.86 **Pillow `GaussianBlur` glow sprites + pre-scaled `image()`/`imageRounded()` caches + division-free `blend()`** live `[● XX FPS]` numbers on `Dashboard`, `Installed`/`Available`, `GamePage`, and `Settings` on PS4 11.00 + GoldHEN.
+- [x] Measure r50.85 **cached background + integer-blit sprites** real **FPS** readout on PS4 11.00 + GoldHEN (`Dashboard > 30 FPS`, game pages `13 FPS` — fixed in `r50.86`).
+- [ ] Fix `tests/artwork_test.cpp:106` pre-existing expectation (`loaded->width == 384` vs `512×512` `assets/icon.png` decoded at `maximum=768` since `r50.79`).
+- [ ] Verify r50.85 **softly rounded outer diamond ring** and **TV-readable `[● XX FPS]` pill** on PS4 11.00 + GoldHEN.
 - [ ] Verify r50.81 **diamond-shaped 4-color spinning logo ring** on PS4 11.00 + GoldHEN.
 - [ ] Verify r50.80 **HD SDF lighting & full-petal Andesite Sun Disc** framerate and **`114×114` logo + 4-color spinning gradient ring** on PS4 11.00 + GoldHEN.
 - [ ] Verify r50.79 **clean-cropped enlarged transparent logo** (header, `Settings`, `Splash`, `Playarr-Loader`) and opaque `assets/icon0.png` on PS4 11.00 + GoldHEN.

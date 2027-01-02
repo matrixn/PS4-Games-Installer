@@ -1,5 +1,16 @@
 # Changelog
 
+## r50.86
+
+- **Real Pillow `GaussianBlur` Glow Sprites (`src/glow_sprites_embed.hpp`, `src/canvas.cpp`)**:
+  - Replaced analytical radial disk and comet masks with **pre-rendered raw grayscale alpha masks** generated offline via Pillow `ImageFilter.GaussianBlur` (`comet` `320×36` halo + core, `disk48`, `disk96`, `disk160`; `60,160` bytes total in `.rodata` with zero runtime decode and zero `stb_image` link dependency in `Playarr-Loader`).
+  - Upgraded sun auras, spiral glows, ray tips, comet trails, and jewel nodes to softer optical bloom using pure integer additive blits.
+- **Game-Page FPS Optimizations (`src/canvas.cpp`)**:
+  - Replaced `/ 255` integer division in `blend()` with fast division-free `>> 8` shifts and added `blendColorSpan()` for `rectangle()` and `rounded()` interior rows.
+  - Added **pre-scaled LRU caches** (keyed by pointer, dimensions, and sampled pixel signature) for `Canvas::image()` (up to 3 large `>500k px` backdrops) and `Canvas::imageRounded()` (up to 64 tiles with pre-baked bilinear resampling and SDF rounded-box AA alpha), blitting opaque interior rows with `std::memcpy`.
+  - Reused a static `pulseHeads` buffer in `Canvas::background()` to avoid per-frame vector allocation.
+  - Host `-O2` full `renderer.draw()` benchmark: `Dashboard` **6.50 ms** (`153.8 FPS`), `Installed` **5.89 ms** (`169.7 FPS`), `Available` **8.32 ms** (`120.2 FPS`), `GamePage` **15.74 ms** (`63.5 FPS`), `Settings` **6.68 ms** (`149.8 FPS`).
+
 ## r50.85
 
 - **Smoothly Rounded Diamond Logo Ring (`src/render.cpp`)**:

@@ -1,4 +1,5 @@
 #include "canvas.hpp"
+#include "glow_sprites_embed.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -10,12 +11,30 @@
 
 namespace psgi {
 namespace {
-uint32_t blend(uint32_t previous, uint32_t color, unsigned alpha) {
-    if (alpha == 255) return 0xff000000 | color;
-    uint32_t out = 0xff000000;
-    for (unsigned shift : {0u, 8u, 16u})
-        out |= ((((color >> shift) & 255) * alpha + ((previous >> shift) & 255) * (255 - alpha)) / 255) << shift;
-    return out;
+inline uint32_t blend(uint32_t previous, uint32_t color, unsigned alpha) {
+    if (alpha == 0) return previous;
+    if (alpha >= 255) return 0xff000000u | color;
+    const unsigned inv = 256u - alpha;
+    const unsigned r = (((color >> 16) & 255u) * alpha + ((previous >> 16) & 255u) * inv) >> 8;
+    const unsigned g = (((color >> 8) & 255u) * alpha + ((previous >> 8) & 255u) * inv) >> 8;
+    const unsigned b = ((color & 255u) * alpha + (previous & 255u) * inv) >> 8;
+    return 0xff000000u | (r << 16) | (g << 8) | b;
+}
+
+inline void blendColorSpan(uint32_t* dst, int count, uint32_t color, unsigned alpha) {
+    if (count <= 0 || alpha == 0) return;
+    if (alpha >= 255) { std::fill(dst, dst + count, 0xff000000u | color); return; }
+    const unsigned inv = 256u - alpha;
+    const unsigned sr = ((color >> 16) & 255u) * alpha;
+    const unsigned sg = ((color >> 8) & 255u) * alpha;
+    const unsigned sb = (color & 255u) * alpha;
+    for (int i = 0; i < count; ++i) {
+        const uint32_t prev = dst[i];
+        const unsigned r = (sr + ((prev >> 16) & 255u) * inv) >> 8;
+        const unsigned g = (sg + ((prev >> 8) & 255u) * inv) >> 8;
+        const unsigned b = (sb + (prev & 255u) * inv) >> 8;
+        dst[i] = 0xff000000u | (r << 16) | (g << 8) | b;
+    }
 }
 uint32_t nextCodepoint(const std::string& text, size_t& i) {
     uint32_t first = static_cast<uint8_t>(text[i++]);
@@ -98,14 +117,14 @@ inline void addMask(uint32_t* dstBuf, int dstX, int dstY, int w, int h,
 // Clipped horizontal/vertical blit of a pre-baked dual-channel (halo + core) comet sprite.
 struct CometMask {
     int w = 0, h = 0;
-    std::vector<uint8_t> halo;
-    std::vector<uint8_t> core;
+    const uint8_t* halo = nullptr;
+    const uint8_t* core = nullptr;
 };
 
 inline void blitCometH(uint32_t* dstBuf, int headX, int centerY, bool dirRight,
                        const CometMask& cm, uint32_t coreCol, uint32_t haloCol,
                        unsigned scale256, int clipMinX, int clipMaxX) {
-    if (scale256 < 6) return;
+    if (scale256 < 6 || !cm.halo || !cm.core) return;
     const int hr = (haloCol >> 16) & 255u, hg = (haloCol >> 8) & 255u, hb = haloCol & 255u;
     const int cr = (coreCol >> 16) & 255u, cg = (coreCol >> 8) & 255u, cb = coreCol & 255u;
     const int startX = dirRight ? (headX - cm.w + 1) : headX;
@@ -117,8 +136,8 @@ inline void blitCometH(uint32_t* dstBuf, int headX, int centerY, bool dirRight,
     if (x0 >= x1 || y0 >= y1) return;
     for (int y = y0; y < y1; ++y) {
         const int sy = y - topY;
-        const uint8_t* hrow = cm.halo.data() + size_t(sy) * cm.w;
-        const uint8_t* crow = cm.core.data() + size_t(sy) * cm.w;
+        const uint8_t* hrow = cm.halo + size_t(sy) * cm.w;
+        const uint8_t* crow = cm.core + size_t(sy) * cm.w;
         uint32_t* drow = dstBuf + size_t(y) * Canvas::Width;
         for (int x = x0; x < x1; ++x) {
             const int sx = dirRight ? (x - startX) : (cm.w - 1 - (x - startX));
@@ -137,7 +156,7 @@ inline void blitCometH(uint32_t* dstBuf, int headX, int centerY, bool dirRight,
 inline void blitCometV(uint32_t* dstBuf, int centerX, int headY, bool dirDown,
                        const CometMask& cm, uint32_t coreCol, uint32_t haloCol,
                        unsigned scale256, int clipMinY, int clipMaxY) {
-    if (scale256 < 6) return;
+    if (scale256 < 6 || !cm.halo || !cm.core) return;
     const int hr = (haloCol >> 16) & 255u, hg = (haloCol >> 8) & 255u, hb = haloCol & 255u;
     const int cr = (coreCol >> 16) & 255u, cg = (coreCol >> 8) & 255u, cb = coreCol & 255u;
     const int startY = dirDown ? (headY - cm.w + 1) : headY;
@@ -228,10 +247,10 @@ struct SceneCache {
     bool valid = false;
     BgLayout layout = BgLayout::Generic;
     std::vector<uint32_t> base;
-    CometMask comet;       // 320x28 continuous silk comet mask
-    std::vector<uint8_t> disk28; // 28x28 soft radial glow disk
-    std::vector<uint8_t> disk56; // 56x56 soft radial mystic aura disk
-    std::vector<uint8_t> disk120; // 120x120 wide solar aura disk
+    CometMask comet;              // 320x36 Pillow GaussianBlur comet mask
+    const uint8_t* disk48 = nullptr;   // 48x48 Pillow GaussianBlur radial glow
+    const uint8_t* disk96 = nullptr;   // 96x96 Pillow GaussianBlur mystic aura
+    const uint8_t* disk160 = nullptr;  // 160x160 Pillow GaussianBlur wide solar aura
     std::vector<MaskLayer> layers;
     std::vector<SunSprite> suns;
     std::vector<SpiralSprite> spirals;
@@ -241,42 +260,14 @@ struct SceneCache {
 };
 
 inline void ensureGlobalSprites(SceneCache& sc) {
-    if (!sc.comet.halo.empty()) return;
-    // 1. Continuous silk comet mask (320x28): left=tail, right=bright tip
-    sc.comet.w = 320;
-    sc.comet.h = 28;
-    sc.comet.halo.assign(320 * 28, 0);
-    sc.comet.core.assign(320 * 28, 0);
-    const float cy = 13.5f;
-    for (int y = 0; y < 28; ++y) {
-        const float dist = std::fabs(float(y) - cy);
-        const float gn = std::max(0.0f, 1.0f - dist / 13.5f);
-        const float haloY = gn * gn * 0.64f;
-        const float coreY = std::clamp(float(2.9f - dist), 0.0f, 1.0f) * 0.92f;
-        for (int x = 0; x < 320; ++x) {
-            const float f = float(x) / 319.0f;
-            const float env = (f * f) * (1.0f - std::max(0.0f, (f - 0.90f) * 5.0f));
-            sc.comet.halo[size_t(y) * 320 + x] = uint8_t(std::clamp(haloY * env * 255.0f, 0.0f, 255.0f));
-            sc.comet.core[size_t(y) * 320 + x] = uint8_t(std::clamp(coreY * env * 255.0f, 0.0f, 255.0f));
-        }
-    }
-    auto makeDisk = [](int size, float maxAlpha) {
-        std::vector<uint8_t> d(size_t(size) * size, 0);
-        const float c = (float(size) - 1.0f) * 0.5f;
-        const float invR = 1.0f / (float(size) * 0.5f);
-        for (int y = 0; y < size; ++y) {
-            const float dy = float(y) - c;
-            for (int x = 0; x < size; ++x) {
-                const float dx = float(x) - c;
-                const float t = 1.0f - std::sqrt(dx * dx + dy * dy) * invR;
-                if (t > 0.0f) d[size_t(y) * size + x] = uint8_t(std::clamp(t * t * maxAlpha * 255.0f, 0.0f, 255.0f));
-            }
-        }
-        return d;
-    };
-    sc.disk28 = makeDisk(28, 0.90f);
-    sc.disk56 = makeDisk(56, 0.55f);
-    sc.disk120 = makeDisk(120, 0.36f);
+    if (sc.comet.halo) return;
+    sc.comet.w = glow_sprites::kCometW;
+    sc.comet.h = glow_sprites::kCometH;
+    sc.comet.halo = glow_sprites::kSpriteCometHalo;
+    sc.comet.core = glow_sprites::kSpriteCometCore;
+    sc.disk48 = glow_sprites::kSpriteDisk48;
+    sc.disk96 = glow_sprites::kSpriteDisk96;
+    sc.disk160 = glow_sprites::kSpriteDisk160;
 }
 
 void SceneCache::build(BgLayout target) {
@@ -944,13 +935,12 @@ const Canvas::Glyph& Canvas::glyph(uint32_t codepoint, int size) {
     return glyphs.emplace(key, std::move(out)).first->second;
 }
 void Canvas::rectangle(int x, int y, int w, int h, uint32_t color, uint8_t alpha) {
-    if (w <= 0 || h <= 0 || x >= Width || y >= Height || x + w <= 0 || y + h <= 0) return;
-    int right = std::min(Width, x + w), bottom = std::min(Height, y + h);
-    for (int row = std::max(0, y); row < bottom; ++row) {
-        auto* target = pixels.data() + row * Width;
-        if (alpha == 255) std::fill(target + std::max(0, x), target + std::max(0, right), 0xff000000 | color);
-        else for (int col = std::max(0, x); col < right; ++col) target[col] = blend(target[col], color, alpha);
-    }
+    if (w <= 0 || h <= 0 || alpha == 0 || x >= Width || y >= Height || x + w <= 0 || y + h <= 0) return;
+    const int sx = std::max(0, x), ex = std::min(Width, x + w);
+    const int bottom = std::min(Height, y + h);
+    const int span = ex - sx;
+    for (int row = std::max(0, y); row < bottom; ++row)
+        blendColorSpan(pixels.data() + size_t(row) * Width + sx, span, color, alpha);
 }
 static float roundedBoxSdf(float px, float py, float halfW, float halfH, float r) {
     const float qx = std::fabs(px) - halfW + r;
@@ -976,16 +966,16 @@ void Canvas::rounded(int x, int y, int w, int h, int radius, uint32_t color, uin
         const bool midY = (row >= innerT && row < innerB);
         if (midY && row >= y && row < y + h) {
             const int sx = std::max(0, x), ex = std::min(Width, x + w);
-            if (alpha == 255) std::fill(target + sx, target + ex, 0xff000000 | color);
-            else for (int col = sx; col < ex; ++col) target[col] = blend(target[col], color, alpha);
+            blendColorSpan(target + sx, ex - sx, color, alpha);
             continue;
         }
         const float py = (row + 0.5f) - cy;
         for (int col = beginX; col < endX; ++col) {
             if (col >= innerL && col < innerR) {
                 if (row >= y && row < y + h) {
-                    if (alpha == 255) target[col] = 0xff000000 | color;
-                    else target[col] = blend(target[col], color, alpha);
+                    const int spanEnd = std::min(endX, innerR);
+                    blendColorSpan(target + col, spanEnd - col, color, alpha);
+                    col = spanEnd - 1;
                 }
                 continue;
             }
@@ -1090,69 +1080,213 @@ void Canvas::chamfered(int x, int y, int w, int h, int cut, uint32_t color, uint
         rectangle(x+inset, y+h-1-row, w-2*inset, 1, color, alpha);
     }
 }
-void Canvas::image(const Image& source, int x, int y, int w, int h, uint8_t opacity, bool cover) {
-    if (source.width <= 0 || source.height <= 0 || w <= 0 || h <= 0) return;
-    double scale = cover ? std::max(double(w) / source.width, double(h) / source.height) : std::min(double(w) / source.width, double(h) / source.height);
-    int dw = std::max(1, int(source.width * scale)), dh = std::max(1, int(source.height * scale));
-    int left = x + (w - dw) / 2, top = y + (h - dh) / 2;
-    int beginX = std::max({0, x, left}), endX = std::min({Width, x + w, left + dw});
-    int beginY = std::max({0, y, top}), endY = std::min({Height, y + h, top + dh});
-    std::vector<int> indices(std::max(0, endX - beginX));
-    for (int xx = beginX; xx < endX; ++xx) indices[xx - beginX] = (xx - left) * source.width / dw;
-    for (int yy = beginY; yy < endY; ++yy) {
-        const auto* input = source.pixels.data() + ((yy - top) * source.height / dh) * source.width;
-        auto* output = pixels.data() + yy * Width;
-        for (int xx = beginX; xx < endX; ++xx) {
-            uint32_t color = input[indices[xx - beginX]];
-            unsigned alpha = (color >> 24) * opacity / 255;
-            output[xx] = blend(output[xx], color & 0xffffff, alpha);
+namespace {
+uint64_t imageSignature(const Image& source) {
+    const size_t n = source.pixels.size();
+    uint64_t h = 14695981039346656037ULL;
+    auto mix = [&](uint64_t v) { h ^= v; h *= 1099511628211ULL; };
+    mix(uint64_t(source.width));
+    mix(uint64_t(source.height));
+    mix(uint64_t(n));
+    if (n > 0) {
+        const size_t step = std::max<size_t>(1, n / 7);
+        for (size_t i = 0; i < n; i += step) mix(source.pixels[i]);
+        mix(source.pixels[n - 1]);
+    }
+    return h;
+}
+
+struct ScaledImageKey {
+    const uint32_t* ptr = nullptr;
+    int srcW = 0, srcH = 0;
+    uint64_t sig = 0;
+    int w = 0, h = 0;
+    int radius = -1; // -1 = plain image(), >=0 = imageRounded()
+    bool cover = false;
+    bool operator==(const ScaledImageKey& o) const {
+        return ptr == o.ptr && srcW == o.srcW && srcH == o.srcH &&
+               sig == o.sig && w == o.w && h == o.h &&
+               radius == o.radius && cover == o.cover;
+    }
+};
+
+struct ScaledImageEntry {
+    ScaledImageKey key;
+    std::vector<uint32_t> argb;
+    bool allOpaque = false;
+    int innerL = 0, innerR = 0, innerT = 0, innerB = 0;
+    uint64_t lastUse = 0;
+};
+
+ScaledImageEntry buildScaledImage(const Image& source, int w, int h, int radius, bool cover, uint64_t sig) {
+    ScaledImageEntry out;
+    out.key = {source.pixels.data(), source.width, source.height, sig, w, h, radius, cover};
+    out.argb.assign(size_t(w) * h, 0);
+    const double scale = cover
+        ? std::max(double(w) / source.width, double(h) / source.height)
+        : std::min(double(w) / source.width, double(h) / source.height);
+    const int dw = std::max(1, int(source.width * scale));
+    const int dh = std::max(1, int(source.height * scale));
+    const int left = (w - dw) / 2, top = (h - dh) / 2;
+    const int lx0 = std::max(0, left), lx1 = std::min(w, left + dw);
+    const int ly0 = std::max(0, top), ly1 = std::min(h, top + dh);
+    const bool rounded = radius >= 0;
+    const float r = rounded ? std::min({std::max(0.0f, float(radius)), w * 0.5f, h * 0.5f}) : 0.0f;
+    const float cx = w * 0.5f, cy = h * 0.5f;
+    const float hw = w * 0.5f, hh = h * 0.5f;
+    const int ir = rounded ? int(std::ceil(r)) + 1 : 0;
+    out.innerL = rounded ? std::min(w, ir) : 0;
+    out.innerR = rounded ? std::max(0, w - ir) : w;
+    out.innerT = rounded ? std::min(h, ir) : 0;
+    out.innerB = rounded ? std::max(0, h - ir) : h;
+
+    // Precompute horizontal bilinear coords once!
+    struct XTap { int x0, x1; uint16_t fx; };
+    std::vector<XTap> xtaps(std::max(0, lx1 - lx0));
+    for (int lx = lx0; lx < lx1; ++lx) {
+        const double sx = std::clamp((lx - left + 0.5) * source.width / dw - 0.5, 0.0, double(source.width - 1));
+        const int x0 = int(sx);
+        xtaps[lx - lx0] = {x0, std::min(x0 + 1, source.width - 1), uint16_t(std::clamp((sx - x0) * 256.0 + 0.5, 0.0, 256.0))};
+    }
+
+    bool opaque = (lx0 == 0 && lx1 == w && ly0 == 0 && ly1 == h);
+    for (int ly = ly0; ly < ly1; ++ly) {
+        const double sy = std::clamp((ly - top + 0.5) * source.height / dh - 0.5, 0.0, double(source.height - 1));
+        const int y0 = int(sy), y1 = std::min(y0 + 1, source.height - 1);
+        const uint32_t fy = uint32_t(std::clamp((sy - y0) * 256.0 + 0.5, 0.0, 256.0));
+        const uint32_t ify = 256u - fy;
+        const uint32_t* srow0 = source.pixels.data() + size_t(y0) * source.width;
+        const uint32_t* srow1 = source.pixels.data() + size_t(y1) * source.width;
+        uint32_t* drow = out.argb.data() + size_t(ly) * w;
+        const bool cornerY = rounded && (ly < ir || ly >= h - ir);
+        const float py = (ly + 0.5f) - cy;
+        for (int lx = lx0; lx < lx1; ++lx) {
+            unsigned cov256 = 256u;
+            if (cornerY && (lx < ir || lx >= w - ir)) {
+                const float d = roundedBoxSdf((lx + 0.5f) - cx, py, hw, hh, r);
+                if (d >= 0.7f) { opaque = false; continue; }
+                const float c = std::clamp(0.5f - d, 0.0f, 1.0f);
+                cov256 = unsigned(c * 256.0f + 0.5f);
+                if (!cov256) { opaque = false; continue; }
+            }
+            const auto& xt = xtaps[lx - lx0];
+            const uint32_t fx = xt.fx, ifx = 256u - fx;
+            const uint32_t c00 = srow0[xt.x0], c10 = srow0[xt.x1];
+            const uint32_t c01 = srow1[xt.x0], c11 = srow1[xt.x1];
+            auto interp = [&](unsigned sh) -> uint32_t {
+                const uint32_t t0 = ((c00 >> sh) & 255u) * ifx + ((c10 >> sh) & 255u) * fx;
+                const uint32_t t1 = ((c01 >> sh) & 255u) * ifx + ((c11 >> sh) & 255u) * fx;
+                return (t0 * ify + t1 * fy + 32768u) >> 16;
+            };
+            const uint32_t a = (interp(24) * cov256) >> 8;
+            if (a != 255u) opaque = false;
+            drow[lx] = (a << 24) | (interp(16) << 16) | (interp(8) << 8) | interp(0);
+        }
+    }
+    out.allOpaque = opaque;
+    return out;
+}
+
+const ScaledImageEntry& getCachedScaledImage(const Image& source, int w, int h, int radius, bool cover) {
+    static std::vector<ScaledImageEntry> largeCache; // up to 3 entries > 500k px (~25 MB max)
+    static std::vector<ScaledImageEntry> smallCache; // up to 64 entries <= 500k px (~17 MB max)
+    static uint64_t useTick = 0;
+    const uint64_t tick = ++useTick;
+    const uint64_t sig = imageSignature(source);
+    const ScaledImageKey key{source.pixels.data(), source.width, source.height, sig, w, h, radius, cover};
+    const bool isLarge = (int64_t(w) * int64_t(h) > 500000);
+    auto& pool = isLarge ? largeCache : smallCache;
+    const size_t maxEntries = isLarge ? 3u : 64u;
+    for (auto& e : pool) {
+        if (e.key == key) { e.lastUse = tick; return e; }
+    }
+    ScaledImageEntry built = buildScaledImage(source, w, h, radius, cover, sig);
+    built.lastUse = tick;
+    if (pool.size() < maxEntries) {
+        pool.push_back(std::move(built));
+        return pool.back();
+    }
+    size_t victim = 0;
+    for (size_t i = 1; i < pool.size(); ++i)
+        if (pool[i].lastUse < pool[victim].lastUse) victim = i;
+    pool[victim] = std::move(built);
+    return pool[victim];
+}
+
+void blitCachedImage(std::vector<uint32_t>& dstPixels, const ScaledImageEntry& entry,
+                     int x, int y, uint8_t opacity) {
+    if (opacity == 0) return;
+    const int w = entry.key.w, h = entry.key.h;
+    const int lx0 = std::max(0, -x), lx1 = std::min(w, Canvas::Width - x);
+    const int ly0 = std::max(0, -y), ly1 = std::min(h, Canvas::Height - y);
+    if (lx0 >= lx1 || ly0 >= ly1) return;
+    const int span = lx1 - lx0;
+    const bool fullOpaque = (opacity == 255);
+    const bool useRowMemcpy = fullOpaque && entry.allOpaque;
+    for (int ly = ly0; ly < ly1; ++ly) {
+        const uint32_t* srow = entry.argb.data() + size_t(ly) * w + lx0;
+        uint32_t* drow = dstPixels.data() + size_t(y + ly) * Canvas::Width + (x + lx0);
+        if (useRowMemcpy && ly >= entry.innerT && ly < entry.innerB) {
+            std::memcpy(drow, srow, size_t(span) * sizeof(uint32_t));
+            continue;
+        }
+        if (fullOpaque) {
+            for (int i = 0; i < span; ++i) {
+                const uint32_t sc = srow[i];
+                const unsigned a = sc >> 24;
+                if (a == 0) continue;
+                if (a == 255u) { drow[i] = 0xff000000u | sc; continue; }
+                const unsigned inv = 256u - a;
+                const uint32_t prev = drow[i];
+                const unsigned r = (((sc >> 16) & 255u) * a + ((prev >> 16) & 255u) * inv) >> 8;
+                const unsigned g = (((sc >> 8) & 255u) * a + ((prev >> 8) & 255u) * inv) >> 8;
+                const unsigned b = ((sc & 255u) * a + (prev & 255u) * inv) >> 8;
+                drow[i] = 0xff000000u | (r << 16) | (g << 8) | b;
+            }
+        } else {
+            const unsigned op = opacity;
+            const unsigned opInv = 256u - op;
+            if (entry.allOpaque && ly >= entry.innerT && ly < entry.innerB) {
+                for (int i = 0; i < span; ++i) {
+                    const uint32_t sc = srow[i];
+                    const uint32_t prev = drow[i];
+                    const unsigned r = (((sc >> 16) & 255u) * op + ((prev >> 16) & 255u) * opInv) >> 8;
+                    const unsigned g = (((sc >> 8) & 255u) * op + ((prev >> 8) & 255u) * opInv) >> 8;
+                    const unsigned b = ((sc & 255u) * op + (prev & 255u) * opInv) >> 8;
+                    drow[i] = 0xff000000u | (r << 16) | (g << 8) | b;
+                }
+            } else {
+                for (int i = 0; i < span; ++i) {
+                    const uint32_t sc = srow[i];
+                    const unsigned pa = sc >> 24;
+                    if (pa == 0) continue;
+                    const unsigned a = (pa * op) >> 8;
+                    if (a == 0) continue;
+                    const unsigned inv = 256u - a;
+                    const uint32_t prev = drow[i];
+                    const unsigned r = (((sc >> 16) & 255u) * a + ((prev >> 16) & 255u) * inv) >> 8;
+                    const unsigned g = (((sc >> 8) & 255u) * a + ((prev >> 8) & 255u) * inv) >> 8;
+                    const unsigned b = ((sc & 255u) * a + (prev & 255u) * inv) >> 8;
+                    drow[i] = 0xff000000u | (r << 16) | (g << 8) | b;
+                }
+            }
         }
     }
 }
+} // namespace
+
+void Canvas::image(const Image& source, int x, int y, int w, int h, uint8_t opacity, bool cover) {
+    if (source.width <= 0 || source.height <= 0 || w <= 0 || h <= 0 || opacity == 0) return;
+    if (size_t(source.width) * size_t(source.height) > source.pixels.size()) return;
+    const auto& entry = getCachedScaledImage(source, w, h, -1, cover);
+    blitCachedImage(pixels, entry, x, y, opacity);
+}
 void Canvas::imageRounded(const Image& source, int x, int y, int w, int h, int radius, uint8_t opacity, bool cover) {
-    if (source.width <= 0 || source.height <= 0 || w <= 0 || h <= 0) return;
-    const float r = std::min({std::max(0.0f, float(radius)), w * 0.5f, h * 0.5f});
-    const double scale = cover ? std::max(double(w)/source.width, double(h)/source.height) :
-                                 std::min(double(w)/source.width, double(h)/source.height);
-    const int dw = std::max(1,int(source.width*scale)), dh = std::max(1,int(source.height*scale));
-    const int left=x+(w-dw)/2, top=y+(h-dh)/2;
-    const int beginX=std::max({0,x,left}), endX=std::min({Width,x+w,left+dw});
-    const int beginY=std::max({0,y,top}), endY=std::min({Height,y+h,top+dh});
-    const float cx = x + w * 0.5f, cy = y + h * 0.5f;
-    const float hw = w * 0.5f, hh = h * 0.5f;
-    const int ir = int(std::ceil(r)) + 1;
-    for (int yy=beginY; yy<endY; ++yy) {
-        const float py = (yy + 0.5f) - cy;
-        const bool cornerY = (yy < y + ir || yy >= y + h - ir);
-        const double srcY = std::clamp((yy - top + 0.5) * source.height / dh - 0.5, 0.0, double(source.height - 1));
-        const int y0 = int(srcY), y1 = std::min(y0 + 1, source.height - 1);
-        const float fy = float(srcY - y0);
-        auto* out = pixels.data() + size_t(yy) * Width;
-        for (int xx=beginX; xx<endX; ++xx) {
-            float cov = 1.0f;
-            if (cornerY && (xx < x + ir || xx >= x + w - ir)) {
-                const float d = roundedBoxSdf((xx + 0.5f) - cx, py, hw, hh, r);
-                if (d >= 0.7f) continue;
-                cov = std::clamp(0.5f - d, 0.0f, 1.0f);
-                if (cov <= 0.0f) continue;
-            }
-            const double srcX = std::clamp((xx - left + 0.5) * source.width / dw - 0.5, 0.0, double(source.width - 1));
-            const int x0 = int(srcX), x1 = std::min(x0 + 1, source.width - 1);
-            const float fx = float(srcX - x0);
-            const uint32_t c00 = source.pixels[size_t(y0) * source.width + x0];
-            const uint32_t c10 = source.pixels[size_t(y0) * source.width + x1];
-            const uint32_t c01 = source.pixels[size_t(y1) * source.width + x0];
-            const uint32_t c11 = source.pixels[size_t(y1) * source.width + x1];
-            auto sampleCh = [&](int sh) -> uint32_t {
-                const float t0 = ((c00 >> sh) & 255) * (1 - fx) + ((c10 >> sh) & 255) * fx;
-                const float t1 = ((c01 >> sh) & 255) * (1 - fx) + ((c11 >> sh) & 255) * fx;
-                return static_cast<uint32_t>(std::clamp(t0 * (1 - fy) + t1 * fy + 0.5f, 0.0f, 255.0f));
-            };
-            const uint32_t rgb = (sampleCh(16) << 16) | (sampleCh(8) << 8) | sampleCh(0);
-            const unsigned alpha = static_cast<unsigned>(sampleCh(24) * (opacity / 255.0f) * cov + 0.5f);
-            if (alpha) out[xx] = blend(out[xx], rgb, alpha);
-        }
-    }
+    if (source.width <= 0 || source.height <= 0 || w <= 0 || h <= 0 || opacity == 0) return;
+    if (size_t(source.width) * size_t(source.height) > source.pixels.size()) return;
+    const int rad = std::max(0, radius);
+    const auto& entry = getCachedScaledImage(source, w, h, rad, cover);
+    blitCachedImage(pixels, entry, x, y, opacity);
 }
 
 void Canvas::background(double time, bool animate, BgLayout layout) {
@@ -1164,8 +1298,9 @@ void Canvas::background(double time, bool animate, BgLayout layout) {
     if (!animate) time = 0.0;
     uint32_t* dst = pixels.data();
 
-    // Precompute pulse head positions ONCE per pulse (not per pixel!).
-    std::vector<double> pulseHeads(cache.pulses.size(), 0.0);
+    // Precompute pulse head positions ONCE per pulse (reused static buffer).
+    static std::vector<double> pulseHeads;
+    pulseHeads.assign(cache.pulses.size(), 0.0);
     if (animate) {
         for (size_t i = 0; i < cache.pulses.size(); ++i) {
             const auto& p = cache.pulses[i];
@@ -1178,12 +1313,12 @@ void Canvas::background(double time, bool animate, BgLayout layout) {
         }
     }
 
-    // 2. Integer-blit pre-baked Sarmizegetusa Andesite Sun Disc rays & mystic aura.
+    // 2. Integer-blit real Pillow GaussianBlur Sarmizegetusa Andesite Sun Disc rays & mystic aura.
     for (const auto& sun : cache.suns) {
         const float breath = evalFlicker(time, animate, sun.id, 0.75);
-        addMask(dst, int(sun.cx) - 60, int(sun.cy) - 60, 120, 120, cache.disk120.data(), kCyan,
+        addMask(dst, int(sun.cx) - 80, int(sun.cy) - 80, 160, 160, cache.disk160, kCyan,
                 unsigned(sun.auraStr * (0.65f + 0.55f * breath) * 256.0f));
-        addMask(dst, int(sun.cx) - 28, int(sun.cy) - 28, 56, 56, cache.disk56.data(), kGold,
+        addMask(dst, int(sun.cx) - 48, int(sun.cy) - 48, 96, 96, cache.disk96, kGold,
                 unsigned(sun.auraStr * (0.75f + 0.55f * breath) * 256.0f));
         const float sweepDeg = animate ? float(std::fmod(time * 28.0 + double(sun.id) * 17.0, 360.0)) : 45.0f;
         for (const auto& r : sun.rays) {
@@ -1195,8 +1330,8 @@ void Canvas::background(double time, bool animate, BgLayout layout) {
             addMask(dst, r.x, r.y, r.w, r.h, r.body.data(), col, unsigned(bScale * 256.0f));
             if (lit > 0.24f) {
                 addMask(dst, r.x, r.y, r.w, r.h, r.rim.data(), kIce, unsigned(lit * 145.0f));
-                addMask(dst, r.tipX - 14, r.tipY - 14, 28, 28, cache.disk28.data(),
-                        lit > 0.55f ? kGold : kCyan, unsigned(lit * 165.0f));
+                addMask(dst, r.tipX - 24, r.tipY - 24, 48, 48, cache.disk48,
+                        lit > 0.55f ? kGold : kCyan, unsigned(lit * 145.0f));
             }
         }
     }
@@ -1227,18 +1362,18 @@ void Canvas::background(double time, bool animate, BgLayout layout) {
     // 4. Integer-blit Getic spirals + orbiting luminous mystic head!
     for (const auto& sp : cache.spirals) {
         const float lit = evalFlicker(time, animate, sp.id, 0.9);
-        addMask(dst, int(sp.cx) - 28, int(sp.cy) - 28, 56, 56, cache.disk56.data(), sp.auraCol, unsigned((0.35f + lit * 0.45f) * 256.0f));
+        addMask(dst, int(sp.cx) - 48, int(sp.cy) - 48, 96, 96, cache.disk96, sp.auraCol, unsigned((0.35f + lit * 0.45f) * 256.0f));
         addMask(dst, sp.x, sp.y, sp.w, sp.h, sp.coil.data(), kGold, unsigned((0.55f + lit * 0.45f) * 256.0f));
         if (animate && !sp.path.empty()) {
             const double u = std::fmod(time * 0.30 + double(hash01(sp.id * 23u)), 1.0);
             const size_t idx = std::min(sp.path.size() - 1, size_t(u * double(sp.path.size() - 1)));
             const auto pt = sp.path[idx];
-            addMask(dst, pt.first - 14, pt.second - 14, 28, 28, cache.disk28.data(), sp.auraCol, 240);
-            addMask(dst, pt.first - 14, pt.second - 14, 28, 28, cache.disk28.data(), kIce, 160);
+            addMask(dst, pt.first - 24, pt.second - 24, 48, 48, cache.disk48, sp.auraCol, 220);
+            addMask(dst, pt.first - 24, pt.second - 24, 48, 48, cache.disk48, kIce, 145);
         }
     }
 
-    // 5. Integer-blit silky continuous comet pulses flowing underneath cards & panels!
+    // 5. Integer-blit silky continuous Pillow GaussianBlur comet pulses flowing underneath cards & panels!
     if (animate) {
         for (size_t i = 0; i < cache.pulses.size(); ++i) {
             const auto& p = cache.pulses[i];
@@ -1248,12 +1383,12 @@ void Canvas::background(double time, bool animate, BgLayout layout) {
                 const int minX = std::min(p.x0, p.x1), maxX = std::max(p.x0, p.x1);
                 blitCometH(dst, int(pulseHeads[i]), p.y0, p.dirPos, cache.comet, p.coreCol, p.haloCol, sc, minX, maxX);
                 if (pulseHeads[i] >= minX && pulseHeads[i] <= maxX)
-                    addMask(dst, int(pulseHeads[i]) - 14, p.y0 - 14, 28, 28, cache.disk28.data(), p.coreCol, sc);
+                    addMask(dst, int(pulseHeads[i]) - 24, p.y0 - 24, 48, 48, cache.disk48, p.coreCol, (sc * 215u) >> 8);
             } else {
                 const int minY = std::min(p.y0, p.y1), maxY = std::max(p.y0, p.y1);
                 blitCometV(dst, p.x0, int(pulseHeads[i]), p.dirPos, cache.comet, p.coreCol, p.haloCol, sc, minY, maxY);
                 if (pulseHeads[i] >= minY && pulseHeads[i] <= maxY)
-                    addMask(dst, p.x0 - 14, int(pulseHeads[i]) - 14, 28, 28, cache.disk28.data(), p.coreCol, sc);
+                    addMask(dst, p.x0 - 24, int(pulseHeads[i]) - 24, 48, 48, cache.disk48, p.coreCol, (sc * 215u) >> 8);
             }
         }
     }
@@ -1261,8 +1396,8 @@ void Canvas::background(double time, bool animate, BgLayout layout) {
     // 6. Integer-blit flickering glowing jewel nodes!
     for (const auto& n : cache.nodes) {
         const float lit = evalFlicker(time, animate, n.id, n.speed);
-        addMask(dst, n.x - 14, n.y - 14, 28, 28, cache.disk28.data(), n.col, unsigned((0.40f + lit * 0.72f) * 256.0f));
-        addMask(dst, n.x - 14, n.y - 14, 28, 28, cache.disk28.data(), n.coreCol, unsigned(lit * 145.0f));
+        addMask(dst, n.x - 24, n.y - 24, 48, 48, cache.disk48, n.col, unsigned((0.36f + lit * 0.65f) * 256.0f));
+        addMask(dst, n.x - 24, n.y - 24, 48, 48, cache.disk48, n.coreCol, unsigned(lit * 130.0f));
     }
 }
 
