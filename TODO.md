@@ -1,4 +1,5 @@
 - [x] Verify **Playarr-Loader** (`sceSystemServiceLoadExec("/data/PS4-Game-Installer/Playarr.self", nullptr)`) boot on PS4 11.00 + GoldHEN (`r50.55` confirmed loading 23 installed games + 190 remote packages).
+- [ ] Verify r50.82 **cached background + integer-blit sprites** real **FPS** readout (beneath HDD free-space bar) on PS4 11.00 + GoldHEN.
 - [ ] Optimize `Canvas::background()` software rendering on PS4 11.00 + GoldHEN (user reported severe stutter with per-frame SDF glow/bloom; plan: static `BgLayout` cache + pre-rendered integer-blit sprites + optional Debug FPS counter).
 - [ ] Verify r50.81 **diamond-shaped 4-color spinning logo ring** on PS4 11.00 + GoldHEN.
 - [ ] Verify r50.80 **HD SDF lighting & full-petal Andesite Sun Disc** framerate and **`114×114` logo + 4-color spinning gradient ring** on PS4 11.00 + GoldHEN.

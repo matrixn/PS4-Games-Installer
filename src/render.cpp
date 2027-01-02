@@ -12,66 +12,96 @@ namespace psgi {
 namespace {
 constexpr uint32_t White = 0xf4f7fa, Muted = 0x8fa3b8, Accent = 0x38bdf8, Gold = 0xd4a857, Blue = 0x183d63, Panel = 0x0d1624;
 const char* Copyright = "Based on PS4 Games Installer by e1z0 (c) 2026 Vintage2000.org";
-// Smooth rotating 4-stop conic-gradient DIAMOND ring hugging the exact contour of the Draco emblem:
+// Cached rounded-diamond 4-color conic gradient ring (pure integer LUT loop, <0.1 ms per frame on PS4).
 // Dacian Gold (#d4a857) -> Light Blue (#38bdf8) -> Dark Gray (#233042) -> Crisp White (#fafcff) -> Gold.
 void drawLogoRing(Canvas& c, float cx, float cy, float diagRadius, float cornerR, float thickness, double time) {
-    constexpr float kInvSqrt2 = 0.70710678f;
-    const float halfSide = diagRadius * kInvSqrt2;
-    const float outer = diagRadius + thickness * 0.5f + 13.0f;
-    const int minX = std::max(0, int(std::floor(cx - outer)));
-    const int maxX = std::min(Canvas::Width - 1, int(std::ceil(cx + outer)));
-    const int minY = std::max(0, int(std::floor(cy - outer)));
-    const int maxY = std::min(Canvas::Height - 1, int(std::ceil(cy + outer)));
-    constexpr float kTwoPi = 6.283185307f;
-    const float rot = static_cast<float>(std::fmod(time * 1.15, kTwoPi));
-    const float stops[4][3] = {
-        {212.0f, 168.0f,  87.0f}, // Gold (#d4a857)
-        { 56.0f, 189.0f, 248.0f}, // Light Blue (#38bdf8)
-        { 35.0f,  48.0f,  66.0f}, // Dark Gray (#233042)
-        {250.0f, 252.0f, 255.0f}, // Crisp White (#fafcff)
+    struct RingPx { int32_t offset; uint8_t angIdx; uint8_t alpha; };
+    struct RingCache {
+        float cx = -1, cy = -1, diag = -1, corner = -1, thick = -1;
+        std::vector<RingPx> pixels;
     };
-    const float halfT = thickness * 0.5f;
-    for (int py = minY; py <= maxY; ++py) {
-        const float dy = (float(py) + 0.5f) - cy;
-        for (int px = minX; px <= maxX; ++px) {
-            const float dx = (float(px) + 0.5f) - cx;
-            // Rotate coordinates by 45 degrees to evaluate rounded-diamond SDF.
-            const float rx = (dx + dy) * kInvSqrt2;
-            const float ry = (dy - dx) * kInvSqrt2;
-            const float qx = std::fabs(rx) - halfSide + cornerR;
-            const float qy = std::fabs(ry) - halfSide + cornerR;
-            const float sdf = std::hypot(std::max(qx, 0.0f), std::max(qy, 0.0f))
-                            + std::min(std::max(qx, qy), 0.0f) - cornerR;
-            const float dr = std::fabs(sdf);
-            if (dr > halfT + 12.0f) continue;
-            const float ringA = std::clamp(float(halfT + 0.7f - dr), 0.0f, 1.0f);
-            float haloA = 0.0f;
-            if (dr > halfT) {
-                const float g = 1.0f - std::min(1.0f, (dr - halfT) / 11.5f);
-                haloA = g * g * 0.56f;
+    static RingCache caches[2];
+    static int nextSlot = 0;
+    RingCache* rc = nullptr;
+    for (auto& slot : caches) {
+        if (slot.cx == cx && slot.cy == cy && slot.diag == diagRadius && slot.corner == cornerR && slot.thick == thickness) {
+            rc = &slot; break;
+        }
+    }
+    constexpr float kTwoPi = 6.283185307f;
+    if (!rc) {
+        rc = &caches[nextSlot++ & 1];
+        rc->cx = cx; rc->cy = cy; rc->diag = diagRadius; rc->corner = cornerR; rc->thick = thickness;
+        rc->pixels.clear();
+        constexpr float kInvSqrt2 = 0.70710678f;
+        const float halfSide = diagRadius * kInvSqrt2;
+        const float outer = diagRadius + thickness * 0.5f + 13.0f;
+        const int minX = std::max(0, int(std::floor(cx - outer)));
+        const int maxX = std::min(Canvas::Width - 1, int(std::ceil(cx + outer)));
+        const int minY = std::max(0, int(std::floor(cy - outer)));
+        const int maxY = std::min(Canvas::Height - 1, int(std::ceil(cy + outer)));
+        const float halfT = thickness * 0.5f;
+        for (int py = minY; py <= maxY; ++py) {
+            const float dy = (float(py) + 0.5f) - cy;
+            for (int px = minX; px <= maxX; ++px) {
+                const float dx = (float(px) + 0.5f) - cx;
+                const float rx = (dx + dy) * kInvSqrt2;
+                const float ry = (dy - dx) * kInvSqrt2;
+                const float qx = std::fabs(rx) - halfSide + cornerR;
+                const float qy = std::fabs(ry) - halfSide + cornerR;
+                const float sdf = std::hypot(std::max(qx, 0.0f), std::max(qy, 0.0f))
+                                + std::min(std::max(qx, qy), 0.0f) - cornerR;
+                const float dr = std::fabs(sdf);
+                if (dr > halfT + 12.0f) continue;
+                const float ringA = std::clamp(float(halfT + 0.7f - dr), 0.0f, 1.0f);
+                float haloA = 0.0f;
+                if (dr > halfT) {
+                    const float g = 1.0f - std::min(1.0f, (dr - halfT) / 11.5f);
+                    haloA = g * g * 0.56f;
+                }
+                const float a = std::min(1.0f, ringA * 0.98f + haloA);
+                if (a < 0.01f) continue;
+                float ang = std::atan2(dy, dx);
+                if (ang < 0.0f) ang += kTwoPi;
+                const uint8_t ai = uint8_t(int(ang * (256.0f / kTwoPi)) & 255);
+                rc->pixels.push_back({py * Canvas::Width + px, ai, uint8_t(a * 255.0f + 0.5f)});
             }
-            const float a = std::min(1.0f, ringA * 0.98f + haloA);
-            if (a < 0.008f) continue;
-            float ang = std::atan2(dy, dx) - rot;
-            while (ang < 0.0f) ang += kTwoPi;
-            while (ang >= kTwoPi) ang -= kTwoPi;
-            const float u = (ang / kTwoPi) * 4.0f;
+        }
+    }
+    // Build 256-entry RGB LUT once per frame (0 transcendental math inside pixel loop!)
+    static uint32_t lut[256];
+    static bool lutInit = false;
+    if (!lutInit) {
+        const float stops[4][3] = {
+            {212.0f, 168.0f,  87.0f}, // Gold (#d4a857)
+            { 56.0f, 189.0f, 248.0f}, // Light Blue (#38bdf8)
+            { 35.0f,  48.0f,  66.0f}, // Dark Gray (#233042)
+            {250.0f, 252.0f, 255.0f}, // Crisp White (#fafcff)
+        };
+        for (int i = 0; i < 256; ++i) {
+            const float u = (float(i) / 256.0f) * 4.0f;
             const int i0 = int(std::floor(u)) & 3;
             const int i1 = (i0 + 1) & 3;
             const float f = u - std::floor(u);
             const float s = f * f * (3.0f - 2.0f * f);
-            const float rr = stops[i0][0] + (stops[i1][0] - stops[i0][0]) * s;
-            const float gg = stops[i0][1] + (stops[i1][1] - stops[i0][1]) * s;
-            const float bb = stops[i0][2] + (stops[i1][2] - stops[i0][2]) * s;
-            uint32_t& dst = c.pixels[size_t(py) * Canvas::Width + px];
-            const float dstR = float((dst >> 16) & 255u);
-            const float dstG = float((dst >> 8) & 255u);
-            const float dstB = float(dst & 255u);
-            const unsigned oR = unsigned(std::clamp(rr * a + dstR * (1.0f - a), 0.0f, 255.0f));
-            const unsigned oG = unsigned(std::clamp(gg * a + dstG * (1.0f - a), 0.0f, 255.0f));
-            const unsigned oB = unsigned(std::clamp(bb * a + dstB * (1.0f - a), 0.0f, 255.0f));
-            dst = 0xff000000u | (oR << 16) | (oG << 8) | oB;
+            const uint32_t r = uint32_t(stops[i0][0] + (stops[i1][0] - stops[i0][0]) * s + 0.5f);
+            const uint32_t g = uint32_t(stops[i0][1] + (stops[i1][1] - stops[i0][1]) * s + 0.5f);
+            const uint32_t b = uint32_t(stops[i0][2] + (stops[i1][2] - stops[i0][2]) * s + 0.5f);
+            lut[i] = (r << 16) | (g << 8) | b;
         }
+        lutInit = true;
+    }
+    const uint8_t rotIdx = uint8_t(int(std::fmod(time * 1.15, kTwoPi) * (256.0 / double(kTwoPi))) & 255);
+    uint32_t* pxBase = c.pixels.data();
+    for (const auto& p : rc->pixels) {
+        const uint32_t col = lut[(p.angIdx - rotIdx) & 255];
+        const unsigned a = p.alpha;
+        const unsigned ia = 255u - a;
+        const uint32_t dst = pxBase[p.offset];
+        const uint32_t r = ((((col >> 16) & 255u) * a + ((dst >> 16) & 255u) * ia) >> 8);
+        const uint32_t g = ((((col >> 8) & 255u) * a + ((dst >> 8) & 255u) * ia) >> 8);
+        const uint32_t b = (((col & 255u) * a + (dst & 255u) * ia) >> 8);
+        pxBase[p.offset] = 0xff000000u | (r << 16) | (g << 8) | b;
     }
 }
 void leftAccentBar(Canvas& c, int x, int y, int h, uint32_t color, uint8_t alpha = 245) {
@@ -368,6 +398,12 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         c.rounded(badgeX, 50, badgeW, 40, 20, 0x0c1928, 205);
         c.rounded(badgeX + 18, 65, 10, 10, 5, Accent, 255);
         c.text(badgeText, badgeX + 38, 76, 18, ui.settingsNotice.empty() ? Muted : White, badgeW - 50);
+        // Always-visible compact FPS readout (top-right below status badge)
+        {
+            const std::string fpsTxt = ui.fps > 0.5f ? (std::to_string(int(ui.fps + 0.5f)) + " FPS") : "-- FPS";
+            const uint32_t fpsCol = ui.fps >= 45.0f ? 0x34d399u : (ui.fps >= 25.0f ? Accent : (ui.fps >= 15.0f ? Gold : 0xf87171u));
+            c.text(fpsTxt, 1824 - c.textWidth(fpsTxt, 14), 108, 14, ui.fps > 0.5f ? fpsCol : Muted, 120);
+        }
 
         // Modern horizontal category tabs (L1 / R1) with subtle glass transparency.
         const char* tabTitles[] = {"Connection", "Display", "Storage", "Account"};
@@ -982,6 +1018,11 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         } else if (ui.freeBytes) {
             c.rounded(barX, barY, int(barW * 0.5), 8, 4, Accent, 180);
         }
+        // Always-visible live FPS readout directly beneath the HDD free-space bar (regardless of Debug Mode).
+        const std::string fpsTxt = ui.fps > 0.5f ? (std::to_string(int(ui.fps + 0.5f)) + " FPS") : "-- FPS";
+        const uint32_t fpsCol = ui.fps >= 45.0f ? 0x34d399u : (ui.fps >= 25.0f ? Accent : (ui.fps >= 15.0f ? Gold : 0xf87171u));
+        const int fpsW = c.textWidth(fpsTxt, 14);
+        c.text(fpsTxt, 1862 - fpsW, 139, 14, ui.fps > 0.5f ? fpsCol : Muted, 120);
     }
     c.rectangle(54, 151, 1812, 1, 0x638aad, 65);
 

@@ -247,6 +247,8 @@ static int runApplication(int argc, char** argv) {
 #ifdef PSGI_HOST
         if (screenshots) { capture(app, renderer, canvas); return 0; }
 #endif
+        auto fpsSampleTime = std::chrono::steady_clock::now();
+        unsigned fpsFrames = 0;
         while (app.running()) {
             auto frameStart = std::chrono::steady_clock::now();
             double seconds = std::chrono::duration<double>(frameStart - start).count();
@@ -257,7 +259,14 @@ static int runApplication(int argc, char** argv) {
             app.tick(seconds, video);
             renderer.draw(canvas, app.ui, app.artwork, seconds);
             video.present(canvas);
-            std::this_thread::sleep_until(frameStart + std::chrono::milliseconds(33));
+            ++fpsFrames;
+            const double fpsElapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - fpsSampleTime).count();
+            if (fpsElapsed >= 0.40) {
+                app.ui.fps = float(double(fpsFrames) / fpsElapsed);
+                fpsFrames = 0;
+                fpsSampleTime = std::chrono::steady_clock::now();
+            }
+            std::this_thread::sleep_until(frameStart + std::chrono::milliseconds(16));
         }
         } catch (const std::exception& e) {
 #ifdef PSGI_HOST

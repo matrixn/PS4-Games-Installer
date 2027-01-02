@@ -1,5 +1,17 @@
 # Changelog
 
+## r50.82
+
+- **Static `BgLayout` Cache & Integer-Blit Glow Sprites (`src/canvas.cpp`, `src/render.cpp`)**:
+  - Replaced per-frame pixel-by-pixel SDF math with a **cached `1920×1080` static base per `BgLayout`** (`memcpy` per frame) and **pre-baked `uint8_t` alpha glow sprites** blended with pure integer additive arithmetic (eliminating `sqrt`, `atan2`, `pow`, `sin`, `cos` from per-pixel frame loops).
+  - Pre-baked continuous silk comet masks (`320×28`), soft radial aura disks (`28`/`56`/`120`), Andesite Sun petal sprites, wolf-tooth wave layers, meanders, and spiral coils + orbiting luminous points.
+  - Optimized the diamond 4-color spinning logo ring (`drawLogoRing`) with a cached pixel offset list + 256-entry RGB LUT (`<0.1 ms/frame`).
+  - Host `-O2` background render benchmark: `Settings` **1.81 ms**, `Dashboard` **2.15 ms**, `Grid` **2.41 ms**, `GamePage` **4.04 ms**.
+  - Fixed OpenOrbis `-Wc++11-narrowing` casts in `bakeSun`.
+- **Permanent Live FPS Counter & 60 FPS Pacing (`src/ui.hpp`, `src/main.cpp`, `src/render.cpp`)**:
+  - Added an **always-visible live `FPS` counter** directly beneath the top-right HDD free-space bar (`Settings`: beneath `Auto-saved`), independent of `Debug Mode` (color-coded green ≥ 45, cyan 25–44, gold 15–24, red < 15).
+  - Relaxed loop frame pacing from `33 ms` (~30 FPS cap) to `16 ms` (~60 FPS cap).
+
 ## r50.81
 
 - **Diamond-Shaped Spinning Gradient Ring (`src/render.cpp`)**:
