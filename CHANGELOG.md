@@ -1,5 +1,16 @@
 # Changelog
 
+## r50.77
+
+- **Embedded Official Logo in `Playarr.self` (`src/playarr_logo_embed.hpp`, `src/render.cpp`)**:
+  - Embedded the official **Sarmizegetusa Draco Hybrid** logo (256×256 JPEG q92, 19.9 KB) directly into `Playarr.self` and prioritized it in `Renderer::Renderer()` for both `playarrIcon` and fallback `placeholder`. This fixes missing/old icons when running a hot-updated `Playarr.self` over an older installed `.pkg` whose `/app0/assets/` still contains the previous icon.
+  - Note: updating the PS4 home-screen icon (`sce_sys/icon0.png`) and moving to the new `TITLE_ID=PLYR00001` requires installing the `r50.77` `.pkg` once.
+- **Animated Geto-Dacian Motifs & Mystic Aura (`src/canvas.cpp`, `src/render.cpp`)**:
+  - Added **pulse-activated wolf-tooth chevron friezes (`/\/\/\`)** along the header, `Dashboard` divider, and `GamePage` header that flare with golden/cyan mystic aura as light pulses sweep past them.
+  - Added **Sarmizegetusa Regia Andesite Sun Discs** (solar rosettes with sweeping illuminated rays) in the lower sidebar, cradling the `GamePage` cover medallion, and on the `Generic`/`Splash` screen.
+  - Added **Dacian royal spirals** with animated luminous beads and radial aura halos flanking `Settings`, below the sidebar sun disc, beneath the `GamePage` cover pedestal, and on the `Grid` edge.
+  - Added **step-meander friezes** matching the logo frame motif in header/footer corners (tucked cleanly between `y=134` and `y=146` under the HDD bar), and updated the `Background Animation` description.
+
 ## r50.76
 
 - **Screen-Adaptive Mystic Sanctuary Background (`src/canvas.hpp`, `src/canvas.cpp`, `src/render.cpp`)**:

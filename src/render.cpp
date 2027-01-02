@@ -1,6 +1,7 @@
 #include "render.hpp"
 #include "i18n.hpp"
 #include "metadata.hpp"
+#include "playarr_logo_embed.hpp"
 #include "revision.hpp"
 #include <algorithm>
 #include <array>
@@ -168,8 +169,23 @@ std::string shortSize(uint64_t bytes) {
     return value;
 }
 }
-Renderer::Renderer(const std::string& assets) : placeholder(loadImage(assets + "/icon.png")), stylePreview(loadImage(assets + "/game-page-styles.png", 1920)) {
-    try { playarrIcon = loadImage(assets + "/playarr-icon.png", 512); } catch (...) {}
+static std::shared_ptr<Image> loadEmbeddedPlayarrLogo() {
+    try {
+        std::string bytes(reinterpret_cast<const char*>(kEmbeddedPlayarrLogo), kEmbeddedPlayarrLogoSize);
+        return decodeImage(bytes, 256);
+    } catch (...) {
+        return nullptr;
+    }
+}
+Renderer::Renderer(const std::string& assets) : stylePreview(loadImage(assets + "/game-page-styles.png", 1920)) {
+    // Always prioritize the embedded Sarmizegetusa Draco logo so hot-updated Playarr.self
+    // builds display the current branding even when running over an older PKG's /app0/assets/.
+    playarrIcon = loadEmbeddedPlayarrLogo();
+    if (!playarrIcon) {
+        try { playarrIcon = loadImage(assets + "/playarr-icon.png", 512); } catch (...) {}
+    }
+    placeholder = playarrIcon;
+    if (!placeholder) placeholder = loadImage(assets + "/icon.png");
     for (size_t i = 0; i < themePreviews.size(); ++i)
         try { themePreviews[i] = loadImage(assets + "/theme-preview-" + std::to_string(i) + ".png", 960); }
         catch (const std::exception&) {}
@@ -335,7 +351,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     actionLabel = "Manage  >"; break;
                 case 7:
                     title = "Background Animation";
-                    desc = "Enable animated screen-adaptive sanctuary grooves, neon pulses, and soft random flicker.";
+                    desc = "Enable animated Geto-Dacian motifs, mystic aura, neon pulses, and soft random flicker.";
                     isToggle = true; toggleOn = ui.draft.animations; break;
                 case 8:
                     title = "Refresh on Startup";

@@ -454,17 +454,155 @@ void Canvas::background(double time, bool animate, BgLayout layout) {
         }
     };
 
-    // Subtle Dacian gold diamond/wolf-tooth inlay along straight borders.
-    auto dacianTicks = [&](int x0, int x1, int y, int step, uint32_t idStart) {
-        for (int x = x0, idx = 0; x <= x1; x += step, ++idx) {
-            const float f = flicker(idStart + uint32_t(idx), 0.75);
-            const unsigned ga = unsigned(75 + f * 125);
-            // Tiny carved chevron arrow pointing down into the seam
-            for (int k = 0; k <= 4; ++k) {
-                put(x - k, y - k, GOLD, ga);
-                put(x + k, y - k, GOLD, ga);
+    // Soft mystic radial aura halo (casts warm Dacian gold or cool cyan aura behind runes/nodes).
+    auto auraGlow = [&](int cx, int cy, int rad, uint32_t col, unsigned maxA) {
+        if (rad <= 0 || maxA < 3) return;
+        const float invR = 1.0f / float(rad);
+        const int r2 = rad * rad;
+        for (int dy = -rad; dy <= rad; ++dy) {
+            const int py = cy + dy;
+            if (py < 0 || py >= Height) continue;
+            const int dy2 = dy * dy;
+            for (int dx = -rad; dx <= rad; ++dx) {
+                const int d2 = dx * dx + dy2;
+                if (d2 >= r2) continue;
+                const int px = cx + dx;
+                if (px < 0 || px >= Width) continue;
+                const float fall = 1.0f - std::sqrt(float(d2)) * invR;
+                const unsigned a = unsigned(fall * fall * float(maxA));
+                if (a) pixels[size_t(py) * Width + px] = blend(pixels[size_t(py) * Width + px], col, a);
             }
-            put(x, y + 1, GROOVE, 180);
+        }
+    };
+
+    // Geto-Dacian wolf-tooth chevron frieze (/\/\/\) engraved in slate and animated as pulses pass.
+    auto wolfTeethFrieze = [&](int x0, int x1, int yBase, int teethW, int teethH, bool pointUp,
+                               uint32_t idBase, double pulseHeadX, double pulseTrail, uint32_t auraCol) {
+        const int dir = pointUp ? -1 : 1;
+        const int half = teethW / 2;
+        int idx = 0;
+        for (int x = x0; x + teethW <= x1; x += teethW, ++idx) {
+            const int xm = x + half;
+            const int xr = x + teethW;
+            const int yp = yBase + dir * teethH;
+            // Engraved groove baseline teeth
+            grooveLine(x, yBase, xm, yp, 1);
+            grooveLine(xm, yp, xr, yBase, 1);
+            // Proximity boost when an illuminated pulse sweeps past this chevron
+            float boost = 0.0f;
+            if (animate && pulseTrail > 0.0) {
+                const double dist = pulseHeadX - double(xm);
+                if (dist >= 0.0 && dist <= pulseTrail) {
+                    const float u = float(1.0 - dist / pulseTrail);
+                    boost = u * u;
+                }
+            }
+            const float f = flicker(idBase + uint32_t(idx), 0.9);
+            const unsigned ga = unsigned(std::clamp((48.0f + f * 62.0f + boost * 155.0f), 0.0f, 240.0f));
+            const uint32_t lineCol = boost > 0.45f ? GOLDHI : GOLD;
+            // Crisp illuminated tooth edges
+            for (int i = 0; i <= half; ++i) {
+                const int yy = yBase + dir * (teethH * i / std::max(1, half));
+                put(x + i, yy, lineCol, ga);
+                put(xr - i, yy, lineCol, ga);
+                if (boost > 0.25f) {
+                    put(x + i, yy - dir, auraCol, unsigned(boost * 72.0f));
+                    put(xr - i, yy - dir, auraCol, unsigned(boost * 72.0f));
+                }
+            }
+            if (boost > 0.35f) auraGlow(xm, yp, 12, auraCol, unsigned(boost * 48.0f));
+        }
+    };
+
+    // Authentic Dacian step-meander frieze (matching the motif on the golden Playarr logo frame).
+    auto dacianMeander = [&](int xStart, int yBase, int count, int cell, bool dirUp, uint32_t idBase) {
+        const int d = dirUp ? -1 : 1;
+        const int h = cell * 3;
+        for (int i = 0; i < count; ++i) {
+            const int x0 = xStart + i * (cell * 4);
+            // Carved angular step groove
+            grooveLine(x0, yBase, x0, yBase + d * h, 1);
+            grooveLine(x0, yBase + d * h, x0 + cell * 3, yBase + d * h, 1);
+            grooveLine(x0 + cell * 3, yBase + d * h, x0 + cell * 3, yBase + d * cell, 1);
+            grooveLine(x0 + cell * 3, yBase + d * cell, x0 + cell, yBase + d * cell, 1);
+            const float f = flicker(idBase + uint32_t(i), 0.8);
+            const unsigned ga = unsigned(55 + f * 125);
+            const uint32_t gc = f > 0.72f ? GOLDHI : GOLD;
+            // Subtle gilded edge + tiny cyan spark at the inner hook
+            for (int k = 0; k <= h; ++k) put(x0, yBase + d * k, gc, ga);
+            for (int k = 0; k <= cell * 3; ++k) put(x0 + k, yBase + d * h, gc, ga);
+            for (int k = cell; k <= h; ++k) put(x0 + cell * 3, yBase + d * k, gc, ga);
+            for (int k = cell; k <= cell * 3; ++k) put(x0 + k, yBase + d * cell, gc, ga);
+            if (f > 0.58f) auraGlow(x0 + cell, yBase + d * cell, 9, CYAN, unsigned((f - 0.5f) * 85.0f));
+        }
+    };
+
+    // Authentic Dacian spiral (royal Sarmizegetusa bracelets & Getic helmet volutes) with flowing aura bead.
+    auto dacianSpiral = [&](float cx, float cy, float rMax, float turns, float phaseRad, uint32_t id, uint32_t auraCol) {
+        const int steps = std::max(48, int(rMax * turns * 2.8f));
+        const double headU = animate ? std::fmod(time * 0.28 + double(hash01(id * 23u)), 1.0) : 0.65;
+        for (int i = 0; i <= steps; ++i) {
+            const float u = float(i) / float(steps);
+            const float ang = phaseRad + u * turns * float(2.0 * PI);
+            const float rr = (0.14f + 0.86f * u) * rMax;
+            const int px = int(cx + std::cos(ang) * rr);
+            const int py = int(cy + std::sin(ang) * rr);
+            put(px, py, GROOVE, 200);
+            put(px + 1, py + 1, STEEL, 95);
+            // Outer half catches soft antique gold glint
+            const float f = flicker(id, 0.85);
+            if (u > 0.35f) put(px, py, GOLD, unsigned((u - 0.30f) * (70.0f + f * 95.0f)));
+            // Sweeping illuminated mystic point along the spiral coil
+            if (animate) {
+                double d = std::fabs(double(u) - headU);
+                if (d > 0.5) d = 1.0 - d;
+                if (d < 0.14) {
+                    const float p = float(1.0 - d / 0.14);
+                    put(px, py, p > 0.6f ? ICE : auraCol, unsigned(p * 235.0f));
+                    put(px + 1, py, auraCol, unsigned(p * 175.0f));
+                    put(px, py + 1, auraCol, unsigned(p * 175.0f));
+                }
+            }
+        }
+        const float coreLit = flicker(id + 9u, 1.05);
+        auraGlow(int(cx), int(cy), int(rMax * 0.95f), auraCol, unsigned(16 + coreLit * 28));
+        node(int(cx), int(cy), 3, id + 3u, coreLit > 0.6f ? GOLD : CYAN, true, 1.1);
+    };
+
+    // Sarmizegetusa Regia Andesite Sun Disc / Solar Rosette with rotating mystic aura sweep.
+    auto sarmizegetusaSun = [&](float cx, float cy, float rIn, float rOut, int rays, uint32_t id, unsigned auraStrength) {
+        grooveArc(cx, cy, rIn, 0, 360, 2);
+        grooveArc(cx, cy, rOut, 0, 360, 2);
+        const float breath = flicker(id, 0.72);
+        auraGlow(int(cx), int(cy), int(rOut * 1.25f), CYAN, unsigned(auraStrength * (0.45f + 0.55f * breath)));
+        auraGlow(int(cx), int(cy), int(rIn * 1.45f), GOLD, unsigned((auraStrength * 0.7f) * (0.35f + 0.65f * breath)));
+        const float sweepDeg = animate ? float(std::fmod(time * 22.0 + double(id) * 17.0, 360.0)) : 45.0f;
+        for (int i = 0; i < rays; ++i) {
+            const float step = 360.0f / float(rays);
+            const float aMid = (float(i) + 0.5f) * step;
+            const float aL = float(i) * step + step * 0.14f;
+            const float aR = float(i + 1) * step - step * 0.14f;
+            const float rm = aMid * float(PI / 180.0);
+            const float rl = aL * float(PI / 180.0);
+            const float rr = aR * float(PI / 180.0);
+            const int xl = int(cx + std::cos(rl) * rIn), yl = int(cy + std::sin(rl) * rIn);
+            const int xm = int(cx + std::cos(rm) * rOut), ym = int(cy + std::sin(rm) * rOut);
+            const int xr = int(cx + std::cos(rr) * rIn), yr = int(cy + std::sin(rr) * rIn);
+            grooveLine(xl, yl, xm, ym, 1);
+            grooveLine(xr, yr, xm, ym, 1);
+            // Distance from sweeping mystic pulse lights each solar ray sequentially
+            float da = std::fabs(aMid - sweepDeg);
+            if (da > 180.0f) da = 360.0f - da;
+            const float lit = animate ? std::pow(std::clamp(1.0f - da / 65.0f, 0.0f, 1.0f), 1.7f) : 0.4f;
+            const unsigned ga = unsigned(55 + lit * 185);
+            const uint32_t col = lit > 0.55f ? GOLDHI : GOLD;
+            const int segSteps = std::max(8, int(rOut - rIn));
+            for (int k = 0; k <= segSteps; ++k) {
+                const float u = float(k) / float(segSteps);
+                put(xl + int((xm - xl) * u), yl + int((ym - yl) * u), col, ga);
+                put(xr + int((xm - xr) * u), yr + int((ym - yr) * u), col, ga);
+            }
+            if (lit > 0.25f) auraGlow(xm, ym, 10, lit > 0.65f ? GOLD : CYAN, unsigned(lit * 78.0f));
         }
     };
 
@@ -548,7 +686,6 @@ void Canvas::background(double time, bool animate, BgLayout layout) {
         grooveArc(1498, 134, 10, 90, 180, 2);
         grooveLine(1498, 26, 1876, 26, 2);
         grooveLine(1498, 134, 1876, 134, 2);
-        dacianTicks(460, 1420, 146, 120, 200);
         glowLine(180, 146, 560, 146, 11, CYAN, 165, 1.1);
         glowLine(660, 156, 1240, 156, 12, SKY, 125, 0.85);
         glowLine(1510, 26, 1850, 26, 13, GOLD, 130, 0.9);
@@ -556,9 +693,12 @@ void Canvas::background(double time, bool animate, BgLayout layout) {
         node(338, 151, 5, 15, CYAN, true, 1.2);
         node(1868, 151, 4, 16, SKY, false, 1.1);
 
-        // Straight flowing header pulses
+        // Straight flowing header pulses + wolf-tooth chevron frieze activated by the passing light!
         static const Pt hdrTop[] = {{0, 146}, {1920, 146}};
         static const Pt hdrBot[] = {{1920, 156}, {0, 156}};
+        const double hdrPulseX = std::fmod(std::max(0.0, time) * 220.0 + 120.0, 1920.0 + 320.0 + 220.0);
+        wolfTeethFrieze(400, 1460, 146, 26, 9, true, 900, hdrPulseX, 340.0, CYAN);
+        dacianMeander(1524, 134, 5, 3, false, 940);
         pulseAlong(hdrTop, 2, 220.0, 120.0, 320.0, ICE, CYAN, 205, 31);
         pulseAlong(hdrBot, 2, 190.0, 880.0, 260.0, GOLDHI, GOLD, 145, 32);
 
@@ -578,14 +718,15 @@ void Canvas::background(double time, bool animate, BgLayout layout) {
             node(36, by, 4, 50 + uint32_t(i), i == 0 ? GOLD : SKY, true, 1.15);
             node(338, by, 3, 60 + uint32_t(i), CYAN, false, 1.25);
         }
-        // Subtle lower decorative sanctuary seal in the empty bottom zone of the sidebar
-        grooveArc(187, 742, 68, 25, 155, 2);
-        grooveArc(187, 742, 68, 205, 335, 2);
-        grooveArc(187, 742, 52, 45, 135, 2);
-        grooveArc(187, 742, 52, 225, 315, 2);
-        glowArc(187, 742, 68, 35, 145, 71, CYAN, 125, 0.8);
-        glowArc(187, 742, 68, 215, 325, 72, GOLD, 105, 0.7);
-        node(187, 742, 4, 73, GOLD, true, 0.85);
+        // Sarmizegetusa Andesite Sun Disc & paired Getic spirals in the empty lower sidebar!
+        sarmizegetusaSun(187.0f, 718.0f, 32.0f, 66.0f, 10, 950, 34);
+        grooveArc(187, 718, 84, 20, 160, 2);
+        grooveArc(187, 718, 84, 200, 340, 2);
+        glowArc(187, 718, 84, 30, 150, 71, CYAN, 135, 0.85);
+        glowArc(187, 718, 84, 210, 330, 72, GOLD, 120, 0.72);
+        dacianSpiral(108.0f, 868.0f, 24.0f, 2.0f, 0.2f, 960, CYAN);
+        dacianSpiral(266.0f, 868.0f, 24.0f, 2.0f, 3.34f, 961, GOLD);
+        node(187, 718, 5, 73, GOLD, true, 0.85);
 
         static const Pt sbL[] = {{36, 156}, {36, 938}};
         static const Pt sbR[] = {{338, 938}, {338, 156}};
@@ -607,10 +748,11 @@ void Canvas::background(double time, bool animate, BgLayout layout) {
         pulseAlong(bTop, 2, 170.0, 460.0, 240.0, GOLDHI, GOLD, 145, 112);
 
         // Connector rail in the gap between Featured banner and 4 Top Genres cards (y=550),
-        // cleanly parting around the "TOP GENRES" label (x=358..496).
+        // cleanly parting around the "TOP GENRES" label (x=358..496), with animated wolf-tooth frieze.
         grooveLine(338, 550, 356, 550, 2);
         grooveLine(498, 550, 1920, 550, 2);
-        dacianTicks(580, 1780, 550, 150, 140);
+        const double midPulseX = 498.0 + std::fmod(std::max(0.0, time) * 195.0 + 310.0, (1920.0 - 498.0) + 280.0 + 220.0);
+        wolfTeethFrieze(528, 1852, 550, 28, 8, false, 140, midPulseX, 300.0, GOLD);
         static const Pt midGap[] = {{498, 550}, {1920, 550}};
         pulseAlong(midGap, 2, 195.0, 310.0, 280.0, ICE, CYAN, 195, 113);
 
@@ -631,8 +773,9 @@ void Canvas::background(double time, bool animate, BgLayout layout) {
         for (int ci = 0; ci < 4; ++ci)
             cradleBox(366 + ci * 377, 576, 360, 350, 20, 220 + uint32_t(ci * 10), ci == 0 || ci == 3);
 
-        // Footer straight guide rail
+        // Footer straight guide rail + subtle Dacian meander corner accents
         grooveLine(0, 944, 1920, 944, 2);
+        dacianMeander(1620, 962, 5, 4, false, 294);
         glowLine(360, 944, 1520, 944, 290, GOLD, 95, 0.75);
         return;
     }
@@ -649,7 +792,11 @@ void Canvas::background(double time, bool animate, BgLayout layout) {
         grooveLine(338, 570, 1920, 570, 2);
         grooveLine(338, 742, 1920, 742, 2);
         grooveLine(0, 938, 1920, 938, 2);
-        dacianTicks(460, 1780, 570, 190, 320);
+        const double gapPulseX = 1920.0 - std::fmod(std::max(0.0, time) * 185.0 + 520.0, (1920.0 - 338.0) + 290.0 + 220.0);
+        wolfTeethFrieze(400, 1840, 570, 30, 7, true, 320, gapPulseX, 290.0, GOLD);
+        dacianSpiral(1884.0f, 312.0f, 18.0f, 2.0f, 0.6f, 430, GOLD);
+        dacianSpiral(1884.0f, 822.0f, 18.0f, 2.0f, 3.7f, 431, CYAN);
+        dacianMeander(1620, 962, 5, 4, false, 432);
 
         static const Pt r1[] = {{338, 398}, {1920, 398}};
         static const Pt rg[] = {{1920, 570}, {338, 570}};
@@ -685,11 +832,18 @@ void Canvas::background(double time, bool animate, BgLayout layout) {
         // Straight full-width header rail framing Settings title & Auto-saved badge
         grooveLine(0, 112, 1920, 112, 2);
         grooveLine(0, 104, 1920, 104, 2);
-        dacianTicks(490, 1440, 112, 110, 500);
+        const double sHdrPulseX = std::fmod(std::max(0.0, time) * 215.0 + 40.0, 1920.0 + 320.0 + 220.0);
+        wolfTeethFrieze(480, 1450, 112, 26, 8, true, 500, sHdrPulseX, 320.0, CYAN);
+        dacianMeander(1500, 102, 5, 4, true, 512);
         glowLine(110, 112, 480, 112, 515, GOLD, 145, 0.85);
         glowLine(1480, 112, 1824, 112, 516, CYAN, 155, 1.05);
         static const Pt sh1[] = {{0, 112}, {1920, 112}};
         pulseAlong(sh1, 2, 215.0, 40.0, 320.0, ICE, CYAN, 200, 519);
+        // Subtle Getic spirals flanking the Settings workspace top corners
+        dacianSpiral(28.0f, 165.0f, 18.0f, 2.0f, 0.4f, 620, GOLD);
+        dacianSpiral(1892.0f, 165.0f, 18.0f, 2.0f, 3.54f, 621, GOLD);
+        dacianSpiral(28.0f, 895.0f, 18.0f, 2.0f, 1.1f, 622, CYAN);
+        dacianSpiral(1892.0f, 895.0f, 18.0f, 2.0f, 4.24f, 623, CYAN);
 
         // Tall vertical sanctuary brackets embracing the full-screen workspace (no sidebar)
         grooveLine(58, 120, 58, 956, 2);
@@ -739,8 +893,9 @@ void Canvas::background(double time, bool animate, BgLayout layout) {
     }
 
     if (layout == BgLayout::GamePage) {
-        // Sanctuary curved medallion arcs cradling the left cover poster (257, 327) like the logo emblem!
+        // Sanctuary curved medallion + Sarmizegetusa solar rays cradling the left cover poster (257, 327)!
         const float mcx = 257.0f, mcy = 327.0f;
+        sarmizegetusaSun(mcx, mcy, 224.0f, 266.0f, 12, 700, 26);
         grooveArc(mcx, mcy, 248.0f, 118, 242, 3);
         grooveArc(mcx, mcy, 276.0f, 108, 252, 2);
         grooveArc(mcx, mcy, 248.0f, -62,  62, 3);
@@ -748,6 +903,8 @@ void Canvas::background(double time, bool animate, BgLayout layout) {
         glowArc(mcx, mcy, 248.0f, 130, 230, 701, CYAN, 175, 0.9);
         glowArc(mcx, mcy, 248.0f, -50,  50, 702, GOLD, 150, 0.8);
         glowArc(mcx, mcy, 276.0f, 145, 215, 703, SKY,  130, 1.1);
+        dacianSpiral(118.0f, 822.0f, 22.0f, 2.0f, 0.2f, 706, CYAN);
+        dacianSpiral(396.0f, 822.0f, 22.0f, 2.0f, 3.34f, 707, GOLD);
         node(257, 52, 5, 704, GOLD, true, 0.9);
         node(257, 766, 5, 705, GOLD, true, 0.85);
         cradleBox(65, 75, 385, 665, 26, 710, true);
@@ -755,7 +912,9 @@ void Canvas::background(double time, bool animate, BgLayout layout) {
         // Straight header & tab rail aligning directly with GamePage title & tabs (y=232, y=336)
         grooveLine(475, 232, 1920, 232, 2);
         grooveLine(475, 336, 1920, 336, 2);
-        dacianTicks(540, 1760, 232, 130, 720);
+        const double gpPulseX = 475.0 + std::fmod(std::max(0.0, time) * 200.0 + 60.0, (1920.0 - 475.0) + 290.0 + 220.0);
+        wolfTeethFrieze(520, 1810, 232, 28, 8, true, 720, gpPulseX, 300.0, CYAN);
+        dacianMeander(1620, 962, 5, 4, false, 726);
         static const Pt gh[] = {{475, 232}, {1920, 232}};
         static const Pt gt[] = {{1920, 336}, {475, 336}};
         pulseAlong(gh, 2, 200.0, 60.0, 290.0, ICE, CYAN, 195, 730);
@@ -794,10 +953,13 @@ void Canvas::background(double time, bool animate, BgLayout layout) {
     grooveLine(0, 920, 1920, 920, 2);
     grooveLine(220, 160, 220, 920, 2);
     grooveLine(1700, 160, 1700, 920, 2);
-    grooveArc(960.0f, 480.0f, 260.0f, 128, 232, 3);
-    grooveArc(960.0f, 480.0f, 260.0f, -52,  52, 3);
-    glowArc(960.0f, 480.0f, 260.0f, 140, 220, 801, CYAN, 165, 0.9);
-    glowArc(960.0f, 480.0f, 260.0f, -40,  40, 802, GOLD, 145, 0.85);
+    sarmizegetusaSun(960.0f, 480.0f, 218.0f, 268.0f, 12, 800, 28);
+    grooveArc(960.0f, 480.0f, 286.0f, 128, 232, 3);
+    grooveArc(960.0f, 480.0f, 286.0f, -52,  52, 3);
+    glowArc(960.0f, 480.0f, 286.0f, 140, 220, 801, CYAN, 165, 0.9);
+    glowArc(960.0f, 480.0f, 286.0f, -40,  40, 802, GOLD, 145, 0.85);
+    dacianSpiral(340.0f, 540.0f, 34.0f, 2.2f, 0.3f, 820, CYAN);
+    dacianSpiral(1580.0f, 540.0f, 34.0f, 2.2f, 3.44f, 821, GOLD);
     node(220, 160, 5, 803, GOLD, true, 0.9);
     node(1700, 160, 5, 804, GOLD, true, 0.9);
     node(220, 920, 5, 805, CYAN, true, 1.0);

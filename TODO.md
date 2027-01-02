@@ -1,4 +1,5 @@
 - [x] Verify **Playarr-Loader** (`sceSystemServiceLoadExec("/data/PS4-Game-Installer/Playarr.self", nullptr)`) boot on PS4 11.00 + GoldHEN (`r50.55` confirmed loading 23 installed games + 190 remote packages).
+- [ ] Verify r50.77 **embedded Sarmizegetusa Draco logo**, new `PLYR00001` `.pkg` home-screen `icon0.png`, animated **Geto-Dacian motifs** (wolf-teeth, meanders, spirals, Andesite Sun Disc), mystic aura, and framerate on PS4 11.00 + GoldHEN.
 - [ ] Verify r50.76 **screen-adaptive sanctuary background** (`BgLayout`), curved button/card cradles, under-panel pulses, and organic **random flicker** comfort & framerate on PS4 11.00 + GoldHEN.
 - [ ] Verify r50.75 **etched steel circuit background**, neon pulses, zero-fog glass cards, and **Gold + Neon Blue** styling (including framerate check on real PS4 hardware) on PS4 11.00 + GoldHEN.
 - [ ] Verify r50.73 **new `PLYR00001` Title ID**, official **Sarmizegetusa Draco Hybrid** home-screen icon (`icon0.png`), unified **Dacian Gold & Electric Slate** UI + animated electric pulse background, and `Playarr-Loader` on PS4 11.00 + GoldHEN.
