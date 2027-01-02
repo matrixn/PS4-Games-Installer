@@ -1,4 +1,5 @@
 - [x] Verify **Playarr-Loader** (`sceSystemServiceLoadExec("/data/PS4-Game-Installer/Playarr.self", nullptr)`) boot on PS4 11.00 + GoldHEN (`r50.55` confirmed loading 23 installed games + 190 remote packages).
+- [ ] Verify r50.71 header (`Linked`/`Not linked`, HDD free/total progress bar, header count pill), `L1/R1` cycling (`Dashboard`→`Installed`→`Available`→`Settings`), redesigned game tiles, hidden media apps (`YouTube`, etc.), and reordered Settings tabs on PS4 11.00 + GoldHEN.
 - [ ] Verify r50.69 **TorBox** direct `HTTP 302` CDN download and updated **`About`** text on PS4 11.00 + GoldHEN with Playarr Server `v0.2.82+`.
 - [ ] Verify r50.68 **`INSTALL NOTES`** tab on `Screen::GamePage` (displaying live server `install_notes`, scrolling, and `* INSTALL NOTES` badge) on PS4 11.00 + GoldHEN with Playarr Server `v0.2.81+`.
 - [ ] Verify r50.67 **`Screen::PairConsole`** large pairing code modal, live expiry countdown bar, auto-refresh on expiry, `Square` new code, and `X` confirm on PS4 11.00 + GoldHEN.

@@ -25,7 +25,8 @@ StorageSpace filesystemSpace(const std::string& path) {
     if (space.f_flag & ST_RDONLY) return {};
     const uint64_t unit = space.f_frsize ? space.f_frsize : space.f_bsize;
     if (!unit || space.f_bavail > UINT64_MAX / unit) return {true, 0, false};
-    return {true, uint64_t(space.f_bavail) * unit, true};
+    const uint64_t total = (space.f_blocks <= UINT64_MAX / unit) ? uint64_t(space.f_blocks) * unit : 0;
+    return {true, uint64_t(space.f_bavail) * unit, true, total};
 }
 InstallDestination readInstallDestination() { return InstallDestination::Unknown; }
 void setInstallDestination(InstallDestination) { throw std::runtime_error("Storage selection requires a PS4"); }

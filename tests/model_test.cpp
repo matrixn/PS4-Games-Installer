@@ -78,9 +78,9 @@ int main() {
     atomicWrite(blocked + "/PS4-Game-Installer", "not a directory");
     rejects([&] { applicationDataDirectory(blocked); });
 
-    for (const std::string id : {"CUSA00001", "CUSA00002", "CUSA00003", "NPXS00001", "PGIN00001"}) {
+    for (const std::string id : {"CUSA00001", "CUSA00002", "CUSA00003", "CUSA01116", "NPXS00001", "PGIN00001"}) {
         mkdir((root + "/" + id).c_str(), 0700);
-        atomicWrite(root + "/" + id + "/param.sfo", fixtureSfo(id, id == "CUSA00002" ? "gp" : "gd", id));
+        atomicWrite(root + "/" + id + "/param.sfo", fixtureSfo(id, id == "CUSA00002" ? "gp" : "gd", id == "CUSA01116" ? "YouTube" : id));
     }
     atomicWrite(root + "/CUSA00001/icon0.png", readFile("assets/icon.png"));
     auto installed = discoverInstalled({root, root}, {}, [](const std::string& id) { return id != "CUSA00003"; }, [](const std::string&) { return uint64_t(32000000000); });

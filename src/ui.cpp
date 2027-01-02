@@ -282,10 +282,18 @@ void Ui::resetAvailableFilters() {
     quickSave();
 }
 std::vector<size_t> Ui::settingIndices() const {
-    static const std::vector<std::vector<size_t>> groups{
-        {1,0,9,17,2,13}, {22,20,21,7,8,23}, {19,12,10,15,16}, {18,24,25}
-    };
-    return groups.at(settingsTab % groups.size());
+    const bool dbg = (screen == Screen::Settings) ? draft.debugMode : settings.debugMode;
+    switch (settingsTab % 4) {
+        case 0: // Connection (Search LAN, Games JSON URL, Test Connection [debug only], Additional Sources, Server Profiles)
+            if (dbg) return {0, 1, 9, 2, 17};
+            return {0, 1, 2, 17};
+        case 1: // Display (Background Animation, Refresh on Startup, rest below)
+            return {7, 8, 22, 20, 21, 23};
+        case 2: // Storage
+            return {19, 12, 10, 15, 16};
+        default: // Account
+            return {18, 24, 25};
+    }
 }
 std::vector<std::string> Ui::settingRows() const {
     const char* positions[] = {"Top right", "Top left", "Bottom right", "Bottom left", "Top center", "Bottom center"};
@@ -817,8 +825,37 @@ void Ui::handle(Button b) {
         menuIndex = 0; screen = Screen::Options; return;
     }
     if (b == Button::L1 || b == Button::R1) {
-        homeDashboard = false; filterDrawer = false;
-        library = library == Library::Installed ? Library::Available : Library::Installed; updatesOnly = false; serverFavoritesOnly = false; remoteGenre.clear(); sidebarIndex = int(library) + 1; rebuild(); return;
+        // Cycle through: Dashboard (0) -> Installed (1) -> Available (2) -> Settings (3)
+        int cur = 0;
+        if (homeDashboard) cur = 0;
+        else if (library == Library::Installed) cur = 1;
+        else cur = 2;
+        int next = (cur + (b == Button::R1 ? 1 : 3)) % 4;
+        filterDrawer = false;
+        updatesOnly = false;
+        serverFavoritesOnly = false;
+        remoteGenre.clear();
+        if (next == 0) {
+            homeDashboard = true;
+            sidebarIndex = 0;
+        } else if (next == 1) {
+            homeDashboard = false;
+            library = Library::Installed;
+            sidebarIndex = 1;
+            rebuild();
+        } else if (next == 2) {
+            homeDashboard = false;
+            library = Library::Available;
+            sidebarIndex = 2;
+            rebuild();
+        } else {
+            draft = settings;
+            settingsTab = settingsIndex = 0;
+            settingsNotice.clear();
+            screen = Screen::Settings;
+            sidebar = false;
+        }
+        return;
     }
     if (sidebar) {
         const auto rows = sidebarRows();

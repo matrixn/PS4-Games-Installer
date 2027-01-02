@@ -8,6 +8,35 @@
 #include <unistd.h>
 
 namespace psgi {
+namespace {
+// Hide well-known PS4 streaming/media/utility apps (they share CATEGORY="gd" and CUSA prefix with games).
+bool isMediaOrUtilityApp(const std::string& titleId, const std::string& name) {
+    static const std::set<std::string> knownAppIds{
+        "CUSA01116", "CUSA01015", "CUSA00129", "CUSA00127", "CUSA00130", "CUSA00126",
+        "CUSA01850", "CUSA01703", "CUSA01780", "CUSA01122", "CUSA00572", "CUSA02012",
+        "CUSA02042", "CUSA15607", "CUSA00960", "CUSA01040", "CUSA02000",
+        "CUSA03952", "CUSA03041", "CUSA01000", "CUSA07368", "CUSA11260", "CUSA01655",
+        "CUSA02255", "CUSA00128", "CUSA00760", "CUSA02290", "CUSA01130", "CUSA04290",
+        "CUSA01120", "CUSA00132", "CUSA04850", "CUSA06760", "CUSA08570", "CUSA01018",
+        "CUSA01117", "CUSA01356", "CUSA01615", "CUSA01616", "CUSA01781", "CUSA01851"
+    };
+    if (knownAppIds.count(titleId)) return true;
+    if (titleId.compare(0, 4, "NPXS") == 0) return true;
+    const std::string n = lower(name);
+    static const char* const exactApps[] = {
+        "youtube", "netflix", "spotify", "plex", "twitch", "disney+", "disney plus",
+        "prime video", "amazon prime video", "hbo max", "max", "crunchyroll", "hulu",
+        "media player", "sharefactory", "share factory", "internet browser",
+        "playstation store", "ps store", "remote play", "ps4 remote play",
+        "apple tv", "apple tv+", "paramount+", "peacock", "vimeo", "tubi", "pluto tv",
+        "dazn", "rakuten tv", "skyshowtime", "red bull tv", "playstation video"
+    };
+    for (const char* app : exactApps) {
+        if (n == app) return true;
+    }
+    return false;
+}
+}
 std::vector<Entry> discoverInstalled(const std::vector<std::string>& metadataRoots,
     const std::vector<std::string>& iconRoots,
     const std::function<bool(const std::string&)>& registered,
@@ -30,10 +59,12 @@ std::vector<Entry> discoverInstalled(const std::vector<std::string>& metadataRoo
                 // Installed appmeta contains the active SFO; after a patch it
                 // commonly has category gp even though this is the base title.
                 if (category != "gd" && category != "gp" && category != "gda" && category != "gdc") continue;
+                const std::string displayTitle = sfo["TITLE"].empty() ? id : sfo["TITLE"];
+                if (isMediaOrUtilityApp(id, displayTitle)) continue;
                 if (!registered(id)) continue;
                 Entry entry;
                 entry.titleId = id;
-                entry.name = sfo["TITLE"].empty() ? id : sfo["TITLE"];
+                entry.name = displayTitle;
                 entry.contentId = sfo["CONTENT_ID"];
                 entry.version = sfo["APP_VER"];
                 entry.installed = true;

@@ -151,7 +151,8 @@ App::App(const std::string& data, bool preview)
         ui.backupDevices = {{"/mnt/usb0", {"PS4-Games-Installer-player-1792152000-0.json"}}};
         ui.setLibraries(local, entries);
         ui.freeBytes = 423000000000ULL;
-        ui.storage.internal = {true, ui.freeBytes}; ui.storage.external = {true, 1200000000000ULL};
+        ui.totalBytes = 860000000000ULL;
+        ui.storage.internal = {true, ui.freeBytes, true, ui.totalBytes}; ui.storage.external = {true, 1200000000000ULL, true, 2000000000000ULL};
         ui.storage.destination = InstallDestination::Internal;
         ui.storageChecked = true;
         ui.status = "Desktop preview — sample library; PS4 operations are disabled";
@@ -534,7 +535,11 @@ void App::tick(double elapsed, Video& video) {
         if (!result->message.empty()) ui.status = result->message;
         if (initialScan) { initialScan = false; bootReady = true; }
         if (result->local) { lastLocalScan = elapsed; ui.freeBytes = result->freeBytes; }
-        if (result->storage) { ui.storage = *result->storage; ui.storageChecked = true; }
+        if (result->storage) {
+            ui.storage = *result->storage;
+            ui.storageChecked = true;
+            if (result->storage->internal.totalBytes > 0) ui.totalBytes = result->storage->internal.totalBytes;
+        }
         if (result->applied != InstallDestination::Unknown) {
             try { rememberDestination(result->applied); }
             catch (const std::exception& e) { ui.status = std::string("Could not save storage preference: ") + e.what(); }

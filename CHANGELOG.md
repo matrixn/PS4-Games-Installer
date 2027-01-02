@@ -1,5 +1,22 @@
 # Changelog
 
+## r50.72 (final polished build of r50.71 redesign)
+
+- **Top-right Header Status Cluster** (`src/storage.hpp`, `src/storage.cpp`, `src/filesystem_native.cpp`, `src/ui.hpp`, `src/app.cpp`, `src/render.cpp`):
+  - Added live console link badge (**`● Linked`** green / **`● Not linked`** red) above the header line.
+  - Moved the active screen counter (`60 pkgs` / `24 titles` / `14 titles`) into a crisp header pill next to link status.
+  - Added **HDD Free / Total progress bar** (`freeBytes / totalBytes` populated from real `statfs`/`statvfs` capacity).
+- **Cleaner Sidebar & `L1 / R1` Cycling** (`src/render.cpp`, `src/ui.cpp`):
+  - Removed the `LIBRARY` label and raised `Dashboard` to align flush with the right-hand `Dashboard` title (`y=206`).
+  - **`L1 / R1`** now cycles cleanly through **`Dashboard` → `Installed` → `Available` → `Settings`** (hint updated to `Navigate`).
+- **Redesigned Game Tiles (`Installed` & `Available`)** (`src/render.cpp`):
+  - Larger `355 × 342` elevated 4×2 cards with full-width rounded cover artwork (`343 × 210`), bottom scrim gradient for crisp year/added chips, status pill, bold title, scrolling category, footer divider, size, and star rating with clean left accent bar focus.
+- **Hide Media/Utility Apps from Installed Games** (`src/installed.cpp`):
+  - Filters well-known PS4 streaming/media/utility apps (`YouTube`, `Netflix`, `Spotify`, `Plex`, `Twitch`, `Disney+`, `Prime Video`, `Media Player`, `SHAREfactory`, `Internet Browser`, `PS Store`, `Remote Play`, etc.) that share `CATEGORY="gd"` and `CUSA` prefixes with games.
+- **Settings Reordering** (`src/ui.cpp`):
+  - **Connection**: removed `Connection setup helper`; `Test Connection` is now shown **only when `Debug Mode` is ON**; ordered **`Search Local Network` → `Games JSON URL` → (`Test Connection`) → `Additional Catalog Sources` → `Server Profiles`**.
+  - **Display**: ordered **`Background Animation` → `Refresh on Startup` → `Language` → `Game Page Style` → `Notification Position` → `Debug Mode`**.
+
 ## r50.70
 
 - Update **`Screen::About`** (`src/render.cpp`) credits to list **Raduta Alex-Radu (`matrixn`)**, co-development with **Antigravity (Google DeepMind AI)**, and upstream attribution (`e1z0 / Vintage2000.org`).

@@ -27,6 +27,7 @@ StorageSpace filesystemSpace(const std::string& path) {
     if (info.flags & 1) return {}; // Read-only mount.
     if (!info.blockSize || info.availableBlocks < 0 || uint64_t(info.availableBlocks) > UINT64_MAX / info.blockSize)
         return {true, 0, false};
-    return {true, uint64_t(info.availableBlocks) * info.blockSize, true};
+    const uint64_t total = (info.blocks <= UINT64_MAX / info.blockSize) ? info.blocks * info.blockSize : 0;
+    return {true, uint64_t(info.availableBlocks) * info.blockSize, true, total};
 }
 }

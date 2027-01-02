@@ -8,6 +8,7 @@ struct StorageSpace {
     bool available = false;
     uint64_t freeBytes = 0;
     bool sizeKnown = true;
+    uint64_t totalBytes = 0;
 };
 struct InstallStorage {
     StorageSpace internal, external;

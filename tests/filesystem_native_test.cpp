@@ -16,13 +16,14 @@ extern "C" int _fstatfs(int fd, void* raw) {
     std::memset(raw, 0xab, 4096); // Check the backing buffer also accommodates a long kernel result.
     const uint64_t flags = mode == "readonly" ? 1 : 0;
     const uint64_t block = mode == "overflow" ? UINT64_MAX : 4096;
+    const uint64_t blocks = mode == "full" ? 250000000 : 500000000;
     const int64_t available = mode == "negative" ? -1 : mode == "full" ? 0 : 250000000;
-    std::memcpy(bytes + 8, &flags, 8); std::memcpy(bytes + 16, &block, 8); std::memcpy(bytes + 48, &available, 8);
+    std::memcpy(bytes + 8, &flags, 8); std::memcpy(bytes + 16, &block, 8); std::memcpy(bytes + 32, &blocks, 8); std::memcpy(bytes + 48, &available, 8);
     return 0;
 }
 int main() {
     auto space = psgi::filesystemSpace("/tmp");
-    assert(space.available && space.sizeKnown && space.freeBytes == 1024000000000ULL);
+    assert(space.available && space.sizeKnown && space.freeBytes == 1024000000000ULL && space.totalBytes == 2048000000000ULL);
     assert(fcntl(lastFd, F_GETFD) == -1 && errno == EBADF);
     mode = "full"; space = psgi::filesystemSpace("/tmp"); assert(space.available && space.sizeKnown && space.freeBytes == 0);
     for (const auto* error : {"empty", "error", "negative", "overflow"}) {

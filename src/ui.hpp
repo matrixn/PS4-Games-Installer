@@ -83,6 +83,7 @@ public:
     bool cleanupArtwork = false;
     bool storageDiagnostics = false, storageRepairAvailable = false;
     uint64_t freeBytes = 0;
+    uint64_t totalBytes = 0;
     InstallStorage storage;
     bool storageChecked = false;
     size_t storageIndex = 0;

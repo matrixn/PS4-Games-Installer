@@ -69,7 +69,7 @@ int main() {
     saveViewState(root, ui.captureView()); const auto saved = loadViewState(root);
     assert(saved.available && saved.cursor[0].titleId == "CUSA00002" && saved.cursor[1].url == "http://nas/b.pkg");
     local[1].name = "Aardvark"; entries[1].name = "Aardvark"; entries[1].url = "http://changed/b.pkg";
-    Ui reopened; reopened.screen = Screen::Dashboard; reopened.setLibraries(local, entries); reopened.restoreView(saved);
+    Ui reopened; reopened.screen = Screen::Dashboard; reopened.homeDashboard = false; reopened.setLibraries(local, entries); reopened.restoreView(saved);
     assert(reopened.library == Library::Available && reopened.current()->titleId == "CUSA00002" && reopened.position() == 0);
     reopened.handle(Button::L1); assert(reopened.current()->titleId == "CUSA00002");
     auto filtered = saved; filtered.query = "Aardvark"; filtered.sidebar = true;

@@ -911,24 +911,59 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
     }
     c.text("Playarr", 132, 94, 39, White);
     c.text(PSGI_VERSION, 290, 127, 18, Muted);
-    if (!ui.settings.activeProfile.empty()) c.text("Server: "+ui.settings.activeProfile,580,127,18,Accent,950);
-    c.text(ui.freeBytes ? shortSize(ui.freeBytes) + " free" : "Your PS4 library", 1500, 94, 25, Muted, 350);
+    if (!ui.settings.activeProfile.empty()) c.text("Server: "+ui.settings.activeProfile,580,127,18,Accent,760);
+
+    // Top-right status cluster above the subtle header line (y=151):
+    // Row 1: Count pill (e.g. 60 pkgs / 24 titles) + Console Link status pill
+    // Row 2: Free / Total HDD text + clean HDD free-space progress bar
+    {
+        const std::string countLabel = ui.homeDashboard
+            ? std::to_string(ui.available.size()) + " pkgs"
+            : std::to_string(ui.shownGames()) + (ui.shownGames() == 1 ? " title" : " titles");
+        const int linkPillW = ui.consoleLinked ? 124 : 148;
+        const int linkPillX = 1862 - linkPillW;
+        const int linkPillY = 42;
+        const uint32_t linkCol = ui.consoleLinked ? 0x34d399u : 0xf87171u;
+        c.rounded(linkPillX, linkPillY, linkPillW, 32, 16, ui.consoleLinked ? 0x0c2e26 : 0x2d161b, 235);
+        c.rounded(linkPillX + 12, linkPillY + 11, 10, 10, 5, linkCol, 255);
+        c.text(ui.consoleLinked ? "Linked" : "Not linked", linkPillX + 29, linkPillY + 22, 16, ui.consoleLinked ? 0x86efac : 0xfca5a5, linkPillW - 36);
+
+        const int cntW = c.textWidth(countLabel, 17) + 30;
+        const int cntX = linkPillX - cntW - 12;
+        c.rounded(cntX, linkPillY, cntW, 32, 16, 0x102842, 225);
+        c.text(countLabel, cntX + 15, linkPillY + 22, 17, Accent, cntW - 20);
+
+        const int barW = 336, barX = 1862 - barW, barY = 114;
+        const uint64_t totalDisk = ui.totalBytes ? ui.totalBytes : (ui.storage.internal.totalBytes ? ui.storage.internal.totalBytes : 0);
+        const std::string diskTxt = ui.freeBytes
+            ? (totalDisk ? (shortSize(ui.freeBytes) + " free / " + shortSize(totalDisk)) : (shortSize(ui.freeBytes) + " free"))
+            : "Checking HDD...";
+        const int dtw = c.textWidth(diskTxt, 17);
+        c.text(diskTxt, 1862 - dtw, 104, 17, White, barW);
+        c.rounded(barX, barY, barW, 8, 4, 0x172b42, 240);
+        if (ui.freeBytes && totalDisk) {
+            const double freeRatio = std::clamp(double(ui.freeBytes) / double(totalDisk), 0.0, 1.0);
+            const uint32_t barCol = freeRatio < 0.10 ? 0xf87171u : (freeRatio < 0.25 ? 0xfbbf24u : Accent);
+            c.rounded(barX, barY, std::max(8, int(barW * freeRatio)), 8, 4, barCol, 245);
+        } else if (ui.freeBytes) {
+            c.rounded(barX, barY, int(barW * 0.5), 8, 4, Accent, 180);
+        }
+    }
     c.rectangle(54, 151, 1812, 1, 0x638aad, 65);
 
-    c.text("LIBRARY", 74, 216, 20, Muted);
     const auto sidebarRows=ui.sidebarRows();
     const auto active=ui.sidebar ? std::min(ui.sidebarIndex,sidebarRows.size()-1) : ui.activeSidebarIndex();
     const size_t sidebarStart=active/9*9;
     for(size_t i=sidebarStart;i<std::min(sidebarStart+9,sidebarRows.size());++i) {
         const bool focus=i==active, genre=!sidebarRows[i].genre.empty();
-        const int y=268+int(i-sidebarStart)*57;
+        const int y=206+int(i-sidebarStart)*57;
         if(focus) {
             c.rounded(56,y-35,262,50,12,ui.sidebar ? Blue : Panel,210);
             leftAccentBar(c, 56, y - 35, 50, Accent, ui.sidebar ? 245 : 150);
         }
         c.text(sidebarRows[i].name,genre ? 94 : 78,y,genre ? 22 : 27,focus ? White : Muted,genre ? 197 : 220);
     }
-    scrollIndicator(c,sidebarRows.size(),sidebarStart,9,311,230,525);
+    scrollIndicator(c,sidebarRows.size(),sidebarStart,9,311,172,560);
     const bool onAvailableList = !ui.homeDashboard && ui.library == Library::Available && !ui.updatesOnly && !ui.serverFavoritesOnly;
     c.text(ui.homeDashboard ? tr(ui.settings.language, "Dashboard", "Dashboard") : ui.library == Library::Installed ? tr(ui.settings.language, "Installed games", "Installed games") : ui.updatesOnly ? tr(ui.settings.language, "Updates / DLC", "Updates / DLC") : ui.serverFavoritesOnly ? tr(ui.settings.language, "Server favorites", "Server favorites") : tr(ui.settings.language, "Available games", "Available games"), 368, 206, 32, White);
     if (onAvailableList) {
@@ -943,11 +978,10 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         cx = chip(cx, "Sort: " + sortName(ui.settings.sort) + (ui.settings.descending ? " v" : " ^"), ui.settings.sort != SortField::Name || ui.settings.descending);
         cx = chip(cx, ui.settings.notInstalledOnly ? "Not installed" : "All pkgs", ui.settings.notInstalledOnly);
         cx = chip(cx, layoutName(ui.settings.layout), ui.settings.layout != Layout::Tiles);
-        if (cx < 1460) (void)chip(cx, "Options: Filters", true);
+        if (cx < 1680) (void)chip(cx, "Options: Filters", true);
     } else {
-        c.text(ui.homeDashboard ? tr(ui.settings.language, "Featured & Top Genres", "Featured & Top Genres") : ui.filterDescription(), 750, 205, 20, Accent, 850);
+        c.text(ui.homeDashboard ? tr(ui.settings.language, "Featured & Top Genres", "Featured & Top Genres") : ui.filterDescription(), 750, 205, 20, Accent, 1080);
     }
-    c.text(ui.homeDashboard ? std::to_string(ui.available.size()) + " pkgs" : std::to_string(ui.shownGames()) + (ui.shownGames() == 1 ? " title" : " titles"), 1640, 204, 23, Muted, 220);
     if (ui.bulkMode) c.text("SELECTING: " + std::to_string(ui.markedTitles.size()) + " games", 75, 665, 21, Accent, 250);
 
     if (ui.homeDashboard) {
@@ -1060,46 +1094,63 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         const auto& rows = ui.tileRows();
         size_t rowIndex = ui.tileRowIndex();
         size_t begin = rowIndex / 2 * 2;
+        constexpr int cardW = 355, cardH = 324, cardGapX = 24, cardGapY = 20, artH = 192;
         for (size_t r = begin; r < std::min(begin + 2, rows.size()); ++r) {
-            int y = 250 + (r - begin) * 348;
-            if (!rows[r].group.empty()) c.text(rows[r].group, 370, y - 14, 20, Accent, 1200);
+            int y = 236 + int(r - begin) * (cardH + cardGapY);
+            if (!rows[r].group.empty()) c.text(rows[r].group, 370, y - 10, 19, Accent, 1200);
             for (size_t col = 0; col < rows[r].items.size(); ++col) {
                 size_t position = rows[r].items[col];
                 const auto& entry = ui.entries()[ui.visible[position].index];
-                int x = 366 + col * 376;
+                int x = 366 + int(col) * (cardW + cardGapX);
                 bool focus = position == ui.position() && !ui.sidebar;
-                c.rounded(x, y, 330, 319, 14, focus ? 0x153658 : Panel, focus ? 245 : 196);
-                if (focus) leftAccentBar(c, x, y, 319, Accent);
-                auto image = artwork.request(entry, focus);
-                c.imageRounded(*(image ? image : placeholder), x + 55, y + 12, 220, 204, 10);
+                const uint32_t cardBg = focus ? 0x16385a : 0x0c1e31;
+                // Modern elevated card with full-bleed rounded cover artwork
+                c.rounded(x, y, cardW, cardH, 16, cardBg, focus ? 248 : 216);
+                auto image = artwork.request(coverArtwork(entry), focus, true);
+                if (!image) image = artwork.request(entry, focus);
+                c.imageRounded(*(image ? image : placeholder), x + 6, y + 6, cardW - 12, artH, 12, 255, true);
+                // Clean lower panel seam + soft bottom scrim over artwork
+                c.rounded(x + 6, y + artH - 36, cardW - 12, 42, 0, 0x06111e, 150);
+                c.rounded(x, y + artH + 2, cardW, cardH - artH - 2, 14, cardBg, 255);
+                c.rectangle(x, y + artH + 2, cardW, 14, cardBg, 255);
+                if (focus) leftAccentBar(c, x, y + 14, cardH - 28, Accent);
+
                 if (!state(entry).empty()) {
-                    c.rounded(x + 13, y + 16, ui.updatesOnly ? 304 : 148, 28, 6, 0x08283c, 235);
-                    c.text(ui.updatesOnly ? packageKindName(entry) + " / v" + entry.version : state(entry), x + 22, y + 36, 15, Accent, ui.updatesOnly ? 286 : 132);
+                    const std::string stTxt = ui.updatesOnly ? packageKindName(entry) + " / v" + entry.version : state(entry);
+                    const int sw = std::min(cardW - 28, c.textWidth(stTxt, 14) + 22);
+                    const bool isInst = state(entry) == "Installed";
+                    c.rounded(x + 14, y + 14, sw, 26, 13, isInst ? 0x0d3a2d : 0x09243d, 232);
+                    c.text(stTxt, x + 25, y + 32, 14, isInst ? 0x6ee7b7 : Accent, sw - 16);
                 }
                 const std::string yr = tagYear(entry), ad = tagAdded(entry);
                 if (!yr.empty() || !ad.empty()) {
-                    int tx = x + 13;
+                    int tx = x + 14;
                     if (!yr.empty()) {
-                        c.rounded(tx, y + 186, 56, 22, 6, 0x0a2447, 230);
-                        c.text(yr, tx + 9, y + 202, 13, White, 44);
-                        tx += 62;
+                        c.rounded(tx, y + artH - 28, 54, 22, 6, 0x0a2447, 232);
+                        c.text(yr, tx + 9, y + artH - 12, 13, White, 42);
+                        tx += 60;
                     }
                     if (!ad.empty()) {
-                        c.rounded(tx, y + 186, 94, 22, 6, 0x103828, 230);
-                        c.text(ad, tx + 8, y + 202, 13, White, 80);
+                        c.rounded(tx, y + artH - 28, 92, 22, 6, 0x0f3829, 232);
+                        c.text(ad, tx + 8, y + artH - 12, 13, 0xa7f3d0, 78);
                     }
                 }
-                c.scrollingText(entry.name,x+17,y+245,24,White,297,textTime,focus&&ui.settings.animations);
-                c.scrollingText(displayCategories(entry).empty() ? "Uncategorized" : joinedNames(displayCategories(entry)),x+17,y+270,17,Accent,297,textTime,focus&&ui.settings.animations);
-                c.text(shortSize(ui.library == Library::Installed ? entry.installedSize : entry.size), x + 17, y + 299, 21, Muted, 288);
-                stars(c, unsigned(std::round(displayRating(entry))), x + 190, y + 282, 18);
-                if(!entry.rating&&entry.igdb.userRatingKnown)c.text("IGDB",x+149,y+299,12,Muted,39);
+                c.boldText(entry.name, x + 16, y + artH + 34, 22, White, cardW - 32);
+                const std::string catTxt = displayCategories(entry).empty() ? "Uncategorized" : joinedNames(displayCategories(entry));
+                c.scrollingText(catTxt, x + 16, y + artH + 60, 16, Accent, cardW - 32, textTime, focus && ui.settings.animations);
+                // Bottom divider & clean Size / Rating footer row
+                c.rectangle(x + 16, y + artH + 78, cardW - 32, 1, 0x638aad, 45);
+                c.text(shortSize(ui.library == Library::Installed ? entry.installedSize : entry.size), x + 16, y + artH + 111, 19, focus ? White : Muted, 160);
+                stars(c, unsigned(std::round(displayRating(entry))), x + cardW - 126, y + artH + 94, 17);
+                if (!entry.rating && entry.igdb.userRatingKnown)
+                    c.text("IGDB", x + cardW - 172, y + artH + 110, 12, Muted, 42);
                 if (ui.bulkMode && ui.markedTitles.count(entry.titleId)) {
-                    c.rounded(x + 220, y + 16, 95, 30, 5, Blue); c.text("Selected", x + 228, y + 38, 17, White, 82);
+                    c.rounded(x + cardW - 102, y + 14, 88, 26, 13, Blue, 240);
+                    c.text("Selected", x + cardW - 92, y + 32, 14, White, 72);
                 }
             }
         }
-        c.text("Page " + std::to_string(begin / 2 + 1) + " / " + std::to_string((rows.size() + 1) / 2), 1670, 949, 18, Muted, 180);
+        c.text("Page " + std::to_string(begin / 2 + 1) + " / " + std::to_string((rows.size() + 1) / 2), 1670, 948, 18, Muted, 180);
     } else {
         // A compact list leaves a large selected-game preview on the right.
         size_t begin = ui.position() / 8 * 8;
@@ -1155,7 +1206,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
     hints(c, 70, 1045, {{Button::Cross, ui.bulkMode ? "Mark game" : "Open"},
         {Button::Square, ui.sidebar ? "Jump to letter" : "Details"}, {Button::Triangle, "Actions"},
         {Button::Options, onAvailableList ? "Filters" : "Actions"},
-        {Button::Circle, ui.bulkMode ? "End selection" : "Back (L1+O Exit)"}, {Button::L1, "Library"}, {Button::L2, "Page"}}, 22);
+        {Button::Circle, ui.bulkMode ? "End selection" : "Back (L1+O Exit)"}, {Button::L1, "Navigate"}, {Button::L2, "Page"}}, 22);
 
     if (ui.filterDrawer && ui.screen == Screen::Dashboard) {
         c.rectangle(0, 0, 1360, 1080, 0x020a14, 155);
