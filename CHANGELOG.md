@@ -1,5 +1,18 @@
 # Changelog
 
+## r50.76
+
+- **Screen-Adaptive Mystic Sanctuary Background (`src/canvas.hpp`, `src/canvas.cpp`, `src/render.cpp`)**:
+  - Replaced the generic high-tech circuit pattern with layout-specific carved steel-slate engravings (`BgLayout::Generic`, `Dashboard`, `Grid`, `Settings`, `GamePage`) that mirror the interior diamond emblem of the Playarr logo by **accompanying the actual UI geometry**:
+    - **Header**: straight dual horizontal rails with inlaid antique Dacian gold chevron ticks and a curved cradle around the top-right status cluster.
+    - **Sidebar**: narrow vertical sanctuary rails with curved button brackets and flickering diamond/round jewel dots aligned to each menu button, plus a subtle segmented ring seal below the list.
+    - **Dashboard**: curved corner brackets around the `Featured` banner and 4 `Top Genres` cards, vertical gap channels, clean horizontal rail break around `"TOP GENRES"`, and pulses flowing beneath the translucent boxes.
+    - **Installed / Available Grid**: horizontal channels flowing underneath rows and through the exact card gaps, vertical column gap rails with curved cross-intersection brackets, and outer frame brackets.
+    - **Settings**: full-width header/tab gap dividers, tall left/right bracket spines, and row-aligned horizontal grooves flowing beneath every setting card (removed redundant second `background()` call).
+    - **GamePage**: curved sanctuary medallion arcs cradling the cover poster box, exact gap spines between Cover / `SYNOPSIS` / `SELECTED PACKAGE`, and horizontal rails passing under the translucent panels.
+  - Added deterministic **organic random flicker** to glowing cyan/gold segments, brackets, and junction jewels, plus smooth looping light-blue and subtle Dacian gold pulses underneath translucent UI surfaces.
+  - Updated the `Background Animation` description to match.
+
 ## r50.75
 
 - **Etched Steel Circuit Background (`src/canvas.cpp`)**:

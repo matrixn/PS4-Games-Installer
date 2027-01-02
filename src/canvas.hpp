@@ -8,6 +8,14 @@
 #endif
 
 namespace psgi {
+enum class BgLayout {
+    Generic,
+    Dashboard,
+    Grid,
+    Settings,
+    GamePage
+};
+
 class Canvas {
     struct Glyph { int width, height, left, top, advance; std::vector<uint8_t> alpha; };
     std::string fontBytes;
@@ -36,7 +44,7 @@ public:
     void centered(const std::string& value, int baseline, int size, uint32_t color);
     void image(const Image& image, int x, int y, int w, int h, uint8_t alpha = 255, bool cover = false);
     void imageRounded(const Image& image, int x, int y, int w, int h, int radius, uint8_t alpha = 255, bool cover = false);
-    void background(double time, bool animate);
+    void background(double time, bool animate, BgLayout layout = BgLayout::Generic);
     void writePpm(const std::string& path) const;
 };
 }

@@ -245,8 +245,16 @@ void Renderer::drawQueueBar(Canvas& c, const Ui& ui) {
 }
 void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
     struct Overlay { Renderer* renderer; Canvas& canvas; const Ui& ui; double time; ~Overlay() { renderer->drawQueueBar(canvas, ui); renderer->drawNotification(canvas, ui, time); } } overlay{this, c, ui, time};
-    if (ui.screen != Screen::GamePage)
-        c.background(time, ui.screen == Screen::Settings ? ui.draft.animations : ui.settings.animations);
+    if (ui.screen == Screen::Settings)
+        c.background(time, ui.draft.animations, BgLayout::Settings);
+    else if (ui.screen == Screen::GamePage)
+        c.background(time, ui.settings.animations, BgLayout::GamePage);
+    else if (ui.screen == Screen::Splash)
+        c.background(time, ui.settings.animations, BgLayout::Generic);
+    else if (ui.homeDashboard)
+        c.background(time, ui.settings.animations, BgLayout::Dashboard);
+    else
+        c.background(time, ui.settings.animations, BgLayout::Grid);
     const Entry* selected = ui.current();
     const auto focus=selected ? selected->titleId+"|"+selected->url : "";
     if(focus!=textFocus){textFocus=focus;textFocusChanged=time;}
@@ -259,7 +267,6 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         return;
     }
     if (ui.screen == Screen::Settings) {
-        c.background(time, ui.draft.animations);
 
         auto drawToggle = [&](int x, int y, bool on, bool focused) {
             constexpr int tw = 74, th = 36;
@@ -328,7 +335,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     actionLabel = "Manage  >"; break;
                 case 7:
                     title = "Background Animation";
-                    desc = "Enable animated steel circuit grooves and electric pulses across screens.";
+                    desc = "Enable animated screen-adaptive sanctuary grooves, neon pulses, and soft random flicker.";
                     isToggle = true; toggleOn = ui.draft.animations; break;
                 case 8:
                     title = "Refresh on Startup";
@@ -499,8 +506,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         const bool focusStyle = style == GamePageStyle::Focus;
         const bool dashboard = style == GamePageStyle::Dashboard;
 
-        // Always render the crisp etched-steel animated background with NO heavy fog!
-        c.background(time, ui.settings.animations);
+        // Background is already rendered with BgLayout::GamePage at top of draw().
         if (glass) {
             if (currentBackground) c.image(*currentBackground, 0, 0, 1920, 1080, 62, true);
             for (int i=0; i<3; ++i) c.rounded(360-i*50, -210-i*25, 1180+i*100, 420+i*50, 210, Accent, 8);

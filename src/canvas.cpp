@@ -276,11 +276,11 @@ void Canvas::imageRounded(const Image& source, int x, int y, int w, int h, int r
         }
     }
 }
-void Canvas::background(double time, bool animate) {
-    // Brighter, crisp steel-slate base matching the interior of the Playarr diamond emblem
-    // (#102033 edges -> #1d3550 lit center, zero dark fog overlay).
-    const float fcx = Width * 0.50f, fcy = Height * 0.46f;
-    const float invRx = 1.0f / (Width * 0.62f), invRy = 1.0f / (Height * 0.68f);
+void Canvas::background(double time, bool animate, BgLayout layout) {
+    // Crisp, slightly brighter steel-slate base matching the interior of the Playarr diamond emblem
+    // (#0e1d30 edges -> #203956 lit center, ZERO dark fog overlay).
+    const float fcx = Width * 0.50f, fcy = Height * 0.44f;
+    const float invRx = 1.0f / (Width * 0.64f), invRy = 1.0f / (Height * 0.70f);
     for (int y = 0; y < Height; ++y) {
         const float dy = (float(y) - fcy) * invRy;
         const float dy2 = dy * dy;
@@ -289,48 +289,190 @@ void Canvas::background(double time, bool animate) {
             const float dx = (float(x) - fcx) * invRx;
             const float d2 = std::min(1.0f, dx * dx + dy2);
             const float lit = 1.0f - d2;
-            const uint32_t r = uint32_t(14 + lit * 16.0f);
-            const uint32_t g = uint32_t(28 + lit * 26.0f);
-            const uint32_t b = uint32_t(46 + lit * 34.0f);
+            const uint32_t r = uint32_t(14 + lit * 18.0f);
+            const uint32_t g = uint32_t(29 + lit * 28.0f);
+            const uint32_t b = uint32_t(48 + lit * 38.0f);
             row[x] = 0xff000000u | (r << 16) | (g << 8) | b;
         }
     }
     if (!animate) time = 0.0;
 
-    auto putAdd = [&](int px, int py, uint32_t color, unsigned alpha) {
+    constexpr uint32_t GROOVE = 0x050b12u;
+    constexpr uint32_t SHADOW = 0x0a1420u;
+    constexpr uint32_t STEEL  = 0x3b6791u;
+    constexpr uint32_t CYAN   = 0x38bdf8u;
+    constexpr uint32_t ICE    = 0xe0f2feu;
+    constexpr uint32_t SKY    = 0x7dd3fcu;
+    constexpr uint32_t GOLD   = 0xd4a857u;
+    constexpr uint32_t GOLDHI = 0xfef0c7u;
+    constexpr double   PI     = 3.14159265358979323846;
+
+    auto put = [&](int px, int py, uint32_t color, unsigned alpha) {
         if (px < 0 || px >= Width || py < 0 || py >= Height || alpha == 0) return;
         auto& dst = pixels[size_t(py) * Width + px];
         dst = blend(dst, color, alpha);
     };
 
-    // Etched 3D dark steel groove + bevel highlight (like the engraved circuits inside the logo diamond).
-    auto drawGroove = [&](int x0, int y0, int x1, int y1, int thickness = 3) {
+    // Deterministic pseudo-random organic flicker (smooth sanctuary shimmer + rare brief dips/surges).
+    auto hash01 = [](uint32_t s) -> float {
+        s ^= s >> 16; s *= 0x7feb352du; s ^= s >> 15; s *= 0x846ca68bu; s ^= s >> 16;
+        return float(s & 0x00ffffffu) / float(0x01000000u);
+    };
+    auto flicker = [&](uint32_t id, double speed = 1.0) -> float {
+        if (!animate) return 0.58f;
+        const float p1 = hash01(id * 37u + 11u) * 6.28318f;
+        const float p2 = hash01(id * 71u + 29u) * 6.28318f;
+        const double t = time * speed;
+        // Slow organic breathing carrier
+        const double breath = 0.55 + 0.45 * std::sin(t * 1.15 + p1) * std::cos(t * 0.43 + p2);
+        // Discrete soft random flicker stepped at ~7 Hz with smooth crossfade
+        const double cellPos = t * (4.8 + hash01(id * 19u + 7u) * 3.8) + p1;
+        const uint32_t cell = uint32_t(std::max(0.0, std::floor(cellPos)));
+        const float frac = float(cellPos - double(cell));
+        const float sm = frac * frac * (3.0f - 2.0f * frac);
+        const float r0 = hash01(id * 131u + cell * 17u);
+        const float r1 = hash01(id * 131u + (cell + 1u) * 17u);
+        const float rnd = r0 + (r1 - r0) * sm;
+        // Rare subtle mystic dip or bright spark
+        float spark = 0.85f;
+        if (rnd < 0.16f) spark = 0.25f + (rnd / 0.16f) * 0.45f;
+        else if (rnd > 0.88f) spark = 1.0f + ((rnd - 0.88f) / 0.12f) * 0.30f;
+        return std::clamp(float(breath * spark), 0.12f, 1.0f);
+    };
+
+    // Engraved 3D dark steel straight groove + subtle metallic bevel.
+    auto grooveLine = [&](int x0, int y0, int x1, int y1, int th = 2) {
         const int steps = std::max(std::abs(x1 - x0), std::abs(y1 - y0));
         if (steps <= 0) return;
-        const bool mostlyHoriz = std::abs(x1 - x0) >= std::abs(y1 - y0);
+        const bool h = std::abs(x1 - x0) >= std::abs(y1 - y0);
         for (int i = 0; i <= steps; ++i) {
             const int x = x0 + (x1 - x0) * i / steps;
             const int y = y0 + (y1 - y0) * i / steps;
-            // Inner deep black groove
-            for (int t = 0; t < thickness; ++t) {
-                if (mostlyHoriz) putAdd(x, y + t, 0x050b12u, 225);
-                else putAdd(x + t, y, 0x050b12u, 225);
+            for (int t = 0; t < th; ++t) {
+                if (h) put(x, y + t, GROOVE, 220);
+                else   put(x + t, y, GROOVE, 220);
             }
-            // Subtle bevel shadow above/left + crisp lit steel edge below/right
-            if (mostlyHoriz) {
-                putAdd(x, y - 1, 0x09131fu, 120);
-                putAdd(x, y + thickness, 0x355c82u, 115);
+            if (h) {
+                put(x, y - 1, SHADOW, 125);
+                put(x, y + th, STEEL, 118);
             } else {
-                putAdd(x - 1, y, 0x09131fu, 120);
-                putAdd(x + thickness, y, 0x355c82u, 115);
+                put(x - 1, y, SHADOW, 125);
+                put(x + th, y, STEEL, 118);
             }
         }
     };
 
-    // Draw a glowing neon-blue pulse traveling smoothly along a polyline of groove segments.
+    // Engraved 3D curved arc / sanctuary bracket (echoing the curved arcs inside the logo diamond).
+    auto grooveArc = [&](float cx, float cy, float r, float a0Deg, float a1Deg, int th = 2) {
+        const float spanRad = std::fabs(a1Deg - a0Deg) * float(PI / 180.0);
+        const int steps = std::max(12, int(r * spanRad * 1.15f));
+        for (int i = 0; i <= steps; ++i) {
+            const float a = (a0Deg + (a1Deg - a0Deg) * (float(i) / float(steps))) * float(PI / 180.0);
+            const float ca = std::cos(a), sa = std::sin(a);
+            for (int t = 0; t < th; ++t) {
+                const float rr = r + float(t);
+                put(int(cx + ca * rr), int(cy + sa * rr), GROOVE, 215);
+            }
+            put(int(cx + ca * (r - 1.2f)), int(cy + sa * (r - 1.2f)), SHADOW, 110);
+            put(int(cx + ca * (r + float(th) + 0.6f)), int(cy + sa * (r + float(th) + 0.6f)), STEEL, 115);
+        }
+    };
+
+    // Flickering glowing segment inlaid into a groove (with soft tapered ends).
+    auto glowLine = [&](int x0, int y0, int x1, int y1, uint32_t id, uint32_t col, unsigned maxA, double speed = 1.0) {
+        const float f = flicker(id, speed);
+        const unsigned baseA = unsigned(f * float(maxA));
+        if (baseA < 6) return;
+        const int steps = std::max(std::abs(x1 - x0), std::abs(y1 - y0));
+        if (steps <= 0) return;
+        const bool h = std::abs(x1 - x0) >= std::abs(y1 - y0);
+        for (int i = 0; i <= steps; ++i) {
+            const float env = float(std::sin(PI * double(i) / double(steps)));
+            const unsigned a = unsigned(float(baseA) * std::pow(env, 0.65f));
+            if (a < 4) continue;
+            const int x = x0 + (x1 - x0) * i / steps;
+            const int y = y0 + (y1 - y0) * i / steps;
+            if (h) {
+                put(x, y,     col, a);
+                put(x, y + 1, col, a);
+                put(x, y - 1, col, a / 2);
+                put(x, y + 2, col, a / 2);
+                put(x, y - 2, col, a / 4);
+                put(x, y + 3, col, a / 4);
+            } else {
+                put(x, y,     col, a);
+                put(x + 1, y, col, a);
+                put(x - 1, y, col, a / 2);
+                put(x + 2, y, col, a / 2);
+                put(x - 2, y, col, a / 4);
+                put(x + 3, y, col, a / 4);
+            }
+        }
+    };
+
+    // Flickering glowing curved arc bracket (matching the logo's curved neon accents).
+    auto glowArc = [&](float cx, float cy, float r, float a0Deg, float a1Deg, uint32_t id, uint32_t col, unsigned maxA, double speed = 1.0) {
+        const float f = flicker(id, speed);
+        const unsigned baseA = unsigned(f * float(maxA));
+        if (baseA < 6) return;
+        const float spanRad = std::fabs(a1Deg - a0Deg) * float(PI / 180.0);
+        const int steps = std::max(14, int(r * spanRad * 1.15f));
+        for (int i = 0; i <= steps; ++i) {
+            const float u = float(i) / float(steps);
+            const float env = float(std::sin(PI * u));
+            const unsigned a = unsigned(float(baseA) * std::pow(env, 0.7f));
+            if (a < 4) continue;
+            const float ang = (a0Deg + (a1Deg - a0Deg) * u) * float(PI / 180.0);
+            const float ca = std::cos(ang), sa = std::sin(ang);
+            put(int(cx + ca * r),          int(cy + sa * r),          col, a);
+            put(int(cx + ca * (r + 1.0f)), int(cy + sa * (r + 1.0f)), col, a);
+            put(int(cx + ca * (r - 1.2f)), int(cy + sa * (r - 1.2f)), col, a / 2);
+            put(int(cx + ca * (r + 2.2f)), int(cy + sa * (r + 2.2f)), col, a / 2);
+        }
+    };
+
+    // Engraved socket + flickering neon/gold diamond or round jewel at key intersections.
+    auto node = [&](int nx, int ny, int r, uint32_t id, uint32_t col, bool diamond = false, double speed = 1.0) {
+        const float lit = flicker(id, speed);
+        const unsigned coreA = unsigned(45 + lit * 205);
+        for (int dy = -r - 6; dy <= r + 6; ++dy) {
+            for (int dx = -r - 6; dx <= r + 6; ++dx) {
+                const float d = diamond
+                    ? float(std::abs(dx) + std::abs(dy))
+                    : std::sqrt(float(dx * dx + dy * dy));
+                if (d < float(r) - 0.5f) {
+                    put(nx + dx, ny + dy, lit > 0.78f ? (col == GOLD ? GOLDHI : ICE) : col, coreA);
+                } else if (d <= float(r) + 1.4f) {
+                    put(nx + dx, ny + dy, GROOVE, 225);
+                } else if (d <= float(r) + 2.4f) {
+                    put(nx + dx, ny + dy, STEEL, 100);
+                } else if (d < float(r) + 6.0f && lit > 0.14f) {
+                    const float g = 1.0f - (d - (float(r) + 2.0f)) / 4.2f;
+                    if (g > 0.0f) put(nx + dx, ny + dy, col, unsigned(g * g * lit * 110.0f));
+                }
+            }
+        }
+    };
+
+    // Subtle Dacian gold diamond/wolf-tooth inlay along straight borders.
+    auto dacianTicks = [&](int x0, int x1, int y, int step, uint32_t idStart) {
+        for (int x = x0, idx = 0; x <= x1; x += step, ++idx) {
+            const float f = flicker(idStart + uint32_t(idx), 0.75);
+            const unsigned ga = unsigned(75 + f * 125);
+            // Tiny carved chevron arrow pointing down into the seam
+            for (int k = 0; k <= 4; ++k) {
+                put(x - k, y - k, GOLD, ga);
+                put(x + k, y - k, GOLD, ga);
+            }
+            put(x, y + 1, GROOVE, 180);
+        }
+    };
+
+    // Flowing neon/gold pulse traveling smoothly under panels along straight/curved polylines.
     struct Pt { int x, y; };
-    auto drawPulseAlong = [&](const Pt* pts, size_t n, double speed, double phase, double trailLen, uint32_t coreCol, uint32_t haloCol, unsigned peakAlpha) {
-        if (n < 2) return;
+    auto pulseAlong = [&](const Pt* pts, size_t n, double speed, double phase, double trailLen,
+                          uint32_t coreCol, uint32_t haloCol, unsigned peakA, uint32_t flickId) {
+        if (!animate || n < 2) return;
         double cum[12]{};
         double total = 0.0;
         for (size_t i = 1; i < n; ++i) {
@@ -338,9 +480,10 @@ void Canvas::background(double time, bool animate) {
             cum[i] = total;
         }
         if (total < 1.0) return;
-        const double loopLen = total + trailLen + 180.0;
+        const double loopLen = total + trailLen + 220.0;
         const double head = std::fmod(std::max(0.0, time) * speed + phase, loopLen);
         const double tail = head - trailLen;
+        const float modF = 0.68f + 0.32f * flicker(flickId, 1.35);
 
         for (size_t i = 1; i < n; ++i) {
             const double s0 = cum[i - 1], s1 = cum[i];
@@ -350,144 +493,319 @@ void Canvas::background(double time, bool animate) {
             const double segLen = s1 - s0;
             if (segLen < 0.5) continue;
             const int steps = int(segLen);
-            const bool mostlyHoriz = std::abs(x1 - x0) >= std::abs(y1 - y0);
+            const bool h = std::abs(x1 - x0) >= std::abs(y1 - y0);
             for (int k = 0; k <= steps; ++k) {
                 const double pos = s0 + double(k);
                 if (pos < tail || pos > head) continue;
-                const float f = float((pos - tail) / trailLen); // 0=tail, 1=bright head
-                // Smooth fade-out at tail & slight rolloff at tip so loops look silky
-                const float intensity = (f * f) * (1.0f - std::max(0.0f, (f - 0.90f) * 5.0f));
-                const unsigned aHalo = unsigned(std::clamp(intensity * peakAlpha * 0.55f, 0.0f, 255.0f));
-                const unsigned aCore = unsigned(std::clamp(intensity * peakAlpha, 0.0f, 255.0f));
+                const float f = float((pos - tail) / trailLen);
+                const float intensity = (f * f) * (1.0f - std::max(0.0f, (f - 0.88f) * 5.0f)) * modF;
+                const unsigned aH = unsigned(std::clamp(intensity * peakA * 0.52f, 0.0f, 255.0f));
+                const unsigned aC = unsigned(std::clamp(intensity * peakA, 0.0f, 255.0f));
                 const int px = x0 + (x1 - x0) * k / steps;
                 const int py = y0 + (y1 - y0) * k / steps;
-                if (mostlyHoriz) {
-                    putAdd(px, py - 2, haloCol, aHalo / 2);
-                    putAdd(px, py - 1, haloCol, aHalo);
-                    putAdd(px, py,     coreCol, aCore);
-                    putAdd(px, py + 1, coreCol, aCore);
-                    putAdd(px, py + 2, haloCol, aHalo);
-                    putAdd(px, py + 3, haloCol, aHalo / 2);
+                if (h) {
+                    put(px, py - 2, haloCol, aH / 2);
+                    put(px, py - 1, haloCol, aH);
+                    put(px, py,     coreCol, aC);
+                    put(px, py + 1, coreCol, aC);
+                    put(px, py + 2, haloCol, aH);
+                    put(px, py + 3, haloCol, aH / 2);
                 } else {
-                    putAdd(px - 2, py, haloCol, aHalo / 2);
-                    putAdd(px - 1, py, haloCol, aHalo);
-                    putAdd(px,     py, coreCol, aCore);
-                    putAdd(px + 1, py, coreCol, aCore);
-                    putAdd(px + 2, py, haloCol, aHalo);
-                    putAdd(px + 3, py, haloCol, aHalo / 2);
+                    put(px - 2, py, haloCol, aH / 2);
+                    put(px - 1, py, haloCol, aH);
+                    put(px,     py, coreCol, aC);
+                    put(px + 1, py, coreCol, aC);
+                    put(px + 2, py, haloCol, aH);
+                    put(px + 3, py, haloCol, aH / 2);
                 }
             }
         }
     };
 
-    // Etched tech nodes / sockets at key junctions (randomly igniting with soft neon blue glow).
-    auto drawNode = [&](int nx, int ny, int r, double freq, double phase, uint32_t col) {
-        // Dark engraved socket ring
-        for (int dy = -r - 2; dy <= r + 2; ++dy) {
-            for (int dx = -r - 2; dx <= r + 2; ++dx) {
-                const float d = std::sqrt(float(dx * dx + dy * dy));
-                if (d >= r - 0.5f && d <= r + 1.5f) putAdd(nx + dx, ny + dy, 0x050b12u, 220);
-                else if (d > r + 1.5f && d <= r + 2.5f) putAdd(nx + dx, ny + dy, 0x355c82u, 95);
-            }
-        }
-        // Organic pseudo-random flicker/ignition using compound incommensurate sine waves
-        const double wave = 0.5 + 0.5 * std::sin(time * freq + phase) * std::sin(time * (freq * 0.41) + phase * 1.73);
-        const float lit = animate ? float(std::pow(std::clamp((wave - 0.52) / 0.48, 0.0, 1.0), 1.6)) : 0.45f;
-        const unsigned coreA = unsigned(35 + lit * 210);
-        for (int dy = -r - 6; dy <= r + 6; ++dy) {
-            for (int dx = -r - 6; dx <= r + 6; ++dx) {
-                const float d = std::sqrt(float(dx * dx + dy * dy));
-                if (d < r - 0.5f) putAdd(nx + dx, ny + dy, col, coreA);
-                else if (lit > 0.08f && d < r + 6.0f) {
-                    const float g = 1.0f - (d - (r - 0.5f)) / 6.5f;
-                    putAdd(nx + dx, ny + dy, col, unsigned(g * g * lit * 115.0f));
-                }
-            }
-        }
+    // Sculpted curved bracket corners cradling a content box from outside/underneath.
+    auto cradleBox = [&](int x, int y, int w, int h, int rad, uint32_t idBase, bool goldCorners) {
+        const uint32_t cornerCol = goldCorners ? GOLD : CYAN;
+        const int ox = x - 8, oy = y - 8, ow = w + 16, oh = h + 16;
+        grooveArc(float(ox + rad),      float(oy + rad),      float(rad), 180.0f, 270.0f, 2);
+        grooveArc(float(ox + ow - rad), float(oy + rad),      float(rad), 270.0f, 360.0f, 2);
+        grooveArc(float(ox + rad),      float(oy + oh - rad), float(rad),  90.0f, 180.0f, 2);
+        grooveArc(float(ox + ow - rad), float(oy + oh - rad), float(rad),   0.0f,  90.0f, 2);
+        glowArc(float(ox + rad),      float(oy + rad),      float(rad), 185.0f, 265.0f, idBase + 1, cornerCol, 155, 0.9);
+        glowArc(float(ox + ow - rad), float(oy + rad),      float(rad), 275.0f, 355.0f, idBase + 2, CYAN,      145, 1.1);
+        glowArc(float(ox + rad),      float(oy + oh - rad), float(rad),  95.0f, 175.0f, idBase + 3, CYAN,      145, 1.0);
+        glowArc(float(ox + ow - rad), float(oy + oh - rad), float(rad),   5.0f,  85.0f, idBase + 4, cornerCol, 155, 0.85);
     };
 
-    // 1. Etched mechanical circuit paths mirroring the logo diamond's dark-grooves + glowing-cyan style.
-    static const Pt p1[] = {{0, 110}, {240, 110}, {320, 190}, {690, 190}, {790, 90}, {1220, 90}, {1310, 180}, {1920, 180}};
-    static const Pt p2[] = {{0, 290}, {180, 290}, {260, 370}, {260, 620}, {340, 700}, {640, 700}, {760, 820}, {1240, 820}, {1340, 720}, {1920, 720}};
-    static const Pt p3[] = {{1920, 310}, {1680, 310}, {1580, 410}, {1280, 410}, {1160, 290}, {880, 290}, {760, 410}, {460, 410}, {360, 510}, {0, 510}};
-    static const Pt p4[] = {{0, 860}, {290, 860}, {390, 760}, {600, 760}, {680, 680}, {960, 680}, {1080, 560}, {1520, 560}, {1620, 660}, {1920, 660}};
-    static const Pt p5[] = {{0, 990}, {480, 990}, {590, 880}, {1360, 880}, {1480, 1000}, {1920, 1000}};
-    static const Pt p6[] = {{420, 0}, {420, 130}, {520, 230}, {520, 470}, {410, 580}, {410, 1080}};
-    static const Pt p7[] = {{1490, 0}, {1490, 210}, {1390, 310}, {1390, 590}, {1500, 700}, {1500, 1080}};
-    static const Pt p8[] = {{960, 0}, {960, 160}, {1060, 260}, {1060, 490}, {940, 610}, {940, 890}, {1040, 990}, {1040, 1080}};
-    static const Pt p9[] = {{160, 0}, {160, 220}, {70, 310}, {70, 730}, {160, 820}, {160, 1080}};
-    static const Pt p10[] = {{1750, 0}, {1750, 240}, {1840, 330}, {1840, 790}, {1760, 870}, {1760, 1080}};
+    // Shared straight top-header sanctuary rail for Dashboard & Grid (accompanies header cleanly).
+    auto drawAppHeaderAndSidebar = [&]() {
+        // Straight engraved header rails aligned directly with the header seam (y=151)
+        grooveLine(0, 146, 1920, 146, 2);
+        grooveLine(0, 156, 1920, 156, 2);
+        grooveLine(0, 28, 1920, 28, 2);
+        // Header straight cradle around top-right status cluster (Linked / pkgs / HDD bar)
+        grooveLine(1498, 36, 1498, 134, 2);
+        grooveArc(1498, 36, 10, 180, 270, 2);
+        grooveArc(1498, 134, 10, 90, 180, 2);
+        grooveLine(1498, 26, 1876, 26, 2);
+        grooveLine(1498, 134, 1876, 134, 2);
+        dacianTicks(460, 1420, 146, 120, 200);
+        glowLine(180, 146, 560, 146, 11, CYAN, 165, 1.1);
+        glowLine(660, 156, 1240, 156, 12, SKY, 125, 0.85);
+        glowLine(1510, 26, 1850, 26, 13, GOLD, 130, 0.9);
+        node(1498, 82, 5, 14, GOLD, true, 0.95);
+        node(338, 151, 5, 15, CYAN, true, 1.2);
+        node(1868, 151, 4, 16, SKY, false, 1.1);
 
-    // Diagonal framing diamond accents (echoing the rotated square emblem in the logo)
-    static const Pt d1[] = {{620, 540}, {960, 200}, {1300, 540}, {960, 880}, {620, 540}};
-    static const Pt d2[] = {{730, 540}, {960, 310}, {1190, 540}, {960, 770}, {730, 540}};
+        // Straight flowing header pulses
+        static const Pt hdrTop[] = {{0, 146}, {1920, 146}};
+        static const Pt hdrBot[] = {{1920, 156}, {0, 156}};
+        pulseAlong(hdrTop, 2, 220.0, 120.0, 320.0, ICE, CYAN, 205, 31);
+        pulseAlong(hdrBot, 2, 190.0, 880.0, 260.0, GOLDHI, GOLD, 145, 32);
 
-    auto groovePath = [&](const Pt* pts, size_t n, int th = 3) {
-        for (size_t i = 1; i < n; ++i) drawGroove(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y, th);
-    };
-    groovePath(p1, 8); groovePath(p2, 10); groovePath(p3, 10); groovePath(p4, 10); groovePath(p5, 6);
-    groovePath(p6, 6, 2); groovePath(p7, 6, 2); groovePath(p8, 8, 2); groovePath(p9, 6, 2); groovePath(p10, 6, 2);
-    groovePath(d1, 5, 3); groovePath(d2, 5, 2);
-
-    // 2. Subtle ambient randomly-lit blue groove segments (static/breathing energy pockets)
-    auto glowSegment = [&](int x0, int y0, int x1, int y1, double freq, double phase, uint32_t col, unsigned maxA) {
-        const double w = 0.5 + 0.5 * std::sin(time * freq + phase) * std::cos(time * freq * 0.37 + phase * 1.3);
-        const float lit = animate ? float(std::pow(std::clamp((w - 0.38) / 0.62, 0.0, 1.0), 1.4)) : 0.45f;
-        const unsigned a = unsigned(lit * maxA);
-        if (a < 4) return;
-        const int steps = std::max(std::abs(x1 - x0), std::abs(y1 - y0));
-        const bool h = std::abs(x1 - x0) >= std::abs(y1 - y0);
-        for (int i = 0; i <= steps; ++i) {
-            const float env = float(std::sin(3.14159265 * double(i) / std::max(1, steps)));
-            const unsigned pa = unsigned(a * env);
-            const int px = x0 + (x1 - x0) * i / std::max(1, steps);
-            const int py = y0 + (y1 - y0) * i / std::max(1, steps);
-            putAdd(px, py, col, pa);
-            if (h) { putAdd(px, py + 1, col, pa); putAdd(px, py - 1, col, pa / 2); putAdd(px, py + 2, col, pa / 2); }
-            else   { putAdd(px + 1, py, col, pa); putAdd(px - 1, py, col, pa / 2); putAdd(px + 2, py, col, pa / 2); }
+        // Narrow tall sidebar sanctuary rails accompanying the menu buttons (x=56..318)
+        grooveLine(36, 156, 36, 938, 2);
+        grooveLine(338, 156, 338, 938, 2);
+        grooveLine(36, 938, 338, 938, 2);
+        static const int btnY[] = {196, 253, 310, 367, 424};
+        for (int i = 0; i < 5; ++i) {
+            const int by = btnY[i];
+            // Delicate left/right button cradles flanking each sidebar button
+            grooveArc(54, float(by), 18, 122, 238, 2);
+            grooveArc(320, float(by), 18, -58, 58, 2);
+            grooveLine(36, by, 52, by, 2);
+            grooveLine(322, by, 338, by, 2);
+            glowArc(54, float(by), 18, 128, 232, 40 + uint32_t(i), i == 0 ? GOLD : CYAN, 150, 1.0);
+            node(36, by, 4, 50 + uint32_t(i), i == 0 ? GOLD : SKY, true, 1.15);
+            node(338, by, 3, 60 + uint32_t(i), CYAN, false, 1.25);
         }
-    };
-    glowSegment(320, 190, 690, 190, 1.15, 0.2, 0x38bdf8u, 150);
-    glowSegment(1280, 410, 1580, 410, 0.92, 1.9, 0x7dd3fcu, 145);
-    glowSegment(760, 820, 1240, 820, 1.33, 3.1, 0x38bdf8u, 155);
-    glowSegment(1080, 560, 1520, 560, 0.81, 4.4, 0xd4a857u, 115); // subtle Dacian gold spark
-    glowSegment(460, 410, 760, 410, 1.24, 2.5, 0x7dd3fcu, 130);
-    glowSegment(1310, 180, 1780, 180, 1.07, 5.2, 0x38bdf8u, 140);
-    glowSegment(160, 510, 360, 510, 1.48, 0.9, 0x38bdf8u, 135);
-    glowSegment(620, 540, 960, 200, 0.76, 1.4, 0x7dd3fcu, 115);
-    glowSegment(1300, 540, 960, 880, 0.84, 3.8, 0xd4a857u, 95);
+        // Subtle lower decorative sanctuary seal in the empty bottom zone of the sidebar
+        grooveArc(187, 742, 68, 25, 155, 2);
+        grooveArc(187, 742, 68, 205, 335, 2);
+        grooveArc(187, 742, 52, 45, 135, 2);
+        grooveArc(187, 742, 52, 225, 315, 2);
+        glowArc(187, 742, 68, 35, 145, 71, CYAN, 125, 0.8);
+        glowArc(187, 742, 68, 215, 325, 72, GOLD, 105, 0.7);
+        node(187, 742, 4, 73, GOLD, true, 0.85);
 
-    // 3. Looping neon light-blue pulses traveling along the dark etched grooves!
-    if (animate) {
-        drawPulseAlong(p1, 8,  210.0, 0.0,   320.0, 0xe0f2feu, 0x38bdf8u, 225);
-        drawPulseAlong(p2, 10, 185.0, 620.0, 340.0, 0xbae6fdu, 0x0ea5e9u, 215);
-        drawPulseAlong(p3, 10, 225.0, 310.0, 300.0, 0xe0f2feu, 0x38bdf8u, 220);
-        drawPulseAlong(p4, 10, 195.0, 980.0, 360.0, 0xbae6fdu, 0x38bdf8u, 210);
-        drawPulseAlong(p5, 6,  240.0, 150.0, 280.0, 0xfef0c7u, 0xd4a857u, 165); // occasional warm gold pulse
-        drawPulseAlong(p6, 6,  160.0, 240.0, 220.0, 0xe0f2feu, 0x38bdf8u, 195);
-        drawPulseAlong(p7, 6,  175.0, 540.0, 240.0, 0xbae6fdu, 0x38bdf8u, 200);
-        drawPulseAlong(p8, 8,  150.0, 400.0, 230.0, 0xe0f2feu, 0x38bdf8u, 185);
-        drawPulseAlong(p9, 6,  140.0, 700.0, 210.0, 0x7dd3fcu, 0x0ea5e9u, 175);
-        drawPulseAlong(p10, 6, 165.0, 120.0, 210.0, 0x7dd3fcu, 0x0ea5e9u, 175);
-        drawPulseAlong(d1, 5,  135.0, 0.0,   260.0, 0xe0f2feu, 0x38bdf8u, 200);
-        drawPulseAlong(d2, 5,  115.0, 450.0, 200.0, 0xfef0c7u, 0xd4a857u, 155);
+        static const Pt sbL[] = {{36, 156}, {36, 938}};
+        static const Pt sbR[] = {{338, 938}, {338, 156}};
+        pulseAlong(sbL, 2, 145.0, 40.0, 180.0, ICE, CYAN, 185, 33);
+        pulseAlong(sbR, 2, 165.0, 390.0, 190.0, SKY, CYAN, 170, 34);
+    };
+
+    if (layout == BgLayout::Dashboard) {
+        drawAppHeaderAndSidebar();
+
+        // Featured banner cradle (366, 228, 1492, 298) + horizontal pulse flowing UNDERNEATH it
+        cradleBox(366, 228, 1492, 298, 26, 100, true);
+        grooveLine(338, 377, 1920, 377, 2);
+        grooveLine(338, 296, 1920, 296, 2);
+        grooveLine(338, 458, 1920, 458, 2);
+        static const Pt bMid[] = {{338, 377}, {1920, 377}};
+        static const Pt bTop[] = {{1920, 296}, {338, 296}};
+        pulseAlong(bMid, 2, 210.0, 0.0, 300.0, ICE, CYAN, 200, 111);
+        pulseAlong(bTop, 2, 170.0, 460.0, 240.0, GOLDHI, GOLD, 145, 112);
+
+        // Connector rail in the gap between Featured banner and 4 Top Genres cards (y=550),
+        // cleanly parting around the "TOP GENRES" label (x=358..496).
+        grooveLine(338, 550, 356, 550, 2);
+        grooveLine(498, 550, 1920, 550, 2);
+        dacianTicks(580, 1780, 550, 150, 140);
+        static const Pt midGap[] = {{498, 550}, {1920, 550}};
+        pulseAlong(midGap, 2, 195.0, 310.0, 280.0, ICE, CYAN, 195, 113);
+
+        // 4 Top Genres cards: exact vertical channels in gaps + horizontal flow underneath
+        static const int gGapX[] = {734, 1111, 1488};
+        for (int i = 0; i < 3; ++i) {
+            const int gx = gGapX[i];
+            grooveLine(gx, 550, gx, 944, 2);
+            node(gx, 550, 5, 160 + uint32_t(i), i == 1 ? GOLD : CYAN, true, 1.0);
+            node(gx, 751, 4, 170 + uint32_t(i), SKY, false, 1.15);
+            node(gx, 944, 4, 180 + uint32_t(i), GOLD, true, 0.9);
+            const Pt vp[2] = {{gx, 550}, {gx, 944}};
+            pulseAlong(vp, 2, 115.0 + i * 18.0, i * 140.0, 130.0, ICE, CYAN, 175, 190 + uint32_t(i));
+        }
+        grooveLine(338, 751, 1920, 751, 2);
+        static const Pt gHoriz[] = {{1920, 751}, {338, 751}};
+        pulseAlong(gHoriz, 2, 180.0, 710.0, 280.0, SKY, CYAN, 170, 195);
+        for (int ci = 0; ci < 4; ++ci)
+            cradleBox(366 + ci * 377, 576, 360, 350, 20, 220 + uint32_t(ci * 10), ci == 0 || ci == 3);
+
+        // Footer straight guide rail
+        grooveLine(0, 944, 1920, 944, 2);
+        glowLine(360, 944, 1520, 944, 290, GOLD, 95, 0.75);
+        return;
     }
 
-    // 4. Junction nodes that randomly ignite with electric blue (and subtle gold corners on diamond)
-    drawNode(320, 190, 5, 1.5, 0.3, 0x38bdf8u);
-    drawNode(690, 190, 5, 1.2, 2.1, 0x7dd3fcu);
-    drawNode(1310, 180, 5, 1.7, 4.0, 0x38bdf8u);
-    drawNode(260, 370, 4, 1.3, 1.1, 0x7dd3fcu);
-    drawNode(340, 700, 5, 1.9, 3.3, 0x38bdf8u);
-    drawNode(760, 820, 5, 1.1, 5.2, 0x38bdf8u);
-    drawNode(1240, 820, 5, 1.6, 0.7, 0x7dd3fcu);
-    drawNode(1280, 410, 5, 1.4, 2.8, 0x38bdf8u);
-    drawNode(1580, 410, 4, 1.8, 4.5, 0x7dd3fcu);
-    drawNode(1080, 560, 5, 1.25, 1.8, 0xd4a857u);
-    drawNode(960, 200, 6, 1.05, 0.0, 0xd4a857u);
-    drawNode(960, 880, 6, 1.15, 2.6, 0xd4a857u);
-    drawNode(620, 540, 5, 1.35, 1.2, 0x38bdf8u);
-    drawNode(1300, 540, 5, 1.35, 3.9, 0x38bdf8u);
+    if (layout == BgLayout::Grid) {
+        drawAppHeaderAndSidebar();
+
+        // Filter bar guide line flanking Installed/Available controls
+        grooveLine(650, 196, 1882, 196, 2);
+        glowLine(668, 196, 1480, 196, 301, SKY, 110, 0.9);
+
+        // Horizontal etched tracks flowing UNDER Row 1 (y=398), exact gap (y=570), and UNDER Row 2 (y=742)
+        grooveLine(338, 398, 1920, 398, 2);
+        grooveLine(338, 570, 1920, 570, 2);
+        grooveLine(338, 742, 1920, 742, 2);
+        grooveLine(0, 938, 1920, 938, 2);
+        dacianTicks(460, 1780, 570, 190, 320);
+
+        static const Pt r1[] = {{338, 398}, {1920, 398}};
+        static const Pt rg[] = {{1920, 570}, {338, 570}};
+        static const Pt r2[] = {{338, 742}, {1920, 742}};
+        pulseAlong(r1, 2, 205.0, 90.0, 320.0, ICE, CYAN, 205, 340);
+        pulseAlong(rg, 2, 185.0, 520.0, 290.0, GOLDHI, GOLD, 155, 341);
+        pulseAlong(r2, 2, 220.0, 810.0, 320.0, SKY, CYAN, 195, 342);
+
+        // Vertical etched channels cleanly inside the 3 exact gaps between the 4 card columns
+        static const int colGaps[] = {733, 1112, 1491};
+        grooveLine(1874, 156, 1874, 938, 2);
+        for (int i = 0; i < 3; ++i) {
+            const int gx = colGaps[i];
+            grooveLine(gx, 218, gx, 938, 2);
+            // Curved Sarmizegetusa socket cross-brackets at the intersections between the 4 cards!
+            grooveArc(float(gx), 570.0f, 16.0f,   0,  90, 2);
+            grooveArc(float(gx), 570.0f, 16.0f, 180, 270, 2);
+            glowArc(float(gx), 570.0f, 16.0f,  10,  80, 350 + uint32_t(i), CYAN, 145, 1.0);
+            glowArc(float(gx), 570.0f, 16.0f, 190, 260, 360 + uint32_t(i), GOLD, 120, 0.9);
+            node(gx, 570, 5, 370 + uint32_t(i), i == 1 ? GOLD : CYAN, true, 1.1);
+            node(gx, 222, 4, 380 + uint32_t(i), SKY, false, 1.0);
+            node(gx, 938, 4, 390 + uint32_t(i), GOLD, true, 0.85);
+            const Pt vp[2] = {{gx, 938}, {gx, 218}};
+            pulseAlong(vp, 2, 130.0 + i * 20.0, i * 190.0, 170.0, ICE, CYAN, 180, 400 + uint32_t(i));
+        }
+
+        // Subtle outer corner brackets cradling the whole 4x2 grid frame
+        cradleBox(366, 236, 1492, 668, 24, 410, true);
+        return;
+    }
+
+    if (layout == BgLayout::Settings) {
+        // Straight full-width header rail framing Settings title & Auto-saved badge
+        grooveLine(0, 112, 1920, 112, 2);
+        grooveLine(0, 104, 1920, 104, 2);
+        dacianTicks(490, 1440, 112, 110, 500);
+        glowLine(110, 112, 480, 112, 515, GOLD, 145, 0.85);
+        glowLine(1480, 112, 1824, 112, 516, CYAN, 155, 1.05);
+        static const Pt sh1[] = {{0, 112}, {1920, 112}};
+        pulseAlong(sh1, 2, 215.0, 40.0, 320.0, ICE, CYAN, 200, 519);
+
+        // Tall vertical sanctuary brackets embracing the full-screen workspace (no sidebar)
+        grooveLine(58, 120, 58, 956, 2);
+        grooveLine(1862, 120, 1862, 956, 2);
+        grooveArc(82, 144, 24, 180, 270, 2);
+        grooveArc(1838, 144, 24, 270, 360, 2);
+        grooveArc(82, 932, 24, 90, 180, 2);
+        grooveArc(1838, 932, 24, 0, 90, 2);
+        glowArc(82, 144, 24, 188, 262, 520, GOLD, 145, 0.9);
+        glowArc(1838, 144, 24, 278, 352, 521, GOLD, 145, 0.9);
+        static const Pt svL[] = {{58, 120}, {58, 956}};
+        static const Pt svR[] = {{1862, 956}, {1862, 120}};
+        pulseAlong(svL, 2, 150.0, 220.0, 220.0, ICE, CYAN, 185, 522);
+        pulseAlong(svR, 2, 165.0, 610.0, 220.0, GOLDHI, GOLD, 145, 523);
+
+        // Tab-row connectors cleanly inside exact gaps between the 4 horizontal tabs
+        grooveLine(58, 216, 1862, 216, 2);
+        static const int tabGaps[] = {523, 960, 1397};
+        for (int i = 0; i < 3; ++i) {
+            const int tx = tabGaps[i];
+            grooveLine(tx, 112, tx, 216, 2);
+            node(tx, 165, 5, 530 + uint32_t(i), i == 1 ? GOLD : CYAN, true, 1.0);
+            node(tx, 216, 4, 540 + uint32_t(i), SKY, false, 1.15);
+        }
+
+        // Horizontal etched channels flowing UNDER every setting row & in the row gaps!
+        for (int r = 0; r < 6; ++r) {
+            const int rowMid = 276 + r * 106;
+            const int rowGap = 329 + r * 106;
+            grooveLine(58, rowMid, 1862, rowMid, 2);
+            grooveArc(82, float(rowMid), 18, 125, 235, 2);
+            grooveArc(1838, float(rowMid), 18, -55, 55, 2);
+            glowArc(82, float(rowMid), 18, 132, 228, 550 + uint32_t(r), r % 2 ? SKY : CYAN, 145, 1.0);
+            glowArc(1838, float(rowMid), 18, -48, 48, 560 + uint32_t(r), r % 2 ? GOLD : CYAN, 135, 0.9);
+            node(58, rowMid, 4, 570 + uint32_t(r), r % 3 == 0 ? GOLD : CYAN, true, 1.05);
+            node(1862, rowMid, 4, 580 + uint32_t(r), r % 3 == 1 ? GOLD : SKY, true, 0.95);
+            if (r < 5) {
+                grooveLine(96, rowGap, 1824, rowGap, 1);
+                glowLine(360 + r * 140, rowGap, 760 + r * 140, rowGap, 590 + uint32_t(r), r % 2 ? GOLD : CYAN, 100, 0.85);
+            }
+            const Pt rp[2] = {{(r % 2 == 0) ? 58 : 1862, rowMid}, {(r % 2 == 0) ? 1862 : 58, rowMid}};
+            pulseAlong(rp, 2, 175.0 + r * 16.0, r * 260.0, 290.0,
+                       r == 3 ? GOLDHI : ICE, r == 3 ? GOLD : CYAN, r == 3 ? 150 : 185, 600 + uint32_t(r));
+        }
+        grooveLine(0, 962, 1920, 962, 2);
+        return;
+    }
+
+    if (layout == BgLayout::GamePage) {
+        // Sanctuary curved medallion arcs cradling the left cover poster (257, 327) like the logo emblem!
+        const float mcx = 257.0f, mcy = 327.0f;
+        grooveArc(mcx, mcy, 248.0f, 118, 242, 3);
+        grooveArc(mcx, mcy, 276.0f, 108, 252, 2);
+        grooveArc(mcx, mcy, 248.0f, -62,  62, 3);
+        grooveArc(mcx, mcy, 276.0f, -72,  72, 2);
+        glowArc(mcx, mcy, 248.0f, 130, 230, 701, CYAN, 175, 0.9);
+        glowArc(mcx, mcy, 248.0f, -50,  50, 702, GOLD, 150, 0.8);
+        glowArc(mcx, mcy, 276.0f, 145, 215, 703, SKY,  130, 1.1);
+        node(257, 52, 5, 704, GOLD, true, 0.9);
+        node(257, 766, 5, 705, GOLD, true, 0.85);
+        cradleBox(65, 75, 385, 665, 26, 710, true);
+
+        // Straight header & tab rail aligning directly with GamePage title & tabs (y=232, y=336)
+        grooveLine(475, 232, 1920, 232, 2);
+        grooveLine(475, 336, 1920, 336, 2);
+        dacianTicks(540, 1760, 232, 130, 720);
+        static const Pt gh[] = {{475, 232}, {1920, 232}};
+        static const Pt gt[] = {{1920, 336}, {475, 336}};
+        pulseAlong(gh, 2, 200.0, 60.0, 290.0, ICE, CYAN, 195, 730);
+        pulseAlong(gt, 2, 185.0, 480.0, 260.0, GOLDHI, GOLD, 150, 731);
+
+        // Vertical sanctuary spines sitting cleanly in the exact gaps between Cover | Synopsis | Selected Package
+        grooveLine(475, 60, 475, 948, 2);
+        grooveLine(1270, 336, 1270, 948, 2);
+        node(475, 232, 5, 740, GOLD, true, 0.95);
+        node(475, 336, 4, 741, CYAN, false, 1.2);
+        node(475, 615, 5, 742, CYAN, true, 1.0);
+        node(1270, 336, 5, 743, GOLD, true, 0.9);
+        node(1270, 615, 5, 744, CYAN, true, 1.15);
+        node(1270, 886, 4, 745, GOLD, true, 0.85);
+        const Pt gv1[2] = {{475, 60}, {475, 948}};
+        const Pt gv2[2] = {{1270, 948}, {1270, 336}};
+        pulseAlong(gv1, 2, 145.0, 120.0, 200.0, ICE, CYAN, 185, 746);
+        pulseAlong(gv2, 2, 155.0, 380.0, 180.0, SKY, CYAN, 175, 747);
+
+        // Horizontal rails flowing UNDER the Synopsis & Selected Package panels
+        grooveLine(0, 520, 1920, 520, 2);
+        grooveLine(0, 695, 1920, 695, 2);
+        grooveLine(0, 948, 1920, 948, 2);
+        static const Pt gp1[] = {{0, 520}, {1920, 520}};
+        static const Pt gp2[] = {{1920, 695}, {0, 695}};
+        pulseAlong(gp1, 2, 210.0, 180.0, 320.0, ICE, CYAN, 200, 748);
+        pulseAlong(gp2, 2, 175.0, 690.0, 280.0, GOLDHI, GOLD, 145, 749);
+
+        cradleBox(500, 365, 750, 500, 26, 750, true);
+        cradleBox(1290, 365, 550, 500, 26, 760, false);
+        return;
+    }
+
+    // BgLayout::Generic (Splash, Playarr-Loader, empty modals)
+    grooveLine(0, 160, 1920, 160, 2);
+    grooveLine(0, 920, 1920, 920, 2);
+    grooveLine(220, 160, 220, 920, 2);
+    grooveLine(1700, 160, 1700, 920, 2);
+    grooveArc(960.0f, 480.0f, 260.0f, 128, 232, 3);
+    grooveArc(960.0f, 480.0f, 260.0f, -52,  52, 3);
+    glowArc(960.0f, 480.0f, 260.0f, 140, 220, 801, CYAN, 165, 0.9);
+    glowArc(960.0f, 480.0f, 260.0f, -40,  40, 802, GOLD, 145, 0.85);
+    node(220, 160, 5, 803, GOLD, true, 0.9);
+    node(1700, 160, 5, 804, GOLD, true, 0.9);
+    node(220, 920, 5, 805, CYAN, true, 1.0);
+    node(1700, 920, 5, 806, CYAN, true, 1.0);
+    static const Pt gl1[] = {{0, 160}, {1920, 160}};
+    static const Pt gl2[] = {{1920, 920}, {0, 920}};
+    pulseAlong(gl1, 2, 200.0, 0.0, 300.0, ICE, CYAN, 190, 810);
+    pulseAlong(gl2, 2, 180.0, 420.0, 260.0, GOLDHI, GOLD, 145, 811);
 }
 void Canvas::writePpm(const std::string& path) const {
     FILE* file = std::fopen(path.c_str(), "wb");
