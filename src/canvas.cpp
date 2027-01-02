@@ -679,11 +679,9 @@ void SceneCache::build(BgLayout target) {
         grooveLine(0, 146, 1920, 146, 1.8f);
         grooveLine(0, 156, 1920, 156, 1.8f);
         grooveLine(0, 28, 1920, 28, 1.6f);
-        grooveLine(1498, 36, 1498, 134, 1.6f);
+        grooveLine(1498, 36, 1498, 142, 1.6f);
         grooveArc(1508, 36, 10, 180, 270, 1.6f);
-        grooveArc(1508, 134, 10, 90, 180, 1.6f);
         grooveLine(1508, 26, 1876, 26, 1.6f);
-        grooveLine(1508, 134, 1876, 134, 1.6f);
         bakeLineGlow(180, 146, 560, 146, 11, kCyan, 0.72f, 1.1);
         bakeLineGlow(660, 156, 1240, 156, 12, kSky, 0.58f, 0.85);
         bakeLineGlow(1518, 26, 1850, 26, 13, kGold, 0.72f, 0.9);

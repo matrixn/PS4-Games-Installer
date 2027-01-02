@@ -385,8 +385,8 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             c.rounded(knobX, y + 5, 26, 26, 13, on ? 0xf6ecd3 : 0xa5bacf, 255);
         };
 
-        // Top header bar (full-screen, no sidebar) — large clean transparent Playarr emblem + bold outer spinning diamond ring.
-        drawLogoRing(c, 128.0f, 56.0f, 50.5f, 6.5f, 4.4f, ui.draft.animations ? time : 0.0);
+        // Top header bar (full-screen, no sidebar) — large clean transparent Playarr emblem + smoothly rounded spinning diamond ring.
+        drawLogoRing(c, 128.0f, 56.0f, 52.0f, 16.5f, 4.4f, ui.draft.animations ? time : 0.0);
         c.image(*(playarrIcon ? playarrIcon : placeholder), 82, 10, 92, 92);
         c.boldText("Settings", 198, 78, 38, White, 420);
         c.rounded(398, 50, 92, 28, 14, 0x0d1c2e, 200);
@@ -398,11 +398,15 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         c.rounded(badgeX, 50, badgeW, 40, 20, 0x0c1928, 205);
         c.rounded(badgeX + 18, 65, 10, 10, 5, Accent, 255);
         c.text(badgeText, badgeX + 38, 76, 18, ui.settingsNotice.empty() ? Muted : White, badgeW - 50);
-        // Always-visible compact FPS readout (top-right below status badge)
+        // Always-visible TV-readable FPS pill (cleanly left of Auto-saved badge, clear of header rail)
         {
             const std::string fpsTxt = ui.fps > 0.5f ? (std::to_string(int(ui.fps + 0.5f)) + " FPS") : "-- FPS";
             const uint32_t fpsCol = ui.fps >= 45.0f ? 0x34d399u : (ui.fps >= 25.0f ? Accent : (ui.fps >= 15.0f ? Gold : 0xf87171u));
-            c.text(fpsTxt, 1824 - c.textWidth(fpsTxt, 14), 108, 14, ui.fps > 0.5f ? fpsCol : Muted, 120);
+            const int fw = c.textWidth(fpsTxt, 16) + 36;
+            const int fx = badgeX - fw - 12, fy = 55;
+            c.rounded(fx, fy, fw, 30, 15, 0x0a1728, 235);
+            c.rounded(fx + 12, fy + 11, 8, 8, 4, ui.fps > 0.5f ? fpsCol : Muted, 255);
+            c.boldText(fpsTxt, fx + 26, fy + 21, 16, ui.fps > 0.5f ? fpsCol : Muted, fw - 30);
         }
 
         // Modern horizontal category tabs (L1 / R1) with subtle glass transparency.
@@ -973,10 +977,10 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         if (currentBackground) c.image(*currentBackground, 0, 0, Canvas::Width, Canvas::Height, 48 * alpha / 255, true);
     }
     {
-        // Larger clean transparent Playarr emblem framed by a bold outer spinning 4-color diamond gradient ring
-        // clear of the Draco serpent contour (Dacian Gold / Light Blue / Dark Gray / Crisp White).
+        // Larger clean transparent Playarr emblem framed by a bold, softly rounded 4-color spinning diamond ring
+        // following the curve of the Draco serpent (Dacian Gold / Light Blue / Dark Gray / Crisp White).
         const int bx = 34, by = 18, bw = 114, bh = 114;
-        drawLogoRing(c, bx + bw * 0.5f, by + bh * 0.5f, 62.0f, 8.0f, 5.0f, ui.settings.animations ? time : 0.0);
+        drawLogoRing(c, bx + bw * 0.5f, by + bh * 0.5f, 64.0f, 20.5f, 5.0f, ui.settings.animations ? time : 0.0);
         c.image(*(playarrIcon ? playarrIcon : placeholder), bx, by, bw, bh, 255, false);
     }
     c.text("Playarr", 176, 92, 44, White);
@@ -1003,13 +1007,13 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         c.rounded(cntX, linkPillY, cntW, 32, 16, 0x102842, 225);
         c.text(countLabel, cntX + 15, linkPillY + 22, 17, Accent, cntW - 20);
 
-        const int barW = 336, barX = 1862 - barW, barY = 114;
+        const int barW = 336, barX = 1862 - barW, barY = 100;
         const uint64_t totalDisk = ui.totalBytes ? ui.totalBytes : (ui.storage.internal.totalBytes ? ui.storage.internal.totalBytes : 0);
         const std::string diskTxt = ui.freeBytes
             ? (totalDisk ? (shortSize(ui.freeBytes) + " free / " + shortSize(totalDisk)) : (shortSize(ui.freeBytes) + " free"))
             : "Checking HDD...";
         const int dtw = c.textWidth(diskTxt, 17);
-        c.text(diskTxt, 1862 - dtw, 104, 17, White, barW);
+        c.text(diskTxt, 1862 - dtw, 92, 17, White, barW);
         c.rounded(barX, barY, barW, 8, 4, 0x172b42, 240);
         if (ui.freeBytes && totalDisk) {
             const double freeRatio = std::clamp(double(ui.freeBytes) / double(totalDisk), 0.0, 1.0);
@@ -1018,11 +1022,14 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         } else if (ui.freeBytes) {
             c.rounded(barX, barY, int(barW * 0.5), 8, 4, Accent, 180);
         }
-        // Always-visible live FPS readout directly beneath the HDD free-space bar (regardless of Debug Mode).
+        // Always-visible TV-readable live FPS pill directly beneath the HDD free-space bar (regardless of Debug Mode).
         const std::string fpsTxt = ui.fps > 0.5f ? (std::to_string(int(ui.fps + 0.5f)) + " FPS") : "-- FPS";
         const uint32_t fpsCol = ui.fps >= 45.0f ? 0x34d399u : (ui.fps >= 25.0f ? Accent : (ui.fps >= 15.0f ? Gold : 0xf87171u));
-        const int fpsW = c.textWidth(fpsTxt, 14);
-        c.text(fpsTxt, 1862 - fpsW, 139, 14, ui.fps > 0.5f ? fpsCol : Muted, 120);
+        const int fw = c.textWidth(fpsTxt, 16) + 34;
+        const int fx = 1862 - fw, fy = 114;
+        c.rounded(fx, fy, fw, 24, 12, 0x0a1728, 240);
+        c.rounded(fx + 10, fy + 8, 8, 8, 4, ui.fps > 0.5f ? fpsCol : Muted, 255);
+        c.boldText(fpsTxt, fx + 24, fy + 17, 16, ui.fps > 0.5f ? fpsCol : Muted, fw - 28);
     }
     c.rectangle(54, 151, 1812, 1, 0x638aad, 65);
 

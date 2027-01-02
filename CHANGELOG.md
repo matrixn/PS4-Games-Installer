@@ -1,5 +1,12 @@
 # Changelog
 
+## r50.85
+
+- **Smoothly Rounded Diamond Logo Ring (`src/render.cpp`)**:
+  - Increased corner rounding on the spinning 4-color diamond halo ring (`diagRadius=64.0, cornerR=20.5` in main header; `52.0, 16.5` in `Settings`) so it smoothly hugs the curved contour of the Draco serpent.
+- **TV-Readable Live FPS Pill (`src/render.cpp`, `src/canvas.cpp`)**:
+  - Converted the permanent `FPS` readout into a crisp `[● XX FPS]` pill (`16px` bold on dark background) placed cleanly below the lifted HDD free-space bar (removing the intersecting `y=134` horizontal line beneath the status cluster) and neatly beside `Auto-saved` on `Settings`.
+
 ## r50.83
 
 - **Enlarged Outer Spinning Diamond Logo Ring (`src/render.cpp`)**:
