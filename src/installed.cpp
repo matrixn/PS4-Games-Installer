@@ -52,7 +52,7 @@ std::vector<Entry> discoverInstalled(const std::vector<std::string>& metadataRoo
         if (!dir) continue;
         while (dirent* item = readdir(dir.get())) {
             std::string id = item->d_name;
-            if (!validTitleId(id) || id == "PGIN00001" || seen.count(id)) continue;
+            if (!validTitleId(id) || id == "PLYR00001" || seen.count(id)) continue;
             try {
                 auto sfo = parseSfo(readFile(root + "/" + id + "/param.sfo"));
                 const std::string category = sfo["CATEGORY"];

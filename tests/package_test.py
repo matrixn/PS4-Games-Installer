@@ -29,7 +29,7 @@ class PackageTransactions(unittest.TestCase):
             '\t@test "$$FAIL_PACKAGE" != "1"\n'
             "\t@mkdir -p build/package\n"
             "\t@python3 -c 'from pathlib import Path; import os, time; time.sleep(.1); "
-            'Path("build/package/IV0000-PGIN00001_00-PS4GAMEINSTALLER.pkg").write_bytes(b"validated fixture pkg"); '
+            'Path("build/package/IV0000-PLYR00001_00-PLAYARRINSTALLER.pkg").write_bytes(b"validated fixture pkg"); '
             'open("build-count", "a").write("built\\n"); '
             'os.environ.get("MUTATE_INPUT") and Path("src/app.cpp").write_text("changed during build")' + "'\n"
         )

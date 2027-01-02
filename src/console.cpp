@@ -65,7 +65,7 @@ std::vector<Entry> scanInstalled() {
     return entries;
 }
 void launchTitle(const std::string& id) {
-    if (!validTitleId(id) || id == "PGIN00001") throw std::runtime_error("This title cannot be launched");
+    if (!validTitleId(id) || id == "PLYR00001") throw std::runtime_error("This title cannot be launched");
     // Kernel dlsym searches the module's default library, so it cannot resolve
     // the packed LncUtil export library. create-fself preserves the proper
     // library/module pair when these calls are linked with the LncUtil stub.
@@ -89,7 +89,7 @@ void launchTitle(const std::string& id) {
     }
 }
 void uninstallTitle(const std::string& id) {
-    if (!validTitleId(id) || id == "PGIN00001") throw std::runtime_error("This title cannot be uninstalled");
+    if (!validTitleId(id) || id == "PLYR00001") throw std::runtime_error("This title cannot be uninstalled");
     auto& service = appService(); int exists = 0;
     require(service.exists(id.c_str(), &exists), "Check uninstall target");
     if (!exists) throw std::runtime_error("This game is no longer installed; refresh the library");

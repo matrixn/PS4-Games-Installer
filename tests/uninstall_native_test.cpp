@@ -42,7 +42,7 @@ uint32_t sceSysmoduleLoadModuleInternal(OrbisSysModuleInternal) { assert(false);
 int32_t sceUserServiceGetForegroundUser(int32_t*) { assert(false); return -1; }
 }
 int main() {
-    for (const char* id : {"", "NPXS00001", "PGIN00001", "CUSA00001/"}) rejects(id, "cannot be uninstalled");
+    for (const char* id : {"", "NPXS00001", "PLYR00001", "CUSA00001/"}) rejects(id, "cannot be uninstalled");
     assert(loads == 0 && removals == 0);
     mode = "init-error"; rejects("CUSA00001", "Initialize installed library");
     mode = "missing"; rejects("CUSA00001", "no longer installed");

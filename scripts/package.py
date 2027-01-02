@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parent.parent
-CONTENT_ID = "IV0000-PGIN00001_00-PS4GAMEINSTALLER"
+CONTENT_ID = "IV0000-PLYR00001_00-PLAYARRINSTALLER"
 
 
 def fingerprint(root=ROOT):
@@ -84,7 +84,7 @@ def main():
                     "version": version, "app_ver": f"{revision // 100:02d}.{revision % 100:02d}",
                     "branded": True, "default_server_url": branded_url,
                     "sha256": hashlib.sha256(b_output.read_bytes()).hexdigest(),
-                    "title_id": "PGIN00001", "hardware_tested": False
+                    "title_id": "PLYR00001", "hardware_tested": False
                 })
                 print(f"Built branded {b_output.relative_to(ROOT)}")
             finally:
@@ -123,7 +123,7 @@ def main():
         atomic_json(output.with_suffix(".json"), {"revision": revision, "input_hash": input_hash,
                     "version": version, "app_ver": f"{revision // 100:02d}.{revision % 100:02d}",
                     "sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
-                    "title_id": "PGIN00001", "hardware_tested": False})
+                    "title_id": "PLYR00001", "hardware_tested": False})
         atomic_json(state_path, {"revision": revision, "version": version, "input_hash": input_hash})
         print(f"Built {output.relative_to(ROOT)}")
 

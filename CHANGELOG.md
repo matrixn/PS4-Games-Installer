@@ -1,5 +1,16 @@
 # Changelog
 
+## r50.73
+
+- **Official Sarmizegetusa Draco Hybrid Logo & Complete Title ID Separation**:
+  - Replaced `assets/icon.png`, `assets/playarr-icon.png`, and embedded `assets/icon.svg` with the new **Sarmizegetusa Draco Ouroboros** diamond logo (`sce_sys/icon0.png` on PS4 home screen, header logo, Splash, Settings, About, and Playarr-Loader).
+  - Separated fully from upstream: changed **`TITLE_ID`** from `PGIN00001` to **`PLYR00001`** and **`CONTENT_ID`** from `IV0000-PGIN00001_00-PS4GAMEINSTALLER` to **`IV0000-PLYR00001_00-PLAYARRINSTALLER`** across `Makefile`, `scripts/package.py`, `src/app.cpp`, `src/console.cpp`, `src/installed.cpp`, and all unit tests. User console data remains in `/data/PS4-Game-Installer`.
+- **Unified Mature UI Redesign — "Sarmizegetusa Gold & Electric Slate"** (`src/canvas.cpp`, `src/render.cpp`, `src/loader.cpp`):
+  - Replaced floating bokeh circles with a deep obsidian-slate backdrop (`#060b12` → `#0d1826`), subtle **Sarmizegetusa concentric sanctuary rings**, and **animated electric cyan & Dacian gold pulses** traveling along arcs and horizontal circuit rails.
+  - Added soft 3-layer **electric glow** around `leftAccentBar()` on all focused items (sidebar, tiles, cards, tabs, settings, drawer, modals, toasts).
+  - Replaced the rainbow icon ring with a **Dacian Gold frame with traveling Electric Cyan pulse**.
+  - Removed dynamic per-game cover-color accent adaptation on `Screen::GamePage`: every screen and game now uses the unified mature **Dacian Gold (`#d4a857`) + Electric Cyan (`#38bdf8`) + Obsidian Slate (`#0d1624`)** design system.
+
 ## r50.72 (final polished build of r50.71 redesign)
 
 - **Top-right Header Status Cluster** (`src/storage.hpp`, `src/storage.cpp`, `src/filesystem_native.cpp`, `src/ui.hpp`, `src/app.cpp`, `src/render.cpp`):

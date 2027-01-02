@@ -34,7 +34,7 @@ class MetadataRegression(unittest.TestCase):
             (root / "build/pkg").mkdir(parents=True)
             (root / "build/pkg/eboot.bin").write_bytes(b"fixture executable")
             result = subprocess.run([sys.executable, str(PROJECT / "scripts/metadata.py"), sdk,
-                                     "9", "IV0000-PGIN00001_00-PS4GAMEINSTALLER", "PGIN00001"],
+                                     "9", "IV0000-PLYR00001_00-PLAYARRINSTALLER", "PLYR00001"],
                                     cwd=root, capture_output=True, text=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             sfo = read_sfo(root / "build/pkg/sce_sys/param.sfo")

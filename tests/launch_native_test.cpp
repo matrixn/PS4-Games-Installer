@@ -72,7 +72,7 @@ int32_t sceUserServiceGetForegroundUser(int32_t* user) {
 }
 
 int main() {
-    for (const char* title : {"", "CUSA00001/", "cusa00001", "NPXS00001", "PGIN00001"})
+    for (const char* title : {"", "CUSA00001/", "cusa00001", "NPXS00001", "PLYR00001"})
         rejects(title, "cannot be launched");
     assert(loads == 0 && initializations == 0 && users == 0);
     mode("load-failure"); rejects("CUSA00001", "Load game launcher service: 0x80020002");

@@ -277,34 +277,94 @@ void Canvas::imageRounded(const Image& source, int x, int y, int w, int h, int r
     }
 }
 void Canvas::background(double time, bool animate) {
+    // Deep obsidian-slate gradient extracted from the Playarr Sarmizegetusa Draco logo.
     for (int y = 0; y < Height; ++y) {
-        double f = double(y) / Height;
-        uint32_t color = (uint32_t(9 + 5 * f) << 16) | (uint32_t(51 - 25 * f) << 8) | uint32_t(94 - 35 * f);
-        std::fill(pixels.begin() + y * Width, pixels.begin() + (y+1) * Width, color | 0xff000000);
+        const double f = double(y) / Height;
+        const uint32_t r = uint32_t(6 + 6 * f);
+        const uint32_t g = uint32_t(12 + 12 * f - 4 * f * f);
+        const uint32_t b = uint32_t(20 + 18 * f - 6 * f * f);
+        std::fill(pixels.begin() + size_t(y) * Width, pixels.begin() + size_t(y + 1) * Width, (r << 16) | (g << 8) | b | 0xff000000u);
     }
     if (!animate) time = 0;
-    for (int i = 0; i < 18; ++i) {
-        const float radius = float(18 + (i * 47 % 95));
-        const float cx = float(std::fmod(i * 397.0 + std::sin(time * .13 + i) * 80 + 150, Width + 200)) - 50.0f;
-        const float cy = Height + radius - float(std::fmod(i * 173.0 + time * (8 + i % 7), Height + radius * 2));
-        const int bx0 = std::max(0, int(std::floor(cx - radius - 2)));
-        const int bx1 = std::min(Width, int(std::ceil(cx + radius + 2)));
-        const int by0 = std::max(0, int(std::floor(cy - radius - 2)));
-        const int by1 = std::min(Height, int(std::ceil(cy + radius + 2)));
-        for (int yy = by0; yy < by1; ++yy) {
-            const float dy = (yy + 0.5f) - cy;
-            auto* out = pixels.data() + size_t(yy) * Width;
-            for (int xx = bx0; xx < bx1; ++xx) {
-                const float dx = (xx + 0.5f) - cx;
-                const float dist = std::sqrt(dx * dx + dy * dy);
-                const float d = dist - radius;
-                if (d > 1.0f) continue;
-                const float fillCov = std::clamp(0.5f - d, 0.0f, 1.0f);
-                const float ringCov = std::clamp(1.0f - static_cast<float>(std::fabs(d + 0.5f)), 0.0f, 1.0f);
-                const unsigned fa = static_cast<unsigned>(fillCov * 9.0f + 0.5f);
-                if (fa) out[xx] = blend(out[xx], 0x8accf3, fa);
-                const unsigned ra = static_cast<unsigned>(ringCov * 15.0f + 0.5f);
-                if (ra) out[xx] = blend(out[xx], 0xb9e6ff, ra);
+
+    // Subtle Sarmizegetusa solar sanctuary concentric rings & electric circuit pulses.
+    const float cx = Width * 0.56f;
+    const float cy = Height * 0.46f;
+    auto putGlow = [&](int px, int py, uint32_t color, unsigned alpha) {
+        if (px < 0 || px >= Width || py < 0 || py >= Height || alpha == 0) return;
+        auto& dst = pixels[size_t(py) * Width + px];
+        dst = blend(dst, color, alpha);
+    };
+
+    // Faint concentric sanctuary rings with animated electric cyan & Dacian gold pulses traveling along them.
+    static constexpr float kRadii[] = {240.0f, 360.0f, 495.0f, 640.0f, 800.0f};
+    constexpr double kTwoPi = 6.283185307179586;
+    for (size_t ri = 0; ri < 5; ++ri) {
+        const float radius = kRadii[ri];
+        const int steps = int(radius * 4.5f);
+        const double speed = (ri % 2 == 0 ? 0.19 : -0.14) * (1.0 + ri * 0.08);
+        const double pulseA = std::fmod(time * speed + ri * 1.37 + 100.0, kTwoPi);
+        const double pulseB = std::fmod(time * (-speed * 0.85) + ri * 2.41 + 100.0, kTwoPi);
+        const uint32_t pCol = (ri % 2 == 0) ? 0x38bdf8u : 0xd4a857u;
+        for (int s = 0; s < steps; ++s) {
+            const double ang = (double(s) / steps) * kTwoPi;
+            // Subtle segmented gaps matching the sanctuary stone arcs.
+            const bool gap = (ri == 1 || ri == 3) && (std::sin(ang * 12.0) < -0.68);
+            if (gap) continue;
+            const int px = int(cx + std::cos(ang) * radius);
+            const int py = int(cy + std::sin(ang) * radius);
+            if (px < 0 || px >= Width || py < 0 || py >= Height) continue;
+            putGlow(px, py, 0x22364eu, 26);
+            if (animate) {
+                auto arcDist = [&](double target) {
+                    double d = std::fabs(ang - target);
+                    if (d > kTwoPi * 0.5) d = kTwoPi - d;
+                    return d;
+                };
+                const double da = arcDist(pulseA);
+                const double db = arcDist(pulseB);
+                if (da < 0.28) {
+                    const float k = float(1.0 - da / 0.28);
+                    const unsigned a = unsigned(k * k * 92.0f);
+                    putGlow(px, py, pCol, a);
+                    if (k > 0.55f) {
+                        putGlow(px + 1, py, pCol, a / 2);
+                        putGlow(px, py + 1, pCol, a / 2);
+                    }
+                }
+                if (db < 0.22) {
+                    const float k = float(1.0 - db / 0.22);
+                    const unsigned a = unsigned(k * k * 64.0f);
+                    putGlow(px, py, (ri % 2 == 0) ? 0xd4a857u : 0x38bdf8u, a);
+                }
+            }
+        }
+    }
+
+    // Horizontal subtle electric pulse rails across the slate canvas.
+    static constexpr int kRails[] = {152, 340, 560, 790, 964};
+    for (size_t i = 0; i < 5; ++i) {
+        const int y = kRails[i];
+        const bool isAccentRail = (i == 0 || i == 4);
+        if (!isAccentRail) {
+            for (int x = 0; x < Width; x += 2) putGlow(x, y, 0x1c2f47u, 18);
+        }
+        if (!animate) continue;
+        const double period = double(Width + 520);
+        const double dir = (i % 2 == 0) ? 1.0 : -1.0;
+        const double speed = 95.0 + double(i * 23);
+        const double raw = std::fmod(time * speed + i * 470.0, period);
+        const int head = dir > 0 ? int(raw) - 260 : Width + 260 - int(raw);
+        const uint32_t col = (i % 3 == 1) ? 0xd4a857u : 0x38bdf8u;
+        for (int off = -110; off <= 110; ++off) {
+            const int x = head + off;
+            if (x < 0 || x >= Width) continue;
+            const float fade = 1.0f - std::fabs(float(off)) / 110.0f;
+            const unsigned a = unsigned(fade * fade * (isAccentRail ? 110.0f : 56.0f));
+            putGlow(x, y, col, a);
+            if (fade > 0.72f) {
+                putGlow(x, y - 1, col, a / 3);
+                putGlow(x, y + 1, col, a / 3);
             }
         }
     }

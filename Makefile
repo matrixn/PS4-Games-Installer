@@ -64,8 +64,8 @@ compile-commands: $(SDK_DEP)
 else
 SDK := $(OO_PS4_TOOLCHAIN)
 TOOLS := $(SDK)/bin/linux
-TITLE_ID := PGIN00001
-CONTENT_ID := IV0000-$(TITLE_ID)_00-PS4GAMEINSTALLER
+TITLE_ID := PLYR00001
+CONTENT_ID := IV0000-$(TITLE_ID)_00-PLAYARRINSTALLER
 DEFAULT_SERVER_URL ?=
 CROSSFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables -D_POSIX_C_SOURCE=200809L \
 	-isysroot $(SDK) -isystem $(SDK)/include -Isrc -Ithird_party/cjson -Ithird_party/stb -Ibuild/generated -O2 -g -Wall -Wextra -MMD -MP

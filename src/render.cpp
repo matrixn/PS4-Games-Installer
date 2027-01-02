@@ -9,11 +9,14 @@
 
 namespace psgi {
 namespace {
-constexpr uint32_t White = 0xf2f7ff, Muted = 0x9bbdd8, Accent = 0x7ae5e0, Blue = 0x267bb8, Panel = 0x102c49;
+constexpr uint32_t White = 0xf4f7fa, Muted = 0x8fa3b8, Accent = 0x38bdf8, Gold = 0xd4a857, Blue = 0x183d63, Panel = 0x0d1624;
 const char* Copyright = "Based on PS4 Games Installer by e1z0 (c) 2026 Vintage2000.org";
-void leftAccentBar(Canvas& c, int x, int y, int h, uint32_t color, uint8_t alpha = 235) {
+void leftAccentBar(Canvas& c, int x, int y, int h, uint32_t color, uint8_t alpha = 245) {
     const int inset = std::min(16, std::max(6, h / 5));
     const int bh = std::max(8, h - inset * 2);
+    // Soft electric glow halo mirroring the Playarr button lighting.
+    c.rounded(x - 3, y + inset - 3, 14, bh + 6, 7, color, uint8_t(alpha / 8));
+    c.rounded(x - 1, y + inset - 1, 10, bh + 2, 5, color, uint8_t(alpha / 4));
     c.rounded(x + 2, y + inset, 4, bh, 2, color, alpha);
 }
 void scrollIndicator(Canvas& c, size_t total, size_t start, size_t count, int x, int top, int height) {
@@ -121,7 +124,7 @@ void stars(Canvas& c, unsigned rating, int x, int y, int size) {
             std::sort(crossings.begin(), crossings.begin() + count);
             for (size_t i = 0; i + 1 < count; i += 2) {
                 const int left = int(std::ceil(crossings[i])), right = int(std::floor(crossings[i + 1]));
-                c.rectangle(left, row, right - left + 1, 1, star < rating ? 0xffd478 : 0x46647e);
+                c.rectangle(left, row, right - left + 1, 1, star < rating ? 0xe5b962 : 0x2b3e54);
             }
         }
     }
@@ -487,7 +490,9 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             currentBackground = background ? softened(*background) : nullptr;
         }
         const Image& cover = *(poster ? poster : placeholder);
-        const ThemeAccent theme = artwork.accent(coverArtwork(game), poster);
+        // Unified mature Playarr palette (Dacian Gold + Electric Cyan on Obsidian Slate);
+        // no longer adapts randomly to each game's cover colors.
+        const ThemeAccent theme{Gold, 0x070c14u, Accent};
         const bool glass = style == GamePageStyle::Cinematic;
         const bool library = style == GamePageStyle::Library;
         const bool focusStyle = style == GamePageStyle::Focus;
@@ -854,28 +859,14 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         unsigned alpha = ui.settings.animations ? std::min(255.0, std::max(0.0, (time - backgroundChanged) * 650)) : 255;
         if (previousBackground && alpha < 255) c.image(*previousBackground, 0, 0, Canvas::Width, Canvas::Height, 90 * (255 - alpha) / 255, true);
         if (currentBackground) c.image(*currentBackground, 0, 0, Canvas::Width, Canvas::Height, 90 * alpha / 255, true);
-        c.rectangle(0, 0, Canvas::Width, Canvas::Height, 0x061a30, 130);
+        c.rectangle(0, 0, Canvas::Width, Canvas::Height, 0x070c14, 155);
     }
     {
-        // Playarr icon PNG with anti-aliased rotating rainbow glow border (outer-to-inner alpha fade)
-        auto hsvToRgb = [](float h, float& r, float& g, float& b) {
-            h = h - std::floor(h);
-            float s = h * 6.0f;
-            int i = int(s);
-            float f = s - i;
-            switch (i % 6) {
-                case 0: r = 1; g = f; b = 0; break;
-                case 1: r = 1 - f; g = 1; b = 0; break;
-                case 2: r = 0; g = 1; b = f; break;
-                case 3: r = 0; g = 1 - f; b = 1; break;
-                case 4: r = f; g = 0; b = 1; break;
-                case 5: r = 1; g = 0; b = 1 - f; break;
-            }
-        };
+        // Refined Dacian Gold frame with a traveling Electric Cyan pulse around the official Playarr logo.
         const int bx = 51, by = 49, bw = 64, bh = 64, br = 16;
-        const int pad = 12;
+        const int pad = 10;
         const float cx = bx + bw * 0.5f, cy = by + bh * 0.5f;
-        const float spin = static_cast<float>(time * 0.42);
+        const float pulseAng = static_cast<float>(std::fmod(time * 1.15, 6.283185307));
         for (int py = by - pad; py < by + bh + pad; ++py) {
             for (int px = bx - pad; px < bx + bw + pad; ++px) {
                 if (px < 0 || px >= Canvas::Width || py < 0 || py >= Canvas::Height) continue;
@@ -883,19 +874,24 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 float qy = std::fabs(py + 0.5f - cy) - (bh * 0.5f - br);
                 float dist = std::hypot(std::max(qx, 0.0f), std::max(qy, 0.0f)) + std::min(std::max(qx, qy), 0.0f) - br;
                 float a = 0.0f;
-                if (dist > 0.0f && dist < 11.0f) {
-                    // Smooth outer glow fading inward toward full intensity at the edge
-                    float t = 1.0f - (dist / 11.0f);
-                    a = t * t * 0.78f;
-                } else if (dist <= 0.0f && dist >= -4.5f) {
-                    // Crisp anti-aliased core ring + soft inner transition
-                    float inner = std::min(1.0f, std::max(0.0f, (dist + 4.5f) / 1.5f));
-                    a = 0.96f * inner;
+                if (dist > 0.0f && dist < 9.0f) {
+                    float t = 1.0f - (dist / 9.0f);
+                    a = t * t * 0.55f;
+                } else if (dist <= 0.0f && dist >= -3.5f) {
+                    float inner = std::min(1.0f, std::max(0.0f, (dist + 3.5f) / 1.2f));
+                    a = 0.90f * inner;
                 }
                 if (a > 0.004f) {
-                    float ang = std::atan2(py + 0.5f - cy, px + 0.5f - cx) / 6.2831853f + spin;
-                    float rr = 0, gg = 0, bb = 0;
-                    hsvToRgb(ang, rr, gg, bb);
+                    float ang = std::atan2(py + 0.5f - cy, px + 0.5f - cx);
+                    if (ang < 0) ang += 6.283185307f;
+                    float da = std::fabs(ang - pulseAng);
+                    if (da > 3.14159265f) da = 6.283185307f - da;
+                    const float p = std::clamp(1.0f - da / 1.15f, 0.0f, 1.0f);
+                    const float e = p * p;
+                    // Blend Dacian Gold (#d4a857) -> Electric Cyan (#38bdf8) pulse
+                    const float rr = (212.0f * (1.0f - e) + 56.0f * e) / 255.0f;
+                    const float gg = (168.0f * (1.0f - e) + 189.0f * e) / 255.0f;
+                    const float bb = (87.0f * (1.0f - e) + 248.0f * e) / 255.0f;
                     uint32_t& dst = c.pixels[py * Canvas::Width + px];
                     float dr = float((dst >> 16) & 0xFF) / 255.0f;
                     float dg = float((dst >> 8) & 0xFF) / 255.0f;
@@ -910,7 +906,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         c.imageRounded(*(playarrIcon ? playarrIcon : placeholder), bx + 4, by + 4, bw - 8, bh - 8, br - 4, 255, true);
     }
     c.text("Playarr", 132, 94, 39, White);
-    c.text(PSGI_VERSION, 290, 127, 18, Muted);
+    c.text(PSGI_VERSION, 290, 127, 18, Gold);
     if (!ui.settings.activeProfile.empty()) c.text("Server: "+ui.settings.activeProfile,580,127,18,Accent,760);
 
     // Top-right status cluster above the subtle header line (y=151):
@@ -996,8 +992,8 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             auto img = artwork.request(coverArtwork(g), bannerFocus, true);
             if (!img) img = artwork.request(g, bannerFocus);
             c.imageRounded(*(img ? img : placeholder), 392, 252, 230, 246, 14);
-            c.rounded(648, 250, 206, 30, 15, Blue, 220);
-            c.text("FEATURED  " + std::to_string(idx + 1) + " / " + std::to_string(banner.size()), 664, 271, 15, White, 180);
+            c.rounded(648, 250, 206, 30, 15, Gold, 42);
+            c.text("FEATURED  " + std::to_string(idx + 1) + " / " + std::to_string(banner.size()), 664, 271, 15, Gold, 180);
             const auto gGenres = displayCategories(g);
             if (!gGenres.empty()) {
                 c.rounded(866, 250, 220, 30, 15, 0x0d2847, 235);
@@ -1037,7 +1033,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
 
         const auto topCats = ui.dashboardTopCategories(4, 4);
         if (!topCats.empty()) {
-            c.text(tr(ui.settings.language, "TOP GENRES", "TOP GENRES"), 368, 558, 18, Muted, 400);
+            c.text(tr(ui.settings.language, "TOP GENRES", "TOP GENRES"), 368, 558, 18, Gold, 400);
             for (size_t ci = 0; ci < topCats.size(); ++ci) {
                 const auto& [cat, list] = topCats[ci];
                 const int cx = 366 + int(ci) * 377;
@@ -1103,7 +1099,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 const auto& entry = ui.entries()[ui.visible[position].index];
                 int x = 366 + int(col) * (cardW + cardGapX);
                 bool focus = position == ui.position() && !ui.sidebar;
-                const uint32_t cardBg = focus ? 0x16385a : 0x0c1e31;
+                const uint32_t cardBg = focus ? 0x162942 : 0x0d1624;
                 // Modern elevated card with full-bleed rounded cover artwork
                 c.rounded(x, y, cardW, cardH, 16, cardBg, focus ? 248 : 216);
                 auto image = artwork.request(coverArtwork(entry), focus, true);
@@ -1137,7 +1133,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 }
                 c.boldText(entry.name, x + 16, y + artH + 34, 22, White, cardW - 32);
                 const std::string catTxt = displayCategories(entry).empty() ? "Uncategorized" : joinedNames(displayCategories(entry));
-                c.scrollingText(catTxt, x + 16, y + artH + 60, 16, Accent, cardW - 32, textTime, focus && ui.settings.animations);
+                c.scrollingText(catTxt, x + 16, y + artH + 60, 16, Gold, cardW - 32, textTime, focus && ui.settings.animations);
                 // Bottom divider & clean Size / Rating footer row
                 c.rectangle(x + 16, y + artH + 78, cardW - 32, 1, 0x638aad, 45);
                 c.text(shortSize(ui.library == Library::Installed ? entry.installedSize : entry.size), x + 16, y + artH + 111, 19, focus ? White : Muted, 160);

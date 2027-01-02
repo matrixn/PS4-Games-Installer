@@ -41,12 +41,12 @@ constexpr const char* kIconPath        = "/app0/assets/icon.png";
 constexpr size_t kMaxSelfBytes = 32u * 1024u * 1024u;
 constexpr size_t kMinSelfBytes = 16u * 1024u;
 
-// Playarr UI palette (matches src/render.cpp).
-constexpr uint32_t kWhite  = 0xf2f7ff;
-constexpr uint32_t kMuted  = 0x9bbdd8;
-constexpr uint32_t kAccent = 0x7ae5e0;
-constexpr uint32_t kBlue   = 0x267bb8;
-constexpr uint32_t kPanel  = 0x102c49;
+// Unified Playarr Sarmizegetusa Gold & Electric Slate palette (matches src/render.cpp).
+constexpr uint32_t kWhite  = 0xf4f7fa;
+constexpr uint32_t kMuted  = 0x8fa3b8;
+constexpr uint32_t kAccent = 0x38bdf8;
+constexpr uint32_t kBlue   = 0x183d63;
+constexpr uint32_t kPanel  = 0x0d1624;
 
 Image loadPngBytes(const std::string& bytes) {
     Image img;

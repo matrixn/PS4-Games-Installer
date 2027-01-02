@@ -763,8 +763,8 @@ void App::tick(double elapsed, Video& video) {
                     Entry upd;
                     upd.url = info.downloadUrl;
                     upd.name = "Playarr " + info.tag;
-                    upd.titleId = "PGIN00001";
-                    upd.contentId = "IV0000-PGIN00001_00-PS4GAMEINSTALLER";
+                    upd.titleId = "PLYR00001";
+                    upd.contentId = "IV0000-PLYR00001_00-PLAYARRINSTALLER";
                     upd.category = "apps";
                     upd.packageType = "app";
                     upd.version = info.tag;
