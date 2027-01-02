@@ -10,7 +10,7 @@
 namespace psgi {
 namespace {
 constexpr uint32_t White = 0xf2f7ff, Muted = 0x9bbdd8, Accent = 0x7ae5e0, Blue = 0x267bb8, Panel = 0x102c49;
-const char* Copyright = "Created by e1z0 (c) 2026 Vintage2000.org";
+const char* Copyright = "Based on PS4 Games Installer by e1z0 (c) 2026 Vintage2000.org";
 void leftAccentBar(Canvas& c, int x, int y, int h, uint32_t color, uint8_t alpha = 235) {
     const int inset = std::min(16, std::max(6, h / 5));
     const int bh = std::max(8, h - inset * 2);
@@ -1613,8 +1613,9 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             panel(c, 290, 210, 1340, 660, "About Playarr");
             c.image(*placeholder, 345, 334, 180, 180);
             c.text("Playarr " PSGI_VERSION, 570, 365, 37, White, 1000);
-            c.text(Copyright, 570, 420, 25, Accent, 1000);
-            c.text("An OpenOrbis game library, launcher and package installer.", 570, 477, 24, Muted, 1000);
+            c.text("Raduta Alex-Radu (matrixn)", 570, 415, 25, Accent, 1000);
+            c.text("Co-developed with Antigravity (Google DeepMind AI)", 570, 456, 22, White, 1000);
+            c.text(Copyright, 570, 495, 20, Muted, 1000);
             c.text("Works with Playarr Server (Internal NAS, TorBox & Feral Hosting cloud).", 345, 580, 25, White, 1230);
             c.text("Browse library, view Install Notes, artwork, trailers & install packages.", 345, 625, 24, Muted, 1230);
             c.text("https://github.com/matrixn/PS4-Games-Installer", 345, 700, 24, Accent, 1230);

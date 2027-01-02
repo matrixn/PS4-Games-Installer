@@ -1,5 +1,9 @@
 # Changelog
 
+## r50.70
+
+- Update **`Screen::About`** (`src/render.cpp`) credits to list **Raduta Alex-Radu (`matrixn`)**, co-development with **Antigravity (Google DeepMind AI)**, and upstream attribution (`e1z0 / Vintage2000.org`).
+
 ## r50.69
 
 - Update **`Screen::About`** (`src/render.cpp`) and **`README.md`** to list **TorBox** and **Feral Hosting** cloud storage support alongside internal NAS libraries (via Playarr Server `v0.2.82+` direct `HTTP 302` CDN redirects) and the **`INSTALL NOTES`** tab.
