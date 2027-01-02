@@ -35,7 +35,7 @@ void drawLogoRing(Canvas& c, float cx, float cy, float diagRadius, float cornerR
         rc->pixels.clear();
         constexpr float kInvSqrt2 = 0.70710678f;
         const float halfSide = diagRadius * kInvSqrt2;
-        const float outer = diagRadius + thickness * 0.5f + 13.0f;
+        const float outer = diagRadius + thickness * 0.5f + 16.0f;
         const int minX = std::max(0, int(std::floor(cx - outer)));
         const int maxX = std::min(Canvas::Width - 1, int(std::ceil(cx + outer)));
         const int minY = std::max(0, int(std::floor(cy - outer)));
@@ -52,12 +52,12 @@ void drawLogoRing(Canvas& c, float cx, float cy, float diagRadius, float cornerR
                 const float sdf = std::hypot(std::max(qx, 0.0f), std::max(qy, 0.0f))
                                 + std::min(std::max(qx, qy), 0.0f) - cornerR;
                 const float dr = std::fabs(sdf);
-                if (dr > halfT + 12.0f) continue;
+                if (dr > halfT + 15.0f) continue;
                 const float ringA = std::clamp(float(halfT + 0.7f - dr), 0.0f, 1.0f);
                 float haloA = 0.0f;
                 if (dr > halfT) {
-                    const float g = 1.0f - std::min(1.0f, (dr - halfT) / 11.5f);
-                    haloA = g * g * 0.56f;
+                    const float g = 1.0f - std::min(1.0f, (dr - halfT) / 14.5f);
+                    haloA = g * g * 0.68f;
                 }
                 const float a = std::min(1.0f, ringA * 0.98f + haloA);
                 if (a < 0.01f) continue;
@@ -385,12 +385,12 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             c.rounded(knobX, y + 5, 26, 26, 13, on ? 0xf6ecd3 : 0xa5bacf, 255);
         };
 
-        // Top header bar (full-screen, no sidebar) — large clean transparent Playarr emblem + spinning 4-color diamond ring.
-        drawLogoRing(c, 128.0f, 56.0f, 44.5f, 5.0f, 3.8f, ui.draft.animations ? time : 0.0);
+        // Top header bar (full-screen, no sidebar) — large clean transparent Playarr emblem + bold outer spinning diamond ring.
+        drawLogoRing(c, 128.0f, 56.0f, 50.5f, 6.5f, 4.4f, ui.draft.animations ? time : 0.0);
         c.image(*(playarrIcon ? playarrIcon : placeholder), 82, 10, 92, 92);
-        c.boldText("Settings", 192, 78, 38, White, 420);
-        c.rounded(392, 50, 92, 28, 14, 0x0d1c2e, 200);
-        c.text(PSGI_VERSION, 392 + (92 - c.textWidth(PSGI_VERSION, 15)) / 2, 70, 15, Gold, 84);
+        c.boldText("Settings", 198, 78, 38, White, 420);
+        c.rounded(398, 50, 92, 28, 14, 0x0d1c2e, 200);
+        c.text(PSGI_VERSION, 398 + (92 - c.textWidth(PSGI_VERSION, 15)) / 2, 70, 15, Gold, 84);
 
         const std::string badgeText = ui.settingsNotice.empty() ? "Auto-saved" : ui.settingsNotice;
         const int badgeW = std::min(720, c.textWidth(badgeText, 18) + 52);
@@ -973,14 +973,14 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         if (currentBackground) c.image(*currentBackground, 0, 0, Canvas::Width, Canvas::Height, 48 * alpha / 255, true);
     }
     {
-        // Larger clean transparent Playarr emblem framed by the spinning 4-color diamond gradient ring
-        // hugging the Draco serpent contour (Dacian Gold / Light Blue / Dark Gray / Crisp White).
+        // Larger clean transparent Playarr emblem framed by a bold outer spinning 4-color diamond gradient ring
+        // clear of the Draco serpent contour (Dacian Gold / Light Blue / Dark Gray / Crisp White).
         const int bx = 34, by = 18, bw = 114, bh = 114;
-        drawLogoRing(c, bx + bw * 0.5f, by + bh * 0.5f, 55.2f, 6.2f, 4.4f, ui.settings.animations ? time : 0.0);
+        drawLogoRing(c, bx + bw * 0.5f, by + bh * 0.5f, 62.0f, 8.0f, 5.0f, ui.settings.animations ? time : 0.0);
         c.image(*(playarrIcon ? playarrIcon : placeholder), bx, by, bw, bh, 255, false);
     }
-    c.text("Playarr", 168, 92, 44, White);
-    c.text(PSGI_VERSION, 336, 126, 18, Gold);
+    c.text("Playarr", 176, 92, 44, White);
+    c.text(PSGI_VERSION, 344, 126, 18, Gold);
     if (!ui.settings.activeProfile.empty()) c.text("Server: "+ui.settings.activeProfile,580,127,18,Accent,760);
 
     // Top-right status cluster above the subtle header line (y=151):

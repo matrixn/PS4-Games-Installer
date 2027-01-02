@@ -1,5 +1,10 @@
 # Changelog
 
+## r50.83
+
+- **Enlarged Outer Spinning Diamond Logo Ring (`src/render.cpp`)**:
+  - Expanded the cached 4-color rotating diamond halo ring cleanly outside the Draco serpent silhouette so it glows visibly along all four sides (main header `diagRadius=62.0`, `Settings` `50.5`), increasing ring thickness and bloom (`0.56 → 0.68`) and shifting `"Playarr"` / `"Settings"` labels slightly right for breathing room.
+
 ## r50.82
 
 - **Static `BgLayout` Cache & Integer-Blit Glow Sprites (`src/canvas.cpp`, `src/render.cpp`)**:
