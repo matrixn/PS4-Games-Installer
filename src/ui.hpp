@@ -122,6 +122,7 @@ public:
     bool consolePairingBusy = false;
     std::vector<SourceSpeedResult> sourceSpeeds;
     bool speedTesting = false;
+    bool serverGroupByGame = true;
     std::string speedTestNotice;
     size_t archiveIndex = 0;
     std::vector<std::string> recentSearches;

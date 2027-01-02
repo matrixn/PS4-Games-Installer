@@ -55,6 +55,7 @@ struct Result {
     std::optional<StorageUsage> usage;
     std::optional<ArchiveSession> archiveSession;
     std::optional<std::vector<SourceSpeedResult>> speedResults;
+    std::optional<bool> serverGroupByGame;
 };
 std::vector<SourceSpeedResult> loadSpeedTests(const std::string& directory) {
     std::vector<SourceSpeedResult> out;
@@ -485,6 +486,12 @@ void App::refresh(bool remote) {
                         throw;
                 }
                 log("Parsing remote catalog: "+std::to_string(document.size())+" bytes");
+                {
+                    std::unique_ptr<cJSON, decltype(&cJSON_Delete)> meta(cJSON_Parse(document.c_str()), cJSON_Delete);
+                    if (const auto* gbg = cJSON_GetObjectItemCaseSensitive(meta.get(), "group_by_game"); cJSON_IsBool(gbg)) {
+                        result.serverGroupByGame = cJSON_IsTrue(gbg);
+                    }
+                }
                 mergeCatalog(combined,parseCatalog(document,source.category));
             }
             catch (const std::exception& e) { throw std::runtime_error(source.category + ": " + e.what() + ". Keeping the last valid library."); }
@@ -651,6 +658,7 @@ void App::tick(double elapsed, Video& video) {
             }
         }
         const bool receivedLocal = result->local.has_value();
+        if (result->serverGroupByGame.has_value()) ui.serverGroupByGame = *result->serverGroupByGame;
         if (result->local || result->remote) ui.setLibraries(std::move(result->local), std::move(result->remote));
         if (resume && (resume->available ? !ui.available.empty() : receivedLocal)) { ui.restoreView(*resume); resume.reset(); }
         if (result->kind == ResultKind::Download) {
@@ -1286,6 +1294,9 @@ void App::tick(double elapsed, Video& video) {
                         try {
                             const auto raw = httpGet(origin + "/api/v1/speedtest/sources", 64 * 1024, &worker->cancelled);
                             std::unique_ptr<cJSON, decltype(&cJSON_Delete)> root(cJSON_Parse(raw.c_str()), cJSON_Delete);
+                            if (const auto* gbg = cJSON_GetObjectItemCaseSensitive(root.get(), "group_by_game"); cJSON_IsBool(gbg)) {
+                                r.serverGroupByGame = cJSON_IsTrue(gbg);
+                            }
                             const auto* arr = cJSON_GetObjectItemCaseSensitive(root.get(), "sources");
                             if (!cJSON_IsArray(arr) || !arr->child) {
                                 r.message = "No active storage sources returned by server.";

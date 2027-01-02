@@ -99,7 +99,7 @@ void Ui::rebuild() {
     }
     player.apply(installed); player.apply(available); player.apply(pending);
     visible = makeView(entries(), settings, library, query, filter, updatesOnly && library == Library::Available, remoteGenre,
-                       serverFavoritesOnly && library == Library::Available);
+                       serverFavoritesOnly && library == Library::Available, serverGroupByGame);
     uniqueShown = installable = 0; std::vector<bool> seen(entries().size());
     for (const auto& item : visible) if (!seen[item.index]) {
         seen[item.index] = true; ++uniqueShown;
@@ -128,7 +128,7 @@ ViewState Ui::captureView() const {
     for (size_t i = 0; i < 2; ++i) {
         const auto which = i ? Library::Available : Library::Installed;
         const auto& list = i ? available : installed;
-        const auto view = makeView(list, settings, which, query, filter, updatesOnly && i, remoteGenre, serverFavoritesOnly && i);
+        const auto view = makeView(list, settings, which, query, filter, updatesOnly && i, remoteGenre, serverFavoritesOnly && i, serverGroupByGame);
         auto& cursor = state.cursor[i]; cursor.index = selected[i];
         if (!view.empty()) {
             const auto& entry = list[view[std::min(selected[i], view.size() - 1)].index];
@@ -150,7 +150,7 @@ void Ui::restoreView(const ViewState& state) {
     sidebarIndex = activeSidebarIndex();
     for (size_t i = 0; i < 2; ++i) {
         const auto& list = i ? available : installed;
-        const auto view = makeView(list, settings, i ? Library::Available : Library::Installed, query, filter, updatesOnly && i, remoteGenre, serverFavoritesOnly && i);
+        const auto view = makeView(list, settings, i ? Library::Available : Library::Installed, query, filter, updatesOnly && i, remoteGenre, serverFavoritesOnly && i, serverGroupByGame);
         const auto& cursor = state.cursor[i];
         selected[i] = view.empty() ? 0 : std::min(cursor.index, view.size() - 1);
         std::optional<size_t> fallback;

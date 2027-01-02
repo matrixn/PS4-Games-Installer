@@ -123,7 +123,7 @@ bool matchesLocal(const Entry& entry, const LocalFilter& filter) {
     return true;
 }
 std::vector<VisibleEntry> makeView(const std::vector<Entry>& entries, const Settings& s,
-                                 Library library, const std::string& query, const LocalFilter& filter, bool updatesOnly, const std::string& genre, bool serverFavoritesOnly) {
+                                 Library library, const std::string& query, const LocalFilter& filter, bool updatesOnly, const std::string& genre, bool serverFavoritesOnly, bool groupByGame) {
     std::vector<VisibleEntry> out;
     auto q = lower(query);
     std::map<std::string, std::string> titleNames;
@@ -131,7 +131,7 @@ std::vector<VisibleEntry> makeView(const std::vector<Entry>& entries, const Sett
     // When viewing Available games across Both storages, collapse duplicate base-game entries
     // sharing the same Title ID into a single card while GamePage lists every downloadable source.
     std::map<std::string, size_t> groupedBasePos;
-    const bool collapseMultiSource = (library == Library::Available && !updatesOnly && s.grouping != Grouping::Title);
+    const bool collapseMultiSource = (groupByGame && library == Library::Available && !updatesOnly && s.grouping != Grouping::Title);
     for (size_t i = 0; i < entries.size(); ++i) {
         const auto& e = entries[i];
         if (library == Library::Available) {

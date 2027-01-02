@@ -1,5 +1,16 @@
 # Changelog
 
+## r50.91
+
+- **Speed Test Moved to `Square` (`□`) (`src/ui_details.cpp`, `src/render.cpp`)**:
+  - Replaced `TouchPad` speed-test trigger on `GamePage` tabs `0..2` with **`Button::Square`** (`□`).
+  - Replaced `Touch: Test` pill with a crisp pink square icon + `Test`, updated `SELECTED PACKAGE` copy to `Speed not tested (Square)`, and updated bottom hints to `□ Speed test`.
+- **Hide Empty `INSTALL NOTES` Tab (`src/ui_details.cpp`, `src/render.cpp`)**:
+  - `INSTALL NOTES` tab is now hidden when a game has no server `install_notes` (`5` evenly spaced tabs instead of `6`; `L1`/`R1` skips tab `5`).
+- **Synced `group_by_game` & Source Pill Priority (`src/ui.hpp`, `src/library.hpp`, `src/library.cpp`, `src/ui.cpp`, `src/app.cpp`, `src/render.cpp`)**:
+  - Reads `group_by_game` from Playarr Server `v0.2.90` feed JSON and `/api/v1/speedtest/sources` (configured next to the `[RUS]` filter in Admin Settings → Scanning).
+  - Prioritizes `local` first on 3+ source tiles (`local`, `cloud-feral`, `+1`).
+
 ## r50.90
 
 - **Source Tags & `Both`-Storage Grouping (`src/catalog.hpp`, `src/catalog.cpp`, `src/library.cpp`, `src/render.cpp`)**:

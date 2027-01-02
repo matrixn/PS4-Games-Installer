@@ -123,8 +123,11 @@ bool Ui::handleDetails(Button button) {
             featureNotice = "Opening trailer: " + gameEntry.igdb.videos[0].name;
             return true;
         }
+        const bool hasNotes = !gameEntry.installNotes.empty();
+        const size_t tabCount = hasNotes ? 6 : 5;
+        if (!hasNotes && gameTab == 5) gameTab = 0;
         if (button == Button::L1 || button == Button::R1) {
-            gameTab = (gameTab + (button == Button::L1 ? 5 : 1)) % 6;
+            gameTab = (gameTab + (button == Button::L1 ? tabCount - 1 : 1)) % tabCount;
             gamePackageIndex = detailIndex = detailScroll = 0; pending = gameEntry; featureNotice.clear(); return true;
         }
         if (gameTab == 5) {
@@ -175,7 +178,7 @@ bool Ui::handleDetails(Button button) {
             return true;
         }
         const auto packages = gamePackages();
-        if (button == Button::TouchPad) {
+        if (button == Button::Square) {
             if (speedTesting) {
                 featureNotice = "Speed test already running...";
             } else {
