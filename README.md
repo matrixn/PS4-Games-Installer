@@ -17,6 +17,8 @@ Works only on a **jailbroken PS4**; tested on **PS4 11.00 + GoldHEN**.
 - **Console Pairing & Save Metadata Sync (`r50.47`)**: open **Settings → Accounts → Link Console / Account (`/activate`)** to pair your PS4 via an 8-character code on Playarr Server, then sync your live installed games and `/user/home/<uid>/savedata/<TITLE_ID>/` save metadata (`hash`, `size`, `files`, `updated_at`) to **`/consoles`**.
 - **Debug Mode & Video Debug Console**: toggle `Debug mode` in Settings to inspect live video playback diagnostics.
 - **Multi-Language Support (EN / RO)**: switchable live inside Settings.
+- **Cloud Storage Support (TorBox & Feral Hosting)**: install `.pkg` files directly from **TorBox** or **Feral Hosting / Remote HTTP** cloud storage configured in Playarr Server (`Settings → Storage`) via direct `HTTP 302` CDN redirects (0 MB NAS traffic).
+- **Per-Game `INSTALL NOTES` Tab (`r50.68`)**: displays custom installation steps, backport notes, and warnings synced live from Playarr Server on every game's `GamePage`.
 - **GamePage Performance (`r50.46`)**: skips animated background orbs on `Screen::GamePage` where the game backdrop covers the full `1920x1080` screen.
 
 [Project](https://github.com/e1z0/PS4-Games-Installer) ·

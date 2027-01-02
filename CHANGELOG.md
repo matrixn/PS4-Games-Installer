@@ -1,5 +1,9 @@
 # Changelog
 
+## r50.69
+
+- Update **`Screen::About`** (`src/render.cpp`) and **`README.md`** to list **TorBox** and **Feral Hosting** cloud storage support alongside internal NAS libraries (via Playarr Server `v0.2.82+` direct `HTTP 302` CDN redirects) and the **`INSTALL NOTES`** tab.
+
 ## r50.68
 
 - Add a dedicated **`INSTALL NOTES`** tab (tab index `5`) on **`Screen::GamePage`** displaying per-game custom installation steps/warnings sent from Playarr Server (`install_notes` in catalog JSON):
