@@ -1,5 +1,16 @@
 # Changelog
 
+## r50.90
+
+- **Source Tags & `Both`-Storage Grouping (`src/catalog.hpp`, `src/catalog.cpp`, `src/library.cpp`, `src/render.cpp`)**:
+  - Parsed `source_id`, `source_name`, `source_provider`, and `source_label` from catalog feeds (with URL/hostname fallback: `local`, `cloud-feral`, `cloud-torbox`, `cloud-<host>`).
+  - Grouped duplicate base-game entries sharing the same `titleId` into a **single card** in `Available` (preferring `local` representative) while displaying color-coded source pill(s) on every card and keeping all variants selectable on `GamePage`.
+  - Expanded **`GamePage` Tab 0 (`SYNOPSIS`)** to show all available base-game sources side-by-side when a game exists on multiple sources so users can choose source X or Y directly to download.
+- **Per-Source Speed Test & Touchpad Shortcut (`src/ui.hpp`, `src/pad_native.hpp`, `src/video.cpp`, `src/http.cpp`, `src/app.cpp`, `src/ui_details.cpp`, `src/render.cpp`)**:
+  - Added **`Button::TouchPad`** (`ORBIS_PAD_BUTTON_TOUCH_PAD` / `0x00100000u` on PS4, `SDLK_f` on desktop) and a crisp **`TOUCH`** hint icon.
+  - Added **`Settings → Connection → Source Speed Test`** (always visible) and **`Touch: Test`** / **`XX.X MB/s`** pills next to every downloadable source row on `GamePage` (plus `Source` and `Speed` in the right-hand package panel).
+  - Implemented zero-buffer Range/redirect `httpSpeedTestDownload()` (host libcurl + native `sceHttp`), local `speedtests.json` persistence, and `POST /api/v1/speedtest/report` telemetry to **Playarr Server `v0.2.89`**.
+
 ## r50.89
 
 - **3-Step First-Run Setup Wizard (`src/ui.hpp`, `src/ui.cpp`, `src/app.cpp`, `src/render.cpp`, `src/main.cpp`)**:

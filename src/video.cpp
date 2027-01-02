@@ -125,6 +125,7 @@ std::vector<Button> Video::input(Ui& ui) {
                 case SDLK_PAGEDOWN: if (!repeated) buttons.push_back(Button::R2); break;
                 case SDLK_q: if (!repeated) buttons.push_back(Button::L1); break;
                 case SDLK_e: if (!repeated) buttons.push_back(Button::R1); break;
+                case SDLK_f: if (!repeated) buttons.push_back(Button::TouchPad); break;
             }
         }
     }

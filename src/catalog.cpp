@@ -117,7 +117,15 @@ std::vector<Entry> parseCatalog(const std::string& text, const std::string& cate
         entry.installNotes = field(item, "install_notes");
         if (entry.installNotes.size() > 16384) entry.installNotes.resize(16384);
         entry.packageType = lower(field(item, "package_type"));
+        entry.sourceId = field(item, "source_id");
+        entry.sourceName = field(item, "source_name");
+        entry.sourceProvider = field(item, "source_provider");
+        entry.sourceLabel = field(item, "source_label");
         if (const auto* igdb = cJSON_GetObjectItemCaseSensitive(item, "igdb"); cJSON_IsObject(igdb)) {
+            if (entry.sourceId.empty()) entry.sourceId = field(igdb, "source_id");
+            if (entry.sourceName.empty()) entry.sourceName = field(igdb, "source_name");
+            if (entry.sourceProvider.empty()) entry.sourceProvider = field(igdb, "provider");
+            if (entry.sourceLabel.empty()) entry.sourceLabel = field(igdb, "source_label");
             std::unique_ptr<char, decltype(&cJSON_free)> json(printJson(igdb), cJSON_free);
             if (json) readIgdb(entry, json.get());
         }
@@ -197,6 +205,10 @@ std::string serializeCatalog(const std::vector<Entry>& entries) {
         cJSON_DeleteItemFromObjectCaseSensitive(item, "is_excluded");
         cJSON_AddBoolToObject(item, "is_favorite", e.serverFavorite);
         if (!e.packageType.empty()) set("package_type",e.packageType);
+        if (!e.sourceId.empty()) set("source_id", e.sourceId);
+        if (!e.sourceName.empty()) set("source_name", e.sourceName);
+        if (!e.sourceProvider.empty()) set("source_provider", e.sourceProvider);
+        if (!e.sourceLabel.empty()) set("source_label", e.sourceLabel);
         if (!e.igdbJson.empty()) {
             auto* igdb=cJSON_Parse(e.igdbJson.c_str());
             if(cJSON_IsObject(igdb))cJSON_AddItemToObject(item,"igdb",igdb);else cJSON_Delete(igdb);
@@ -221,5 +233,37 @@ std::string readFile(const std::string& path, size_t limit) {
     }
     if (std::ferror(f)) throw std::runtime_error("Failed reading " + path);
     return text;
+}
+std::string entrySourceLabel(const Entry& entry) {
+    if (!entry.sourceLabel.empty()) return entry.sourceLabel;
+    const std::string prov = lower(entry.sourceProvider);
+    if (prov == "local" || prov == "internal") return "local";
+    if (prov == "feral") return "cloud-feral";
+    if (prov == "torbox") return "cloud-torbox";
+    if (entry.url.find("/cloud/pkg/") != std::string::npos) {
+        const auto pos = entry.url.find("/cloud/pkg/") + 11;
+        const auto slash = entry.url.find('/', pos);
+        if (slash != std::string::npos && slash > pos) {
+            std::string seg = lower(entry.url.substr(pos, slash - pos));
+            if (seg.find("feral") != std::string::npos) return "cloud-feral";
+            if (seg.find("torbox") != std::string::npos) return "cloud-torbox";
+            if (seg.size() > 16) seg.resize(16);
+            return seg.rfind("cloud-", 0) == 0 ? seg : ("cloud-" + seg);
+        }
+        return "cloud";
+    }
+    if (entry.url.find("/pkg/") != std::string::npos) return "local";
+    if (isHttpUrl(entry.url)) {
+        const size_t begin = entry.url.find("://") + 3;
+        const size_t end = entry.url.find_first_of("/:?#", begin);
+        std::string host = lower(entry.url.substr(begin, end == std::string::npos ? end : end - begin));
+        if (!host.empty()) {
+            const auto dot = host.find('.');
+            if (dot != std::string::npos && host.size() > 18) host = host.substr(0, dot);
+            if (host.size() > 16) host.resize(16);
+            return "cloud-" + host;
+        }
+    }
+    return "";
 }
 }

@@ -13,6 +13,8 @@ std::string httpGet(const std::string& url, size_t limit = MaxCatalogBytes, cons
 std::string httpPostJson(const std::string& url, const std::string& jsonBody, const std::string& bearerToken = "", size_t limit = 64 * 1024);
 // Public artwork has a separate console HTTPS compatibility policy.
 std::string httpGetArtwork(const std::string& url, size_t limit, const std::atomic<bool>* cancelled = nullptr);
+struct SpeedTestDownloadResult { uint64_t bytes = 0; int64_t durationMs = 0; };
+SpeedTestDownloadResult httpSpeedTestDownload(const std::string& url, uint64_t maxBytes, const std::atomic<bool>* cancelled = nullptr);
 struct HttpTransferInfo { int status = 0; uint64_t length = 0; std::string effectiveUrl; };
 // Bounded-memory package transfer. Returning false from the sink stops a probe
 // without downloading the remaining body. total is the response Content-Length.

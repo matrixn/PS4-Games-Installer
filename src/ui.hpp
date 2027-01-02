@@ -10,13 +10,20 @@
 #include <optional>
 
 namespace psgi {
-enum class Button { Up, Down, Left, Right, Cross, Circle, Square, Triangle, Options, L1, R1, L2, R2, ExitCombo };
+enum class Button { Up, Down, Left, Right, Cross, Circle, Square, Triangle, Options, L1, R1, L2, R2, ExitCombo, TouchPad };
 // Selectable lists wrap at both ends; first supports lists with reserved rows.
 void moveMenuSelection(Button button, size_t& selection, size_t count, size_t first = 0);
 enum class Screen { Splash, Dashboard, Options, Settings, GameStyle, GamePage, Sources, Storage, Details, Actions, Rating, LocalInfo, PickCategory, PickTags, DiscardLocal, Collections, ConfirmDeleteCollection, About, ConfirmExit, ConfirmInstall, InstallError, ConfirmUninstall, Discard, Keyboard,
     BulkMenu, ConfirmBulkClear, SavedCollections, EditSaved, ConfirmDeleteSaved, Queue, QueueDetails, ConfirmCancelQueue, Backups, BackupFiles, ConfirmRestore, SourceSetup, Packages, Cleanup, ConfirmCleanup, Diagnostics, Search, ConfirmClearSearches, JumpLetter, ServerProfiles, ConfirmDeleteProfile, Screenshots, Videos, ArchiveAccount, Discovery, ConfirmUnlink, PairConsole, Wizard, ConfirmResetSettings };
 enum class CommandType { Refresh, Save, Test, Storage, SetStorage, ClearArtwork, RefreshArtwork, Install, Uninstall, Rate, SaveLocalInfo, CreateCollection, RenameCollection, DeleteCollection, Launch, Keyboard, Quit,
-    BulkAssign, SaveSavedCollection, DeleteSavedCollection, ScanBackups, ExportBackup, RestoreBackup, TestSource, RetryQueue, CancelQueue, ClearQueue, RefreshQueue, ScanUsage, RunStorageDiagnostics, RepairStorage, CleanStaging, ExportDiagnostics, SaveSession, RemoveQueue, OpenMedia, ArchiveSignIn, ArchiveSignOut, Discover, PairConsole, UnlinkConsole, CheckUpdate, ResetSettings };
+    BulkAssign, SaveSavedCollection, DeleteSavedCollection, ScanBackups, ExportBackup, RestoreBackup, TestSource, RetryQueue, CancelQueue, ClearQueue, RefreshQueue, ScanUsage, RunStorageDiagnostics, RepairStorage, CleanStaging, ExportDiagnostics, SaveSession, RemoveQueue, OpenMedia, ArchiveSignIn, ArchiveSignOut, Discover, PairConsole, UnlinkConsole, CheckUpdate, ResetSettings, RunSpeedTest };
+struct SourceSpeedResult {
+    std::string sourceId, sourceName, provider, label, testUrl, error;
+    double mbps = 0.0;
+    uint64_t bytes = 0;
+    int64_t durationMs = 0;
+    int64_t testedAt = 0;
+};
 struct Command {
     CommandType type; Entry entry; size_t source = 0; std::string text;
     std::optional<Settings> configuration = {}; std::optional<LocalInfo> personal = {}; std::string previous = {};
@@ -113,6 +120,9 @@ public:
     int64_t consolePairingExpiresAt = 0;
     int64_t consolePairingTotalSec = 600;
     bool consolePairingBusy = false;
+    std::vector<SourceSpeedResult> sourceSpeeds;
+    bool speedTesting = false;
+    std::string speedTestNotice;
     size_t archiveIndex = 0;
     std::vector<std::string> recentSearches;
     size_t searchIndex = 0, jumpIndex = 0, profileIndex = 0;
@@ -157,6 +167,9 @@ public:
     void openDetails(Screen from);
     void openGamePage(const Entry& entry);
     std::vector<size_t> gamePackages() const;
+    std::vector<std::string> entrySourceLabels(const Entry& entry) const;
+    const SourceSpeedResult* findSourceSpeed(const Entry& entry) const;
+    std::string speedTestSummaryText() const;
     Entry screenshot() const;
     std::vector<std::string> videoRows() const;
     std::vector<std::string> genres() const;

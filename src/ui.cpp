@@ -302,9 +302,9 @@ void Ui::resetAvailableFilters() {
 std::vector<size_t> Ui::settingIndices() const {
     const bool dbg = (screen == Screen::Settings) ? draft.debugMode : settings.debugMode;
     switch (settingsTab % 4) {
-        case 0: // Connection (Search LAN, Games JSON URL, Test Connection [debug only], Additional Sources, Server Profiles)
-            if (dbg) return {0, 1, 9, 2, 17};
-            return {0, 1, 2, 17};
+        case 0: // Connection (Search LAN, Games JSON URL, Source Speed Test, Test Connection [debug only], Additional Sources, Server Profiles)
+            if (dbg) return {0, 1, 28, 9, 2, 17};
+            return {0, 1, 28, 2, 17};
         case 1: // Display (Background Animation, Refresh on Startup, rest below)
             return {7, 8, 22, 20, 21, 23};
         case 2: // Storage
@@ -328,7 +328,8 @@ std::vector<std::string> Ui::settingRows() const {
         "Link Console / Account (/activate)",
         "Check for Playarr update",
         "Run Setup Wizard",
-        "Reset All Settings"};
+        "Reset All Settings",
+        "Source Speed Test"};
     std::vector<std::string> rows;
     for (auto index : settingIndices()) rows.push_back(all.at(index));
     return rows;
@@ -904,6 +905,18 @@ void Ui::handle(Button b) {
         if (selectedSetting == 0) {
             if (b == Button::Cross) {
                 startDiscovery();
+            }
+            return;
+        }
+        if (selectedSetting == 28) {
+            if (b == Button::Cross) {
+                if (speedTesting) settingsNotice = "Speed test already running...";
+                else {
+                    speedTesting = true;
+                    speedTestNotice = "Starting source speed test...";
+                    settingsNotice = "Running source speed test...";
+                    commands.push_back({CommandType::RunSpeedTest, {}, 0, ""});
+                }
             }
             return;
         }

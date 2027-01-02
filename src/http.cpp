@@ -518,6 +518,120 @@ std::string httpGet(const std::string& url, size_t limit, const std::atomic<bool
 std::string httpGetArtwork(const std::string& url, size_t limit, const std::atomic<bool>* cancelled) {
     return getDocument(url, limit, cancelled, true);
 }
+SpeedTestDownloadResult httpSpeedTestDownload(const std::string& url, uint64_t maxBytes, const std::atomic<bool>* cancelled) {
+    if (!isHttpUrl(url)) throw std::runtime_error("Invalid speed-test URL");
+    if (maxBytes == 0) maxBytes = 4 * 1024 * 1024;
+    if (maxBytes > 16 * 1024 * 1024) maxBytes = 16 * 1024 * 1024;
+    uint64_t got = 0;
+    auto started = std::chrono::steady_clock::now();
+    bool timerStarted = false;
+    std::string current = url;
+#ifdef PSGI_HOST
+    static const CURLcode initialized = curl_global_init(CURL_GLOBAL_DEFAULT);
+    if (initialized != CURLE_OK) throw std::runtime_error("curl initialization failed");
+    const std::string rangeHdr = "0-" + std::to_string(maxBytes - 1);
+    for (unsigned redirects = 0;; ++redirects) {
+        if (cancelled && *cancelled) throw std::runtime_error("Speed test cancelled");
+        std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl(curl_easy_init(), curl_easy_cleanup);
+        if (!curl) throw std::runtime_error("curl allocation failed");
+        Headers headers;
+        struct Ctx {
+            uint64_t* got; uint64_t maxBytes; bool* timerStarted;
+            std::chrono::steady_clock::time_point* started;
+            const std::atomic<bool>* cancelled;
+            bool stopped = false;
+            CURL* curl = nullptr;
+        } ctx{&got, maxBytes, &timerStarted, &started, cancelled, false, curl.get()};
+        curl_easy_setopt(curl.get(), CURLOPT_URL, current.c_str());
+        curl_easy_setopt(curl.get(), CURLOPT_PROTOCOLS_STR, "http,https");
+        curl_easy_setopt(curl.get(), CURLOPT_FOLLOWLOCATION, 0L);
+        curl_easy_setopt(curl.get(), CURLOPT_RANGE, rangeHdr.c_str());
+        curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT, 8L);
+        curl_easy_setopt(curl.get(), CURLOPT_TIMEOUT, 20L);
+        curl_easy_setopt(curl.get(), CURLOPT_NOSIGNAL, 1L);
+        curl_easy_setopt(curl.get(), CURLOPT_USERAGENT, "Playarr-SpeedTest/1.0");
+        curl_easy_setopt(curl.get(), CURLOPT_HEADERFUNCTION, receiveHeaders);
+        curl_easy_setopt(curl.get(), CURLOPT_HEADERDATA, &headers);
+        curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &ctx);
+        curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, +[](char*, size_t s, size_t n, void* u) -> size_t {
+            auto* c = static_cast<Ctx*>(u);
+            long status = 0;
+            curl_easy_getinfo(c->curl, CURLINFO_RESPONSE_CODE, &status);
+            if (isHttpRedirect(static_cast<int>(status))) return 0;
+            if (c->cancelled && *c->cancelled) { c->stopped = true; return 0; }
+            if (!*c->timerStarted) { *c->timerStarted = true; *c->started = std::chrono::steady_clock::now(); }
+            const size_t sz = s * n;
+            *c->got += sz;
+            if (*c->got >= c->maxBytes) { c->stopped = true; return 0; }
+            return sz;
+        });
+        CURLcode rc = curl_easy_perform(curl.get());
+        long status = 0;
+        curl_easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, &status);
+        if (isHttpRedirect(static_cast<int>(status))) {
+            current = nextHttpUrl(current, redirectLocation(headers.text), redirects);
+            got = 0; timerStarted = false;
+            continue;
+        }
+        if (cancelled && *cancelled) throw std::runtime_error("Speed test cancelled");
+        if (rc != CURLE_OK && !(ctx.stopped && rc == CURLE_WRITE_ERROR))
+            throw std::runtime_error(std::string("Speed test failed: ") + curl_easy_strerror(rc));
+        if (status != 200 && status != 206)
+            throw std::runtime_error("Speed test HTTP " + std::to_string(status));
+        break;
+    }
+#else
+    auto& net = network(); auto& api = net.api;
+    const std::string rangeHdr = "bytes=0-" + std::to_string(maxBytes - 1);
+    for (unsigned redirects = 0;; ++redirects) {
+        if (cancelled && *cancelled) throw std::runtime_error("Speed test cancelled");
+        Request r{api};
+        r.tmpl = api.createTemplate(net.http, "Playarr-SpeedTest/1.0", ORBIS_HTTP_VERSION_1_1, 0);
+        check(r.tmpl, "Speed test template");
+        setRequestPolicy(api, r.tmpl, false);
+        check(api.setRecvTimeout(r.tmpl, 15000000), "Speed test read timeout");
+        check(api.setConnectTimeout(r.tmpl, 8000000), "Speed test connect timeout");
+        r.conn = api.createConnection(r.tmpl, current.c_str(), true);
+        check(r.conn, "Speed test connection");
+        r.req = api.createRequest(r.conn, ORBIS_METHOD_GET, current.c_str(), 0);
+        check(r.req, "Speed test request");
+        check(api.addHeader(r.req, "Range", rangeHdr.c_str(), 0), "Speed test range");
+        check(api.addHeader(r.req, "Cache-Control", "no-store", 0), "Speed test no-store");
+        const int sent = api.send(r.req, nullptr, 0);
+        check(sent, "Send speed test");
+        int status = 0;
+        check(api.getStatus(r.req, &status), "Speed test status");
+        if (isHttpRedirect(status)) {
+            current = nextHttpUrl(current, requestLocation(api, r.req), redirects);
+            api.abort(r.req);
+            got = 0; timerStarted = false;
+            continue;
+        }
+        if (status != 200 && status != 206) {
+            api.abort(r.req);
+            throw std::runtime_error("Speed test HTTP " + std::to_string(status));
+        }
+        std::vector<char> block(32768);
+        started = std::chrono::steady_clock::now();
+        timerStarted = true;
+        while (got < maxBytes) {
+            if (cancelled && *cancelled) { api.abort(r.req); throw std::runtime_error("Speed test cancelled"); }
+            const int n = api.read(r.req, block.data(), block.size());
+            check(n, "Read speed test");
+            if (n <= 0) break;
+            got += static_cast<uint64_t>(n);
+            if (std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - started).count() >= 12) break;
+        }
+        api.abort(r.req);
+        break;
+    }
+#endif
+    const auto ms = timerStarted
+        ? std::max<int64_t>(1, std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count())
+        : 1;
+    if (got == 0) throw std::runtime_error("Speed test received 0 bytes");
+    return {got, ms};
+}
 std::string httpPostJson(const std::string& url, const std::string& jsonBody, const std::string& bearerToken, size_t limit) {
     if (!isHttpUrl(url)) throw std::runtime_error("Invalid server URL");
     std::string out;

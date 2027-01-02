@@ -175,6 +175,17 @@ bool Ui::handleDetails(Button button) {
             return true;
         }
         const auto packages = gamePackages();
+        if (button == Button::TouchPad) {
+            if (speedTesting) {
+                featureNotice = "Speed test already running...";
+            } else {
+                speedTesting = true;
+                speedTestNotice = "Starting source speed test...";
+                featureNotice = "Running source speed test...";
+                commands.push_back({CommandType::RunSpeedTest, {}, 0, ""});
+            }
+            return true;
+        }
         moveMenuSelection(button, gamePackageIndex, packages.size());
         if (button == Button::Cross) {
             if (packages.empty()) { featureNotice = "No package available for this tab."; return true; }
@@ -243,5 +254,63 @@ size_t Ui::activeSidebarIndex() const {
         if(rows[i].kind==(serverFavoritesOnly ? 3 : updatesOnly ? 2 : unsigned(library)))
             return i;
     return size_t(library) + 1;
+}
+std::vector<std::string> Ui::entrySourceLabels(const Entry& entry) const {
+    std::vector<std::string> out;
+    auto pushUnique = [&](const std::string& lbl) {
+        if (lbl.empty()) return;
+        for (const auto& existing : out) if (lower(existing) == lower(lbl)) return;
+        out.push_back(lbl);
+    };
+    if (!entry.titleId.empty() && packageKind(entry) == 0) {
+        for (const auto& av : available) {
+            if (packageKind(av) == 0 && lower(av.titleId) == lower(entry.titleId)) {
+                pushUnique(entrySourceLabel(av));
+            }
+        }
+    }
+    if (out.empty()) pushUnique(entrySourceLabel(entry));
+    std::sort(out.begin(), out.end(), [](const std::string& a, const std::string& b) {
+        const bool al = lower(a) == "local", bl = lower(b) == "local";
+        if (al != bl) return al;
+        return lower(a) < lower(b);
+    });
+    return out;
+}
+const SourceSpeedResult* Ui::findSourceSpeed(const Entry& entry) const {
+    const std::string sid = lower(entry.sourceId);
+    const std::string lbl = lower(entrySourceLabel(entry));
+    if (!sid.empty()) {
+        for (const auto& sp : sourceSpeeds) {
+            if (lower(sp.sourceId) == sid && sp.mbps > 0.0) return &sp;
+        }
+    }
+    if (!lbl.empty()) {
+        for (const auto& sp : sourceSpeeds) {
+            if (lower(sp.label) == lbl && sp.mbps > 0.0) return &sp;
+        }
+        if (lbl == "local") {
+            for (const auto& sp : sourceSpeeds) {
+                if ((lower(sp.sourceId) == "internal" || lower(sp.sourceId) == "local") && sp.mbps > 0.0) return &sp;
+            }
+        }
+    }
+    return nullptr;
+}
+std::string Ui::speedTestSummaryText() const {
+    if (speedTesting && !speedTestNotice.empty()) return speedTestNotice;
+    if (sourceSpeeds.empty()) return "Test download speed for each active storage source (Local, Feral, TorBox) and share telemetry.";
+    std::string out;
+    for (const auto& sp : sourceSpeeds) {
+        if (!out.empty()) out += "   ·   ";
+        if (sp.mbps > 0.0) {
+            char buf[64];
+            std::snprintf(buf, sizeof(buf), "%s: %.1f MB/s", sp.label.c_str(), sp.mbps);
+            out += buf;
+        } else {
+            out += sp.label + ": err";
+        }
+    }
+    return out;
 }
 }

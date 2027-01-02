@@ -9,6 +9,7 @@
 #include "json.hpp"
 #include "revision.hpp"
 #include <chrono>
+#include <cmath>
 #include <ctime>
 #include <cstdio>
 #include <fcntl.h>
@@ -37,7 +38,7 @@ int64_t nowUtcEpoch() {
     return std::chrono::duration_cast<std::chrono::seconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
 }
-enum class ResultKind { Local, Remote, Test, Storage, Download, Install, Uninstall, Poll, Cancel, SourceTest, Maintenance, ArchiveLogin };
+enum class ResultKind { Local, Remote, Test, Storage, Download, Install, Uninstall, Poll, Cancel, SourceTest, Maintenance, ArchiveLogin, SpeedTest };
 struct Result {
     ResultKind kind = ResultKind::Test;
     std::optional<std::vector<Entry>> local, remote;
@@ -53,7 +54,62 @@ struct Result {
     bool backgroundTransfer = false;
     std::optional<StorageUsage> usage;
     std::optional<ArchiveSession> archiveSession;
+    std::optional<std::vector<SourceSpeedResult>> speedResults;
 };
+std::vector<SourceSpeedResult> loadSpeedTests(const std::string& directory) {
+    std::vector<SourceSpeedResult> out;
+    try {
+        const auto text = readFile(directory + "/speedtests.json", 256 * 1024);
+        std::unique_ptr<cJSON, decltype(&cJSON_Delete)> root(cJSON_Parse(text.c_str()), cJSON_Delete);
+        if (!cJSON_IsArray(root.get())) return out;
+        for (auto* it = root->child; it; it = it->next) {
+            if (!cJSON_IsObject(it)) continue;
+            SourceSpeedResult r;
+            auto getStr = [&](const char* k) -> std::string {
+                auto* v = cJSON_GetObjectItemCaseSensitive(it, k);
+                return cJSON_IsString(v) ? v->valuestring : "";
+            };
+            auto getNum = [&](const char* k) -> double {
+                auto* v = cJSON_GetObjectItemCaseSensitive(it, k);
+                return cJSON_IsNumber(v) ? v->valuedouble : 0.0;
+            };
+            r.sourceId = getStr("source_id");
+            r.sourceName = getStr("source_name");
+            r.provider = getStr("provider");
+            r.label = getStr("label");
+            r.error = getStr("error");
+            r.mbps = getNum("mbps");
+            r.bytes = static_cast<uint64_t>(std::max(0.0, getNum("bytes")));
+            r.durationMs = static_cast<int64_t>(std::max(0.0, getNum("duration_ms")));
+            r.testedAt = static_cast<int64_t>(std::max(0.0, getNum("tested_at")));
+            if (!r.sourceId.empty() || !r.label.empty()) out.push_back(std::move(r));
+        }
+    } catch (...) {}
+    return out;
+}
+void saveSpeedTests(const std::string& directory, const std::vector<SourceSpeedResult>& results) {
+    std::unique_ptr<cJSON, decltype(&cJSON_Delete)> arr(cJSON_CreateArray(), cJSON_Delete);
+    for (const auto& r : results) {
+        auto* o = cJSON_CreateObject();
+        cJSON_AddStringToObject(o, "source_id", r.sourceId.c_str());
+        cJSON_AddStringToObject(o, "source_name", r.sourceName.c_str());
+        cJSON_AddStringToObject(o, "provider", r.provider.c_str());
+        cJSON_AddStringToObject(o, "label", r.label.c_str());
+        if (!r.error.empty()) cJSON_AddStringToObject(o, "error", r.error.c_str());
+        cJSON_AddNumberToObject(o, "mbps", r.mbps);
+        cJSON_AddNumberToObject(o, "bytes", static_cast<double>(r.bytes));
+        cJSON_AddNumberToObject(o, "duration_ms", static_cast<double>(r.durationMs));
+        cJSON_AddNumberToObject(o, "tested_at", static_cast<double>(r.testedAt));
+        cJSON_AddItemToArray(arr.get(), o);
+    }
+    std::unique_ptr<char, decltype(&cJSON_free)> json(printJson(arr.get()), cJSON_free);
+    if (!json) return;
+    const std::string path = directory + "/speedtests.json";
+    if (FILE* f = std::fopen(path.c_str(), "wb")) {
+        std::fputs(json.get(), f);
+        std::fclose(f);
+    }
+}
 struct TransferUpdate { std::string url; QueueStage stage; uint64_t bytes = 0, total = 0; };
 constexpr size_t CacheLimit = 64 * 1024 * 1024;
 std::string ensureDirectory(const std::string& path) {
@@ -226,6 +282,7 @@ App::App(const std::string& data, bool preview)
             ui.consolePairingExpiresAt = nowUtcEpoch() + 600;
         }
     }
+    ui.sourceSpeeds = loadSpeedTests(directory);
     log("Preparing cached library views");
     ui.rebuild();
     log("Startup library views ready");
@@ -558,6 +615,17 @@ void App::tick(double elapsed, Video& video) {
         }
         if (result->usage) ui.usage = *result->usage;
         if (result->kind == ResultKind::Maintenance) { cleaningStaging = false; ui.featureNotice = result->message; }
+        if (result->kind == ResultKind::SpeedTest) {
+            ui.speedTesting = false;
+            if (result->speedResults) {
+                ui.sourceSpeeds = *result->speedResults;
+                if (!demo) saveSpeedTests(directory, ui.sourceSpeeds);
+            }
+            ui.speedTestNotice = result->message;
+            ui.settingsNotice = result->message;
+            ui.featureNotice = result->message;
+            ui.status = result->message;
+        }
         if (result->kind == ResultKind::ArchiveLogin) {
             ui.archiveBusy = false;
             if (result->archiveSession) archiveSession = std::move(*result->archiveSession);
@@ -1198,6 +1266,102 @@ void App::tick(double elapsed, Video& video) {
                     ui.openWizard(0);
                     ui.status = ui.wizardNotice = "Settings reset. Starting Setup Wizard.";
                     if (!demo) log("Settings reset to defaults; reopened Setup Wizard");
+                    break;
+                }
+                case CommandType::RunSpeedTest: {
+                    const std::string feedUrl = ui.draft.sources.empty() ? "" : ui.draft.sources[0].url;
+                    const std::string origin = serverOriginFromFeedUrl(feedUrl);
+                    if (origin.empty()) {
+                        ui.speedTesting = false;
+                        ui.speedTestNotice = ui.settingsNotice = ui.featureNotice = "Set your Playarr Server URL first.";
+                        break;
+                    }
+                    const auto acc = loadAccountState(directory);
+                    const std::string deviceId = acc.deviceId;
+                    const std::string appVer = PSGI_VERSION;
+                    if (!worker->start([this, origin, deviceId, appVer] {
+                        Result r;
+                        r.kind = ResultKind::SpeedTest;
+                        std::vector<SourceSpeedResult> results;
+                        try {
+                            const auto raw = httpGet(origin + "/api/v1/speedtest/sources", 64 * 1024, &worker->cancelled);
+                            std::unique_ptr<cJSON, decltype(&cJSON_Delete)> root(cJSON_Parse(raw.c_str()), cJSON_Delete);
+                            const auto* arr = cJSON_GetObjectItemCaseSensitive(root.get(), "sources");
+                            if (!cJSON_IsArray(arr) || !arr->child) {
+                                r.message = "No active storage sources returned by server.";
+                                return r;
+                            }
+                            for (auto* it = arr->child; it; it = it->next) {
+                                if (worker->cancelled) break;
+                                auto getStr = [&](const char* k) -> std::string {
+                                    auto* v = cJSON_GetObjectItemCaseSensitive(it, k);
+                                    return cJSON_IsString(v) ? v->valuestring : "";
+                                };
+                                SourceSpeedResult sr;
+                                sr.sourceId = getStr("id");
+                                sr.sourceName = getStr("name");
+                                sr.provider = getStr("provider");
+                                sr.label = getStr("label");
+                                sr.testUrl = getStr("test_url");
+                                auto* bv = cJSON_GetObjectItemCaseSensitive(it, "bytes");
+                                uint64_t sampleBytes = cJSON_IsNumber(bv) && bv->valuedouble >= 262144 ? static_cast<uint64_t>(bv->valuedouble) : (4ULL * 1024 * 1024);
+                                if (sr.label.empty()) sr.label = sr.sourceId;
+                                if (sr.testUrl.empty()) sr.testUrl = origin + "/api/v1/speedtest/download?source=" + sr.sourceId + "&bytes=" + std::to_string(sampleBytes);
+                                sr.testedAt = nowUtcEpoch();
+                                try {
+                                    const auto dl = httpSpeedTestDownload(sr.testUrl, sampleBytes, &worker->cancelled);
+                                    sr.bytes = dl.bytes;
+                                    sr.durationMs = dl.durationMs;
+                                    const double sec = std::max(0.001, double(dl.durationMs) / 1000.0);
+                                    sr.mbps = std::round(((double(dl.bytes) / (1024.0 * 1024.0)) / sec) * 10.0) / 10.0;
+                                    if (!demo && sr.mbps > 0.0) {
+                                        std::unique_ptr<cJSON, decltype(&cJSON_Delete)> rep(cJSON_CreateObject(), cJSON_Delete);
+                                        cJSON_AddStringToObject(rep.get(), "source_id", sr.sourceId.c_str());
+                                        cJSON_AddStringToObject(rep.get(), "source_name", sr.sourceName.c_str());
+                                        cJSON_AddStringToObject(rep.get(), "provider", sr.provider.c_str());
+                                        cJSON_AddStringToObject(rep.get(), "label", sr.label.c_str());
+                                        cJSON_AddNumberToObject(rep.get(), "mbps", sr.mbps);
+                                        cJSON_AddNumberToObject(rep.get(), "bytes", static_cast<double>(sr.bytes));
+                                        cJSON_AddNumberToObject(rep.get(), "duration_ms", static_cast<double>(sr.durationMs));
+                                        cJSON_AddStringToObject(rep.get(), "app_version", appVer.c_str());
+                                        cJSON_AddStringToObject(rep.get(), "device_id", deviceId.c_str());
+                                        std::unique_ptr<char, decltype(&cJSON_free)> json(printJson(rep.get()), cJSON_free);
+                                        if (json) {
+                                            try { (void)httpPostJson(origin + "/api/v1/speedtest/report", json.get(), "", 8192); } catch (...) {}
+                                        }
+                                    }
+                                } catch (const std::exception& e) {
+                                    sr.error = e.what();
+                                    log("Speed test failed for " + sr.label + ": " + sr.error);
+                                }
+                                results.push_back(std::move(sr));
+                            }
+                            std::string summary = "Speed test: ";
+                            bool anyOk = false;
+                            for (const auto& sr : results) {
+                                if (anyOk) summary += " · ";
+                                anyOk = true;
+                                if (sr.mbps > 0.0) {
+                                    char buf[64];
+                                    std::snprintf(buf, sizeof(buf), "%s %.1f MB/s", sr.label.c_str(), sr.mbps);
+                                    summary += buf;
+                                } else {
+                                    summary += sr.label + " err";
+                                }
+                            }
+                            r.message = results.empty() ? "No speed test results collected." : summary;
+                            r.speedResults = std::move(results);
+                        } catch (const std::exception& e) {
+                            r.message = std::string("Speed test failed: ") + e.what();
+                        }
+                        return r;
+                    })) {
+                        ui.speedTesting = false;
+                        ui.speedTestNotice = ui.settingsNotice = ui.featureNotice = "Wait for the current task to finish, then retry speed test.";
+                        break;
+                    }
+                    ui.loading = true;
+                    ui.speedTestNotice = ui.settingsNotice = ui.featureNotice = ui.status = "Running download speed test across server sources...";
                     break;
                 }
                 case CommandType::TestSource: {

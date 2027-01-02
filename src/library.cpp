@@ -128,6 +128,10 @@ std::vector<VisibleEntry> makeView(const std::vector<Entry>& entries, const Sett
     auto q = lower(query);
     std::map<std::string, std::string> titleNames;
     if (s.grouping == Grouping::Title) for (const auto& e : entries) if (!e.titleId.empty() && packageKind(e) == 0) titleNames[e.titleId] = e.name;
+    // When viewing Available games across Both storages, collapse duplicate base-game entries
+    // sharing the same Title ID into a single card while GamePage lists every downloadable source.
+    std::map<std::string, size_t> groupedBasePos;
+    const bool collapseMultiSource = (library == Library::Available && !updatesOnly && s.grouping != Grouping::Title);
     for (size_t i = 0; i < entries.size(); ++i) {
         const auto& e = entries[i];
         if (library == Library::Available) {
@@ -138,10 +142,23 @@ std::vector<VisibleEntry> makeView(const std::vector<Entry>& entries, const Sett
         }
         if (!matchesLocal(e, filter)) continue;
         if (library == Library::Available && s.notInstalledOnly && e.installed) continue;
-        std::string searchable = e.name + " " + e.titleId + " " + e.info.category + " " + e.info.description;
+        std::string searchable = e.name + " " + e.titleId + " " + e.info.category + " " + e.info.description + " " + entrySourceLabel(e);
         for (const auto& tag : displayTags(e)) searchable += " " + tag;
         searchable += " " + joinedNames(displayCategories(e)) + " " + joinedNames(e.igdb.publishers) + " " + joinedNames(e.igdb.themes);
         if (!q.empty() && lower(searchable).find(q) == std::string::npos) continue;
+        if (collapseMultiSource && packageKind(e) == 0 && !e.titleId.empty()) {
+            const std::string key = lower(e.titleId);
+            auto found = groupedBasePos.find(key);
+            if (found != groupedBasePos.end()) {
+                // Prefer local representative over cloud when both exist; keep all sources in entries[].
+                const auto& existing = entries[out[found->second].index];
+                const bool newLocal = lower(entrySourceLabel(e)) == "local";
+                const bool oldLocal = lower(entrySourceLabel(existing)) == "local";
+                if (newLocal && !oldLocal) out[found->second].index = i;
+                continue;
+            }
+            groupedBasePos[key] = out.size();
+        }
         std::string group;
         if (s.grouping == Grouping::Category) group = e.category.empty() ? "Unknown" : e.category;
         else if (s.grouping == Grouping::Region) group = e.region.empty() || e.region == "UNK" ? "Unknown" : e.region;

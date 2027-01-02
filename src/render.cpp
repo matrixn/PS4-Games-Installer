@@ -158,7 +158,7 @@ void buttonIcon(Canvas& c, Button button, int x, int baseline, int width) {
             }
             break;
         default: {
-            const std::string label = button == Button::Options ? "OPTIONS" : button == Button::R2 ? "R2" : button == Button::L2 ? "L2 / R2" : (button == Button::Left || button == Button::Right) ? "< / >" : "L1 / R1";
+            const std::string label = button == Button::Options ? "OPTIONS" : button == Button::TouchPad ? "TOUCH" : button == Button::R2 ? "R2" : button == Button::L2 ? "L2 / R2" : (button == Button::Left || button == Button::Right) ? "< / >" : "L1 / R1";
             c.text(label, x + (width - c.textWidth(label, 13)) / 2, top + 23, 13, White);
             break;
         }
@@ -167,7 +167,7 @@ void buttonIcon(Canvas& c, Button button, int x, int baseline, int width) {
 void hints(Canvas& c, int x, int baseline,
            std::initializer_list<std::pair<Button, std::string>> items, int size = 23) {
     for (const auto& item : items) {
-        const int width = item.first == Button::Options || item.first == Button::L1 || item.first == Button::L2 ? 80 : item.first == Button::R2 ? 48 : 36;
+        const int width = item.first == Button::Options || item.first == Button::L1 || item.first == Button::L2 || item.first == Button::TouchPad ? 80 : item.first == Button::R2 ? 48 : 36;
         buttonIcon(c, item.first, x, baseline, width);
         c.text(item.second, x + width + 10, baseline, size, White);
         x += width + 10 + c.textWidth(item.second, size) + 32;
@@ -816,6 +816,10 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     desc = "Clear config.json and unlink this PS4, then restart the Setup Wizard (useful for fresh testing).";
                     actionLabel = "Reset  >";
                     isDangerAction = true; break;
+                case 28:
+                    title = "Source Speed Test";
+                    desc = ui.speedTestSummaryText();
+                    actionLabel = ui.speedTesting ? "Testing..." : "Run Test  >"; break;
                 default:
                     title = "Setting"; desc = ""; break;
             }
@@ -1075,19 +1079,29 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             else menu(c, rows, ui.gamePackageIndex, rowsX, top+120, rowsW, 54, 6);
         } else {
             const auto packages = ui.gamePackages();
+            const bool multiBase = (ui.gameTab == 0 && packages.size() > 1);
             if (ui.gameTab == 0) {
                 c.text("SYNOPSIS", rowsX+12, top+45, 20, theme.primary, rowsW-24);
                 const auto synopsis = displayDescription(game);
-                wrapped(c, synopsis.empty() ? "No synopsis available." : synopsis, rowsX+12, top+85,
-                        rowsW-24, 23, 4, White);
-                c.text("GENRE", rowsX+12, top+247, 17, theme.primary, 180);
-                c.text(genres.empty() ? "Unknown" : genres, rowsX+12, top+278, 22, White, rowsW-24);
-                c.text("DEVELOPER", rowsX+12, top+318, 17, theme.primary, 200);
-                c.text(game.igdb.developers.empty() ? "Unknown" : joinedNames(game.igdb.developers),
-                       rowsX+12, top+350, 22, White, rowsW-24);
+                wrapped(c, synopsis.empty() ? "No synopsis available." : synopsis, rowsX+12, top+82,
+                        rowsW-24, 21, multiBase ? 3 : 4, White);
+                if (multiBase) {
+                    c.text("GENRE", rowsX+12, top+196, 15, theme.primary, 160);
+                    c.text(genres.empty() ? "Unknown" : genres, rowsX+12, top+222, 18, White, (rowsW - 40) / 2);
+                    c.text("DEVELOPER", rowsX + rowsW / 2, top+196, 15, theme.primary, 180);
+                    c.text(game.igdb.developers.empty() ? "Unknown" : joinedNames(game.igdb.developers),
+                           rowsX + rowsW / 2, top+222, 18, White, (rowsW - 36) / 2);
+                    c.text("AVAILABLE SOURCES (" + std::to_string(packages.size()) + ")  —  SELECT ONE TO DOWNLOAD", rowsX+12, top+264, 16, Gold, rowsW-24);
+                } else {
+                    c.text("GENRE", rowsX+12, top+247, 17, theme.primary, 180);
+                    c.text(genres.empty() ? "Unknown" : genres, rowsX+12, top+278, 22, White, rowsW-24);
+                    c.text("DEVELOPER", rowsX+12, top+318, 17, theme.primary, 200);
+                    c.text(game.igdb.developers.empty() ? "Unknown" : joinedNames(game.igdb.developers),
+                           rowsX+12, top+350, 22, White, rowsW-24);
+                }
             } else c.text(ui.gameTab == 1 ? "Available updates" : "Available add-ons", rowsX+12, top+48, 28, White, rowsW-24);
-            const int listY = top + (ui.gameTab == 0 ? 423 : 120);
-            const size_t count = ui.gameTab == 0 ? 1 : 6;
+            const int listY = top + (ui.gameTab == 0 ? (multiBase ? 316 : 423) : 120);
+            const size_t count = ui.gameTab == 0 ? (multiBase ? 3 : 1) : 6;
             if (packages.empty()) c.text("No packages found on this server.", rowsX+12, listY, 22, Muted, rowsW-24);
             else {
                 const size_t start = (ui.gamePackageIndex / count) * count;
@@ -1122,12 +1136,52 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     else badge = "Available";
                     if (dashboard && badge == "Newer") badge = "* Newer";
                     else if (dashboard && badge == "Downloaded") badge = "+ Ready";
-                    const int badgeWidth = 150;
+                    const int badgeWidth = 128;
                     const uint32_t badgeBg = selectedRow ? 0x235b78 : 0x213c50;
-                    c.rounded(rowsX+rowsW-badgeWidth-10, y-23, badgeWidth, 31, 6, badgeBg);
-                    c.text(badge, rowsX+rowsW-badgeWidth, y-1, 17, selectedRow ? contrastText(badgeBg) : theme.primary, badgeWidth-18);
-                    c.text(packageKindName(item) + (item.version.empty() ? "" : "  " + item.version) + "   " + shortSize(item.size),
-                           rowsX+15, y, 22, contrastText(rowFill), rowsW-badgeWidth-40);
+                    const int badgeX = rowsX + rowsW - badgeWidth - 10;
+                    c.rounded(badgeX, y-23, badgeWidth, 31, 6, badgeBg);
+                    c.text(badge, badgeX + 10, y-1, 16, selectedRow ? contrastText(badgeBg) : theme.primary, badgeWidth-16);
+
+                    // Per-source speed badge (XX.X MB/s) or "Touch: Test" prompt right next to status pill.
+                    const auto* sp = ui.findSourceSpeed(item);
+                    std::string spdTxt;
+                    uint32_t spdBg = 0x182738, spdCol = Gold;
+                    if (ui.speedTesting) {
+                        spdTxt = "Testing...";
+                        spdBg = 0x102d47; spdCol = Accent;
+                    } else if (sp && sp->mbps > 0.0) {
+                        char sb[32];
+                        std::snprintf(sb, sizeof(sb), "%.1f MB/s", sp->mbps);
+                        spdTxt = sb;
+                        spdBg = sp->mbps >= 20.0 ? 0x0c342a : (sp->mbps >= 8.0 ? 0x0b2d4a : 0x332712);
+                        spdCol = sp->mbps >= 20.0 ? 0x6ee7b7 : (sp->mbps >= 8.0 ? 0x7dd3fc : Gold);
+                    } else {
+                        spdTxt = "Touch: Test";
+                        spdBg = 0x1e2c3e; spdCol = 0xc2d8ee;
+                    }
+                    const int spdW = std::min(144, c.textWidth(spdTxt, 14) + 22);
+                    const int spdX = badgeX - spdW - 8;
+                    c.rounded(spdX, y-22, spdW, 29, 14, spdBg, 240);
+                    c.text(spdTxt, spdX + (spdW - c.textWidth(spdTxt, 14)) / 2, y-2, 14, spdCol, spdW - 12);
+
+                    // Source tag pill (local, cloud-feral, cloud-torbox, cloud-<host>).
+                    const std::string srcLbl = entrySourceLabel(item);
+                    int leftLimit = spdX - rowsX - 24;
+                    int textX = rowsX + 14;
+                    if (!srcLbl.empty()) {
+                        const bool isLoc = lower(srcLbl) == "local";
+                        const bool isTb = lower(srcLbl).find("torbox") != std::string::npos;
+                        const bool isFr = lower(srcLbl).find("feral") != std::string::npos;
+                        const uint32_t sBg = isLoc ? 0x0c342a : (isFr ? 0x0b2d4a : (isTb ? 0x2d1f47 : 0x2c2414));
+                        const uint32_t sFg = isLoc ? 0x6ee7b7 : (isFr ? 0x7dd3fc : (isTb ? 0xc4b5fd : Gold));
+                        const int sW = std::min(148, c.textWidth(srcLbl, 14) + 20);
+                        c.rounded(textX, y-22, sW, 29, 14, sBg, 240);
+                        c.text(srcLbl, textX + (sW - c.textWidth(srcLbl, 14)) / 2, y-2, 14, sFg, sW - 10);
+                        textX += sW + 10;
+                        leftLimit -= (sW + 10);
+                    }
+                    const std::string rowTitle = (item.version.empty() ? packageKindName(item) : ("v" + item.version)) + "  " + shortSize(item.size);
+                    c.text(rowTitle, textX, y-1, 19, contrastText(rowFill), std::max(80, leftLimit));
                 }
             }
         }
@@ -1161,9 +1215,21 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     if (known) c.rounded(infoTextX, barY, std::max(3,int(barWidth*ratio)), 6, 3, theme.primary);
                 }
                 if (!item.minFirmware.empty()) c.text("Min FW  " + item.minFirmware, infoTextX, top+249, 21, Muted, infoTextW);
-                c.text(packageStatus(item), infoTextX, top+288, 20, theme.primary, infoTextW);
+                const std::string selSrc = entrySourceLabel(item);
+                const auto* selSpd = ui.findSourceSpeed(item);
+                if (!selSrc.empty()) {
+                    c.text("Source  " + selSrc, infoTextX, top+282, 20, Gold, infoTextW);
+                }
+                if (selSpd && selSpd->mbps > 0.0) {
+                    char sb[64];
+                    std::snprintf(sb, sizeof(sb), "Speed  %.1f MB/s", selSpd->mbps);
+                    c.text(sb, infoTextX, top+314, 20, selSpd->mbps >= 20.0 ? 0x6ee7b7 : (selSpd->mbps >= 8.0 ? Accent : Gold), infoTextW);
+                } else {
+                    c.text("Speed  not tested (Touchpad)", infoTextX, top+314, 18, Muted, infoTextW);
+                }
+                c.text(packageStatus(item), infoTextX, top+346, 20, theme.primary, infoTextW);
                 const auto check=installationRequirements(item,ui.installed);
-                if (!check.blockers.empty()) wrapped(c, check.blockers.front(), infoTextX, top+323, infoTextW, 18, 2, White);
+                if (!check.blockers.empty()) wrapped(c, check.blockers.front(), infoTextX, top+376, infoTextW, 18, 1, White);
                 const int buttonY = top+405;
                 const auto buttonColor = check.blockers.empty() ? theme.primary : 0x384957;
                 c.rounded(infoTextX, buttonY, infoTextW, 62, focusStyle ? 10 : 31, buttonColor);
@@ -1240,9 +1306,15 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             else
                 hints(c, hx, 1020, {{Button::Triangle,"Queue"}, {Button::Circle,"Back"}, {Button::L1,"Tabs"}}, 23);
         } else if (hasTrailer) {
-            hints(c, 75, 1020, {{Button::Cross, crossHint}, {Button::Triangle,"Queue"}, {Button::R2,"Trailer"}, {Button::Circle,"Back"}, {Button::L1,"Tabs"}}, 23);
+            if (ui.gameTab < 3)
+                hints(c, 75, 1020, {{Button::Cross, crossHint}, {Button::TouchPad, "Speed test"}, {Button::Triangle,"Queue"}, {Button::R2,"Trailer"}, {Button::Circle,"Back"}, {Button::L1,"Tabs"}}, 21);
+            else
+                hints(c, 75, 1020, {{Button::Cross, crossHint}, {Button::Triangle,"Queue"}, {Button::R2,"Trailer"}, {Button::Circle,"Back"}, {Button::L1,"Tabs"}}, 23);
         } else {
-            hints(c, 75, 1020, {{Button::Cross, crossHint}, {Button::Triangle,"Queue"}, {Button::Circle,"Back"}, {Button::L1,"Tabs"}}, 23);
+            if (ui.gameTab < 3)
+                hints(c, 75, 1020, {{Button::Cross, crossHint}, {Button::TouchPad, "Speed test"}, {Button::Triangle,"Queue"}, {Button::Circle,"Back"}, {Button::L1,"Tabs"}}, 21);
+            else
+                hints(c, 75, 1020, {{Button::Cross, crossHint}, {Button::Triangle,"Queue"}, {Button::Circle,"Back"}, {Button::L1,"Tabs"}}, 23);
         }
         return;
     }
@@ -1517,6 +1589,34 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                         c.text(ad, tx + 8, y + artH - 12, 13, 0xa7f3d0, 78);
                     }
                 }
+                // Source tag pill(s) on right side of cover scrim (local, cloud-feral, cloud-torbox, cloud-<host>).
+                {
+                    const auto srcTags = ui.entrySourceLabels(entry);
+                    int sxRight = x + cardW - 14;
+                    const size_t maxTags = std::min<size_t>(2, srcTags.size());
+                    for (size_t ti = 0; ti < maxTags; ++ti) {
+                        const auto& sTag = srcTags[srcTags.size() - 1 - ti];
+                        const bool isLoc = lower(sTag) == "local";
+                        const bool isTb = lower(sTag).find("torbox") != std::string::npos;
+                        const bool isFr = lower(sTag).find("feral") != std::string::npos;
+                        const uint32_t sBg = isLoc ? 0x0c342a : (isFr ? 0x0b2d4a : (isTb ? 0x2d1f47 : 0x2c2414));
+                        const uint32_t sFg = isLoc ? 0x6ee7b7 : (isFr ? 0x7dd3fc : (isTb ? 0xc4b5fd : Gold));
+                        const int sw = std::min(122, c.textWidth(sTag, 12) + 16);
+                        if (sxRight - sw < x + 170 && ti > 0) break;
+                        const int sx = sxRight - sw;
+                        c.rounded(sx, y + artH - 28, sw, 22, 6, sBg, 236);
+                        c.text(sTag, sx + (sw - c.textWidth(sTag, 12)) / 2, y + artH - 12, 12, sFg, sw - 8);
+                        sxRight = sx - 5;
+                    }
+                    if (srcTags.size() > 2) {
+                        const std::string more = "+" + std::to_string(srcTags.size() - 2);
+                        const int mw = c.textWidth(more, 11) + 12;
+                        if (sxRight - mw >= x + 160) {
+                            c.rounded(sxRight - mw, y + artH - 28, mw, 22, 6, 0x162436, 236);
+                            c.text(more, sxRight - mw + 6, y + artH - 12, 11, Muted, mw - 8);
+                        }
+                    }
+                }
                 c.boldText(entry.name, x + 16, y + artH + 34, 22, White, cardW - 32);
                 const std::string catTxt = displayCategories(entry).empty() ? "Uncategorized" : joinedNames(displayCategories(entry));
                 c.scrollingText(catTxt, x + 16, y + artH + 60, 16, Gold, cardW - 32, textTime, focus && ui.settings.animations);
@@ -1547,6 +1647,10 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             c.text(entry.name, 450, y + 3, 25, White, 645);
             std::string meta = entry.titleId + (entry.region.empty() ? "" : "  " + entry.region) + (ui.visible[i].group.empty() ? "" : "  /  " + ui.visible[i].group);
             if (!state(entry).empty()) meta += "  /  " + (ui.updatesOnly ? packageKindName(entry) + " / v" + entry.version : state(entry));
+            const auto srcLbls = ui.entrySourceLabels(entry);
+            if (!srcLbls.empty()) {
+                meta += "  /  [" + joinedNames(srcLbls) + "]";
+            }
             const std::string& rSrc = !entry.igdb.releaseDate.empty() ? entry.igdb.releaseDate : entry.release;
             if (rSrc.size() >= 4) meta += "  /  [" + rSrc.substr(0, 4) + "]";
             if (entry.firstSeenInstalled) {

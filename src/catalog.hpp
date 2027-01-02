@@ -49,6 +49,7 @@ struct RichMetadata {
 struct Entry {
     std::string url, name, titleId, region, version, minFirmware, category;
     std::string coverUrl, localIcon, release, contentId, description, installNotes;
+    std::string sourceId, sourceName, sourceProvider, sourceLabel;
     std::string installedVersion, latestVersion;
     uint64_t size = 0, installedSize = 0;
     bool installed = false, queued = false, serverFavorite = false;
@@ -74,4 +75,5 @@ std::string formatSize(uint64_t bytes);
 std::string readFile(const std::string& path, size_t limit = MaxCatalogBytes);
 std::string serializeCatalog(const std::vector<Entry>& entries);
 std::string lower(std::string value);
+std::string entrySourceLabel(const Entry& entry);
 }
