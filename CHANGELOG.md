@@ -1,5 +1,11 @@
 # Changelog
 
+## r50.81
+
+- **Diamond-Shaped Spinning Gradient Ring (`src/render.cpp`)**:
+  - Replaced the circular logo halo ring with a **45°-rotated rounded-diamond SDF** sized directly from `assets/playarr-icon.png` so the spinning **Gold / Light Blue / Dark Gray / Crisp White** glow hugs the exact outer silhouette of the Draco serpent emblem (main header `diagRadius=55.2`, `Settings` `44.5`).
+  - Boosted outer bloom slightly (`0.48f → 0.56f`) for clear separation against the steel-slate header.
+
 ## r50.80
 
 - **HD Anti-Aliased SDF Lighting & Full-Petal Dacian Motifs (`src/canvas.cpp`)**:

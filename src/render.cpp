@@ -12,39 +12,45 @@ namespace psgi {
 namespace {
 constexpr uint32_t White = 0xf4f7fa, Muted = 0x8fa3b8, Accent = 0x38bdf8, Gold = 0xd4a857, Blue = 0x183d63, Panel = 0x0d1624;
 const char* Copyright = "Based on PS4 Games Installer by e1z0 (c) 2026 Vintage2000.org";
-// Smooth circular spinning conic-gradient ring around the transparent Playarr logo:
-// Dacian Gold (#d4a857) -> Light Blue (#38bdf8) -> Dark Gray (#233042) -> White (#f8fafc) -> Gold.
-void drawLogoRing(Canvas& c, float cx, float cy, float radius, float thickness, double time) {
-    const float outer = radius + thickness * 0.5f + 12.0f;
-    const float inner = std::max(0.0f, radius - thickness * 0.5f - 10.0f);
+// Smooth rotating 4-stop conic-gradient DIAMOND ring hugging the exact contour of the Draco emblem:
+// Dacian Gold (#d4a857) -> Light Blue (#38bdf8) -> Dark Gray (#233042) -> Crisp White (#fafcff) -> Gold.
+void drawLogoRing(Canvas& c, float cx, float cy, float diagRadius, float cornerR, float thickness, double time) {
+    constexpr float kInvSqrt2 = 0.70710678f;
+    const float halfSide = diagRadius * kInvSqrt2;
+    const float outer = diagRadius + thickness * 0.5f + 13.0f;
     const int minX = std::max(0, int(std::floor(cx - outer)));
     const int maxX = std::min(Canvas::Width - 1, int(std::ceil(cx + outer)));
     const int minY = std::max(0, int(std::floor(cy - outer)));
     const int maxY = std::min(Canvas::Height - 1, int(std::ceil(cy + outer)));
     constexpr float kTwoPi = 6.283185307f;
     const float rot = static_cast<float>(std::fmod(time * 1.15, kTwoPi));
-    // 4-stop smooth cyclic gradient: Gold -> Light Blue -> Dark Gray -> White -> Gold
     const float stops[4][3] = {
         {212.0f, 168.0f,  87.0f}, // Gold (#d4a857)
         { 56.0f, 189.0f, 248.0f}, // Light Blue (#38bdf8)
         { 35.0f,  48.0f,  66.0f}, // Dark Gray (#233042)
         {250.0f, 252.0f, 255.0f}, // Crisp White (#fafcff)
     };
+    const float halfT = thickness * 0.5f;
     for (int py = minY; py <= maxY; ++py) {
         const float dy = (float(py) + 0.5f) - cy;
         for (int px = minX; px <= maxX; ++px) {
             const float dx = (float(px) + 0.5f) - cx;
-            const float dist = std::sqrt(dx * dx + dy * dy);
-            if (dist < inner || dist > outer) continue;
-            const float dr = std::fabs(dist - radius);
-            const float halfT = thickness * 0.5f;
-            float ringA = std::clamp(halfT + 0.7f - dr, 0.0f, 1.0f);
+            // Rotate coordinates by 45 degrees to evaluate rounded-diamond SDF.
+            const float rx = (dx + dy) * kInvSqrt2;
+            const float ry = (dy - dx) * kInvSqrt2;
+            const float qx = std::fabs(rx) - halfSide + cornerR;
+            const float qy = std::fabs(ry) - halfSide + cornerR;
+            const float sdf = std::hypot(std::max(qx, 0.0f), std::max(qy, 0.0f))
+                            + std::min(std::max(qx, qy), 0.0f) - cornerR;
+            const float dr = std::fabs(sdf);
+            if (dr > halfT + 12.0f) continue;
+            const float ringA = std::clamp(float(halfT + 0.7f - dr), 0.0f, 1.0f);
             float haloA = 0.0f;
             if (dr > halfT) {
                 const float g = 1.0f - std::min(1.0f, (dr - halfT) / 11.5f);
-                haloA = g * g * 0.44f;
+                haloA = g * g * 0.56f;
             }
-            const float a = std::min(1.0f, ringA * 0.96f + haloA);
+            const float a = std::min(1.0f, ringA * 0.98f + haloA);
             if (a < 0.008f) continue;
             float ang = std::atan2(dy, dx) - rot;
             while (ang < 0.0f) ang += kTwoPi;
@@ -349,8 +355,8 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             c.rounded(knobX, y + 5, 26, 26, 13, on ? 0xf6ecd3 : 0xa5bacf, 255);
         };
 
-        // Top header bar (full-screen, no sidebar) — large clean transparent Playarr emblem + spinning 4-color gradient ring.
-        drawLogoRing(c, 128.0f, 56.0f, 48.0f, 3.6f, ui.draft.animations ? time : 0.0);
+        // Top header bar (full-screen, no sidebar) — large clean transparent Playarr emblem + spinning 4-color diamond ring.
+        drawLogoRing(c, 128.0f, 56.0f, 44.5f, 5.0f, 3.8f, ui.draft.animations ? time : 0.0);
         c.image(*(playarrIcon ? playarrIcon : placeholder), 82, 10, 92, 92);
         c.boldText("Settings", 192, 78, 38, White, 420);
         c.rounded(392, 50, 92, 28, 14, 0x0d1c2e, 200);
@@ -931,10 +937,10 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         if (currentBackground) c.image(*currentBackground, 0, 0, Canvas::Width, Canvas::Height, 48 * alpha / 255, true);
     }
     {
-        // Larger clean transparent Playarr emblem framed by the spinning 4-color conic gradient ring
-        // (Dacian Gold / Light Blue / Dark Gray / Crisp White).
+        // Larger clean transparent Playarr emblem framed by the spinning 4-color diamond gradient ring
+        // hugging the Draco serpent contour (Dacian Gold / Light Blue / Dark Gray / Crisp White).
         const int bx = 34, by = 18, bw = 114, bh = 114;
-        drawLogoRing(c, bx + bw * 0.5f, by + bh * 0.5f, 58.0f, 4.2f, ui.settings.animations ? time : 0.0);
+        drawLogoRing(c, bx + bw * 0.5f, by + bh * 0.5f, 55.2f, 6.2f, 4.4f, ui.settings.animations ? time : 0.0);
         c.image(*(playarrIcon ? playarrIcon : placeholder), bx, by, bw, bh, 255, false);
     }
     c.text("Playarr", 168, 92, 44, White);

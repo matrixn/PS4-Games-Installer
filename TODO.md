@@ -1,4 +1,6 @@
 - [x] Verify **Playarr-Loader** (`sceSystemServiceLoadExec("/data/PS4-Game-Installer/Playarr.self", nullptr)`) boot on PS4 11.00 + GoldHEN (`r50.55` confirmed loading 23 installed games + 190 remote packages).
+- [ ] Optimize `Canvas::background()` software rendering on PS4 11.00 + GoldHEN (user reported severe stutter with per-frame SDF glow/bloom; plan: static `BgLayout` cache + pre-rendered integer-blit sprites + optional Debug FPS counter).
+- [ ] Verify r50.81 **diamond-shaped 4-color spinning logo ring** on PS4 11.00 + GoldHEN.
 - [ ] Verify r50.80 **HD SDF lighting & full-petal Andesite Sun Disc** framerate and **`114×114` logo + 4-color spinning gradient ring** on PS4 11.00 + GoldHEN.
 - [ ] Verify r50.79 **clean-cropped enlarged transparent logo** (header, `Settings`, `Splash`, `Playarr-Loader`) and opaque `assets/icon0.png` on PS4 11.00 + GoldHEN.
 - [ ] Verify r50.77 **embedded Sarmizegetusa Draco logo**, new `PLYR00001` `.pkg` home-screen `icon0.png`, animated **Geto-Dacian motifs** (wolf-teeth, meanders, spirals, Andesite Sun Disc), mystic aura, and framerate on PS4 11.00 + GoldHEN.
