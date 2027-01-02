@@ -260,31 +260,30 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
     }
     if (ui.screen == Screen::Settings) {
         c.background(time, ui.draft.animations);
-        c.rectangle(0, 0, Canvas::Width, Canvas::Height, 0x051427, 115);
 
         auto drawToggle = [&](int x, int y, bool on, bool focused) {
             constexpr int tw = 74, th = 36;
             c.text(on ? "ON" : "OFF", x - 52, y + 25, 16, on ? Accent : Muted, 46);
-            c.rounded(x, y, tw, th, th / 2, on ? Blue : 0x1a3149, 255);
-            if (on) c.rounded(x, y, tw, th, th / 2, Accent, focused ? 140 : 110);
+            c.rounded(x, y, tw, th, th / 2, on ? 0x164c78 : 0x101d2d, 235);
+            if (on) c.rounded(x, y, tw, th, th / 2, Accent, focused ? 165 : 125);
             const int knobX = on ? (x + tw - 31) : (x + 5);
-            c.rounded(knobX, y + 5, 26, 26, 13, on ? White : 0xb5cade, 255);
+            c.rounded(knobX, y + 5, 26, 26, 13, on ? 0xf6ecd3 : 0xa5bacf, 255);
         };
 
         // Top header bar (full-screen, no sidebar).
         c.imageRounded(*(playarrIcon ? playarrIcon : placeholder), 96, 44, 52, 52, 12, 255, true);
         c.boldText("Settings", 168, 84, 38, White, 420);
-        c.rounded(366, 56, 92, 28, 14, 0x123250, 220);
-        c.text(PSGI_VERSION, 366 + (92 - c.textWidth(PSGI_VERSION, 15)) / 2, 76, 15, Accent, 84);
+        c.rounded(366, 56, 92, 28, 14, 0x0d1c2e, 200);
+        c.text(PSGI_VERSION, 366 + (92 - c.textWidth(PSGI_VERSION, 15)) / 2, 76, 15, Gold, 84);
 
         const std::string badgeText = ui.settingsNotice.empty() ? "Auto-saved" : ui.settingsNotice;
         const int badgeW = std::min(720, c.textWidth(badgeText, 18) + 52);
         const int badgeX = 1824 - badgeW;
-        c.rounded(badgeX, 50, badgeW, 40, 20, 0x0e2844, 230);
+        c.rounded(badgeX, 50, badgeW, 40, 20, 0x0c1928, 205);
         c.rounded(badgeX + 18, 65, 10, 10, 5, Accent, 255);
         c.text(badgeText, badgeX + 38, 76, 18, ui.settingsNotice.empty() ? Muted : White, badgeW - 50);
 
-        // Modern horizontal category tabs (L1 / R1).
+        // Modern horizontal category tabs (L1 / R1) with subtle glass transparency.
         const char* tabTitles[] = {"Connection", "Display", "Storage", "Account"};
         const char* tabSubs[]   = {"Server URL, scan & profiles", "Theme, language & popups", "Install mode & cleanup", "Pairing, Archive & updates"};
         constexpr int tabGap = 18, tabStartX = 96, tabTotalW = 1728, tabCount = 4;
@@ -292,13 +291,13 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         for (int i = 0; i < tabCount; ++i) {
             const int tx = tabStartX + i * (tabW + tabGap);
             const bool active = (static_cast<size_t>(i) == ui.settingsTab);
-            c.rounded(tx, 128, tabW, 74, 16, active ? 0x162942 : 0x0a1320, active ? 245 : 200);
+            c.rounded(tx, 128, tabW, 74, 16, active ? 0x152b45 : 0x0a1523, active ? 212 : 178);
             if (active) leftAccentBar(c, tx, 128, 74, Accent);
             c.boldText(tabTitles[i], tx + 24, 160, 23, active ? White : Muted, tabW - 48);
-            c.text(tabSubs[i], tx + 24, 186, 15, active ? Gold : 0x62778d, tabW - 48);
+            c.text(tabSubs[i], tx + 24, 186, 15, active ? Gold : 0x708aa3, tabW - 48);
         }
 
-        // Full-width setting row cards with descriptions and inline controls.
+        // Full-width setting row cards with crisp subtle transparency so the etched background shines through.
         const auto indices = ui.settingIndices();
         const char* positions[] = {"Top right", "Top left", "Bottom right", "Bottom left", "Top center", "Bottom center"};
         const int startY = 230, rowH = 92, rowGap = 14;
@@ -308,7 +307,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             const int ry = startY + int(i) * (rowH + rowGap);
             constexpr int rx = 96, rw = 1728;
 
-            c.rounded(rx, ry, rw, rowH, 16, focused ? 0x162942 : 0x0c1624, focused ? 245 : 215);
+            c.rounded(rx, ry, rw, rowH, 16, focused ? 0x142b47 : 0x0a1524, focused ? 214 : 182);
             if (focused) leftAccentBar(c, rx, ry, rowH, Accent);
 
             std::string title, desc, actionLabel, cycleValue, urlValue;
@@ -329,7 +328,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     actionLabel = "Manage  >"; break;
                 case 7:
                     title = "Background Animation";
-                    desc = "Enable animated Sarmizegetusa rings and subtle electric pulses across screens.";
+                    desc = "Enable animated steel circuit grooves and electric pulses across screens.";
                     isToggle = true; toggleOn = ui.draft.animations; break;
                 case 8:
                     title = "Refresh on Startup";
@@ -442,16 +441,18 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 const std::string shown = urlValue.empty() ? "Not set — press X to enter URL" : urlValue;
                 c.text(shown, boxX + 18, boxY + 31, 18, urlValue.empty() ? Muted : White, boxW - 36);
 
-                c.rounded(editX, boxY, editW, boxH, 12, focused ? Blue : 0x163450, 255);
+                c.rounded(editX, boxY, editW, boxH, 12, focused ? Gold : 0x162b42, 245);
                 const int ew = c.textWidth("Edit", 19);
-                c.text("Edit", editX + (editW - ew) / 2, boxY + 31, 19, White);
+                c.text("Edit", editX + (editW - ew) / 2, boxY + 31, 19, focused ? 0x091320u : White);
             } else {
                 constexpr int bw = 184, bh = 46;
                 const int bx = rightEdge - bw, by = ry + 23;
-                const uint32_t btnBg = isDangerAction ? (focused ? 0xb91c1c : 0x5c1a22) : (focused ? Blue : 0x122f4b);
+                const uint32_t btnBg = isDangerAction ? (focused ? 0xb91c1c : 0x5c1a22) : (focused ? Gold : 0x142a42);
+                const uint32_t btnInk = (!isDangerAction && focused) ? 0x091320u : White;
                 c.rounded(bx, by, bw, bh, bh / 2, btnBg, 245);
+                if (!isDangerAction && focused) c.rounded(bx - 2, by - 2, bw + 4, bh + 4, bh / 2 + 2, Accent, 55);
                 const int lw = c.textWidth(actionLabel, 19);
-                c.text(actionLabel, bx + (bw - lw) / 2, by + 30, 19, White, bw - 28);
+                c.text(actionLabel, bx + (bw - lw) / 2, by + 30, 19, btnInk, bw - 28);
             }
         }
 
@@ -498,45 +499,35 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         const bool focusStyle = style == GamePageStyle::Focus;
         const bool dashboard = style == GamePageStyle::Dashboard;
 
+        // Always render the crisp etched-steel animated background with NO heavy fog!
+        c.background(time, ui.settings.animations);
         if (glass) {
-            // 01: Aurora Cinema — deep atmospheric backdrop with dual soft blooms & frosted glass cards
-            c.rectangle(0, 0, 1920, 1080, 0x070b14);
-            if (currentBackground) c.image(*currentBackground, 0, 0, 1920, 1080, 130, true);
-            c.rectangle(0, 0, 1920, 1080, 0x070b14, 155);
-            for (int i=0; i<6; ++i) c.rounded(320-i*55, -240-i*30, 1200+i*110, 500+i*60, 260, theme.glow, 10);
-            for (int i=0; i<5; ++i) c.rounded(-120-i*35, 360-i*30, 720+i*70, 560+i*60, 260, theme.primary, 6);
-            for (int i=0; i<24; ++i) c.rectangle(0, 740+i*14, 1920, 15, 0x050810, uint8_t(std::min(220, i*10)));
+            if (currentBackground) c.image(*currentBackground, 0, 0, 1920, 1080, 62, true);
+            for (int i=0; i<3; ++i) c.rounded(360-i*50, -210-i*25, 1180+i*100, 420+i*50, 210, Accent, 8);
         } else if (library) {
-            // 02: Horizon Showcase — next-gen PS5-inspired wide cinematic top banner fading into deep navy
-            c.rectangle(0, 0, 1920, 1080, 0x080e1a);
-            if (currentBackground) c.image(*currentBackground, 0, 0, 1920, 390, 190, true);
-            else c.image(cover, 0, 0, 1920, 390, 85, true);
-            c.rectangle(0, 0, 1920, 390, 0x080e1a, 105);
-            // Smooth cinematic gradient fade into main dark surface
-            for (int i=0; i<32; ++i) {
-                const uint8_t fade = uint8_t(std::min(255, i * 8 + 4));
-                c.rectangle(0, 135 + i * 8, 1920, 9, 0x080e1a, fade);
+            if (currentBackground) c.image(*currentBackground, 0, 0, 1920, 360, 115, true);
+            else c.image(cover, 0, 0, 1920, 360, 58, true);
+            for (int i=0; i<18; ++i) {
+                const uint8_t fade = uint8_t(std::min(190, i * 10));
+                c.rectangle(0, 180 + i * 10, 1920, 11, 0x0d1b2c, fade);
             }
-            for (int i=0; i<4; ++i) c.rounded(1180-i*40, -140-i*30, 820+i*80, 380+i*60, 190, theme.glow, 9);
-            c.rectangle(0, 336, 1920, 1, 0xffffff, 22);
+            c.rectangle(0, 336, 1920, 1, Gold, 90);
         } else if (focusStyle) {
-            c.rectangle(0, 0, 1920, 1080, 0x111317);
-            c.image(cover, 0, 0, 630, 960, 255, true);
-            for (int i=0; i<32; ++i) c.rectangle(310+i*10, 0, 10, 960, 0x111317, uint8_t(i*8));
+            c.image(cover, 0, 0, 630, 960, 210, true);
+            for (int i=0; i<32; ++i) c.rectangle(310+i*10, 0, 10, 960, 0x102033, uint8_t(i*8));
         } else {
-            c.rectangle(0, 0, 1920, 1080, 0x05070a);
-            for (int i=5; i>0; --i) c.rounded(25-i*25, 280-i*20, 485+i*50, 450+i*40, 220, theme.glow, 9);
+            for (int i=3; i>0; --i) c.rounded(25-i*25, 280-i*20, 485+i*50, 450+i*40, 220, Accent, 8);
         }
         auto panel = [&](int x, int y, int w, int h) {
             if (glass) {
-                c.rounded(x+4, y+8, w, h, 20, 0x00030a, 95);
-                c.rounded(x, y, w, h, 20, 0x0d1526, 206);
+                c.rounded(x+4, y+8, w, h, 20, 0x02070e, 75);
+                c.rounded(x, y, w, h, 20, 0x0a1626, 184);
             } else if (library) {
-                c.rounded(x+3, y+6, w, h, 18, 0x00040c, 85);
-                c.rounded(x, y, w, h, 18, 0x0f1726, 232);
+                c.rounded(x+3, y+6, w, h, 18, 0x02070e, 68);
+                c.rounded(x, y, w, h, 18, 0x0b1727, 194);
             } else {
-                const auto fill = dashboard ? 0x0c1018 : 0x111317;
-                c.rounded(x, y, w, h, 14, fill, 240);
+                const auto fill = dashboard ? 0x0b1523 : 0x0d1929;
+                c.rounded(x, y, w, h, 14, fill, 196);
             }
         };
         // Enum values retain their on-disk meaning across releases.
@@ -857,9 +848,8 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             backgroundChanged = time;
         }
         unsigned alpha = ui.settings.animations ? std::min(255.0, std::max(0.0, (time - backgroundChanged) * 650)) : 255;
-        if (previousBackground && alpha < 255) c.image(*previousBackground, 0, 0, Canvas::Width, Canvas::Height, 90 * (255 - alpha) / 255, true);
-        if (currentBackground) c.image(*currentBackground, 0, 0, Canvas::Width, Canvas::Height, 90 * alpha / 255, true);
-        c.rectangle(0, 0, Canvas::Width, Canvas::Height, 0x070c14, 155);
+        if (previousBackground && alpha < 255) c.image(*previousBackground, 0, 0, Canvas::Width, Canvas::Height, 48 * (255 - alpha) / 255, true);
+        if (currentBackground) c.image(*currentBackground, 0, 0, Canvas::Width, Canvas::Height, 48 * alpha / 255, true);
     }
     {
         // Refined Dacian Gold frame with a traveling Electric Cyan pulse around the official Playarr logo.
@@ -987,7 +977,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             const size_t idx = ui.bannerIndex % banner.size();
             const auto& g = ui.available[banner[idx]];
             const auto [updCount, dlcCount] = ui.relatedPackageCounts(g.titleId);
-            c.rounded(366, 228, 1492, 298, 18, Panel, 232);
+            c.rounded(366, 228, 1492, 298, 18, Panel, 188);
             if (bannerFocus) leftAccentBar(c, 366, 228, 298, Accent);
             auto img = artwork.request(coverArtwork(g), bannerFocus, true);
             if (!img) img = artwork.request(g, bannerFocus);
@@ -1038,7 +1028,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 const auto& [cat, list] = topCats[ci];
                 const int cx = 366 + int(ci) * 377;
                 const bool catFocus = !ui.sidebar && ui.dashboardOnCategories && ui.dashboardCatIndex == ci;
-                c.rounded(cx, 576, 360, 350, 14, Panel, 224);
+                c.rounded(cx, 576, 360, 350, 14, Panel, 188);
                 if (catFocus) leftAccentBar(c, cx, 576, 350, Accent);
                 c.text(trTaxonomy(ui.settings.language, cat), cx + 18, 610, 22, White, 250);
                 c.rounded(cx + 286, 588, 56, 28, 14, Blue, 210);
@@ -1099,16 +1089,15 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                 const auto& entry = ui.entries()[ui.visible[position].index];
                 int x = 366 + int(col) * (cardW + cardGapX);
                 bool focus = position == ui.position() && !ui.sidebar;
-                const uint32_t cardBg = focus ? 0x162942 : 0x0d1624;
-                // Modern elevated card with full-bleed rounded cover artwork
-                c.rounded(x, y, cardW, cardH, 16, cardBg, focus ? 248 : 216);
+                const uint32_t cardBg = focus ? 0x142b47 : 0x0a1524;
+                const uint8_t cardAlpha = focus ? 214 : 186;
+                // Modern elevated card with subtle transparency so etched circuits shine through
+                c.rounded(x, y, cardW, cardH, 16, cardBg, cardAlpha);
                 auto image = artwork.request(coverArtwork(entry), focus, true);
                 if (!image) image = artwork.request(entry, focus);
                 c.imageRounded(*(image ? image : placeholder), x + 6, y + 6, cardW - 12, artH, 12, 255, true);
-                // Clean lower panel seam + soft bottom scrim over artwork
+                // Soft bottom scrim flush with artwork bottom; single outer card fill avoids double-alpha seams
                 c.rounded(x + 6, y + artH - 36, cardW - 12, 42, 0, 0x06111e, 150);
-                c.rounded(x, y + artH + 2, cardW, cardH - artH - 2, 14, cardBg, 255);
-                c.rectangle(x, y + artH + 2, cardW, 14, cardBg, 255);
                 if (focus) leftAccentBar(c, x, y + 14, cardH - 28, Accent);
 
                 if (!state(entry).empty()) {

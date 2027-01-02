@@ -1,5 +1,17 @@
 # Changelog
 
+## r50.75
+
+- **Etched Steel Circuit Background (`src/canvas.cpp`)**:
+  - Replaced dark concentric circles with a brighter, crisp steel-slate backdrop (`#102033` → `#1d3550`) matching the interior of the official Playarr diamond emblem.
+  - Added **3D etched dark grooves** (deep `#050b12` line + bevel shadow + `#355c82` highlight) in balanced horizontal, vertical, 45° diagonal, and diamond circuit patterns.
+  - Added **animated electric light-blue neon pulses** traveling smoothly in loops along the dark grooves (plus subtle occasional Dacian gold pulses) and **organic randomly-igniting nodes & groove segments**.
+- **Zero Fog & Subtle Glass Transparency (`src/render.cpp`)**:
+  - Removed heavy dark fog overlays from `Dashboard`, `Installed`, `Available`, `Settings`, and `GamePage` so the etched animated background reads crystal-clear everywhere.
+  - Applied subtle glass transparency (`alpha 178–214`) to game cards, `Dashboard` panels, `Settings` tabs/cards, and `GamePage` panels, removing the redundant overlapping lower card fill on `Installed`/`Available` tiles to eliminate double-alpha seams.
+  - Updated the `Background Animation` description to reflect the animated steel circuit grooves and electric pulses.
+  - Strengthened the **Dacian Gold (`#d4a857`) + Neon Light Blue (`#38bdf8`)** pairing on focused buttons, tabs, toggles, badges, and glowing `leftAccentBar()`.
+
 ## r50.74
 
 - Finish unifying all remaining legacy blue surface tints (`src/render.cpp`) — menus, toasts, Settings tabs/rows, Filter drawer, and `PairConsole` modal — onto the **Obsidian Slate + Dacian Gold + Electric Cyan** palette.
