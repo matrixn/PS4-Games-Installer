@@ -1,5 +1,10 @@
 # Changelog
 
+## r50.74
+
+- Finish unifying all remaining legacy blue surface tints (`src/render.cpp`) — menus, toasts, Settings tabs/rows, Filter drawer, and `PairConsole` modal — onto the **Obsidian Slate + Dacian Gold + Electric Cyan** palette.
+- Update `Background Animation` and `Game Page Style` descriptions to match the new unified design system, and update `README.md` project/release links to `matrixn/PS4-Games-Installer` & `matrixn/PS4-Games-Server` (retaining upstream attribution).
+
 ## r50.73
 
 - **Official Sarmizegetusa Draco Hybrid Logo & Complete Title ID Separation**:

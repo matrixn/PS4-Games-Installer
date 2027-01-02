@@ -21,8 +21,8 @@ Works only on a **jailbroken PS4**; tested on **PS4 11.00 + GoldHEN**.
 - **Per-Game `INSTALL NOTES` Tab (`r50.68`)**: displays custom installation steps, backport notes, and warnings synced live from Playarr Server on every game's `GamePage`.
 - **GamePage Performance (`r50.46`)**: skips animated background orbs on `Screen::GamePage` where the game backdrop covers the full `1920x1080` screen.
 
-[Project](https://github.com/e1z0/PS4-Games-Installer) ·
-[Releases](https://github.com/e1z0/PS4-Games-Installer/releases)
+[Project](https://github.com/matrixn/PS4-Games-Installer) ·
+[Releases](https://github.com/matrixn/PS4-Games-Installer/releases)
 
 ## Setup video
 
@@ -63,7 +63,7 @@ PS4 captures. Click a picture to open it at full size.
 
 ## Install and set up
 
-Works best with [PS4 Games Server](https://github.com/e1z0/PS4-Games-Server) or [FPKGi-node-server](https://github.com/e1z0/FPKGi-node-server) (legacy),
+Works best with [Playarr Server](https://github.com/matrixn/PS4-Games-Server) (fork of [PS4 Games Server](https://github.com/e1z0/PS4-Games-Server)) or [FPKGi-node-server](https://github.com/e1z0/FPKGi-node-server) (legacy),
 which generates and hosts the JSON game library. Follow its setup guide, then use
 the generated library URL in the steps below.
 

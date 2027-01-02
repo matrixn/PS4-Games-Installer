@@ -190,7 +190,7 @@ void Renderer::menu(Canvas& c, const std::vector<std::string>& rows, size_t sele
     for (size_t i = start; i < rows.size() && i - start < count; ++i) {
         int top = y + int(i - start) * rowHeight;
         if (i == selected) {
-            c.rounded(x, top - 32, contentWidth, rowHeight - 4, 10, 0x163a5f, 235);
+            c.rounded(x, top - 32, contentWidth, rowHeight - 4, 10, 0x162942, 235);
             leftAccentBar(c, x, top - 32, rowHeight - 4, Accent);
         }
         c.text(rows[i], x + 20, top, 27, i == selected ? White : Muted, contentWidth - 40);
@@ -211,7 +211,7 @@ void Renderer::drawNotification(Canvas& c, const Ui& ui, double time) {
     const bool bottom = position == NotificationPosition::BottomLeft || position == NotificationPosition::BottomRight || position == NotificationPosition::BottomCenter;
     const int y = bottom ? 1080-margin-height : margin;
     c.rounded(x+4, y+6, width, height, 14, 0x00040d, 140);
-    c.rounded(x, y, width, height, 14, 0x102c49, 248);
+    c.rounded(x, y, width, height, 14, 0x0d1624, 248);
     leftAccentBar(c, x, y, height, Accent);
     c.text("Playarr", x+24, y+33, 18, Accent, width-48);
     wrapped(c, notificationText, x+24, y+69, width-48, 21, 2, White);
@@ -292,10 +292,10 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         for (int i = 0; i < tabCount; ++i) {
             const int tx = tabStartX + i * (tabW + tabGap);
             const bool active = (static_cast<size_t>(i) == ui.settingsTab);
-            c.rounded(tx, 128, tabW, 74, 16, active ? 0x15395d : 0x0b2036, active ? 245 : 195);
+            c.rounded(tx, 128, tabW, 74, 16, active ? 0x162942 : 0x0a1320, active ? 245 : 200);
             if (active) leftAccentBar(c, tx, 128, 74, Accent);
             c.boldText(tabTitles[i], tx + 24, 160, 23, active ? White : Muted, tabW - 48);
-            c.text(tabSubs[i], tx + 24, 186, 15, active ? Accent : 0x7698b5, tabW - 48);
+            c.text(tabSubs[i], tx + 24, 186, 15, active ? Gold : 0x62778d, tabW - 48);
         }
 
         // Full-width setting row cards with descriptions and inline controls.
@@ -308,7 +308,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
             const int ry = startY + int(i) * (rowH + rowGap);
             constexpr int rx = 96, rw = 1728;
 
-            c.rounded(rx, ry, rw, rowH, 16, focused ? 0x163a5f : 0x0c223a, focused ? 245 : 210);
+            c.rounded(rx, ry, rw, rowH, 16, focused ? 0x162942 : 0x0c1624, focused ? 245 : 215);
             if (focused) leftAccentBar(c, rx, ry, rowH, Accent);
 
             std::string title, desc, actionLabel, cycleValue, urlValue;
@@ -329,7 +329,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     actionLabel = "Manage  >"; break;
                 case 7:
                     title = "Background Animation";
-                    desc = "Enable smooth animated floating bokeh background and subtle transitions across screens.";
+                    desc = "Enable animated Sarmizegetusa rings and subtle electric pulses across screens.";
                     isToggle = true; toggleOn = ui.draft.animations; break;
                 case 8:
                     title = "Refresh on Startup";
@@ -373,7 +373,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
                     isCycle = true; cycleValue = installModeName(ui.draft.installMode); break;
                 case 20:
                     title = "Game Page Style";
-                    desc = "Pick your preferred layout (Aurora Cinema, Horizon Showcase, Editorial Minimalist, or OLED Glow).";
+                    desc = "Pick your preferred layout (all unified on the Dacian Gold & Electric Slate palette).";
                     actionLabel = "Preview  >"; break;
                 case 21:
                     title = "Notification Position";
@@ -1206,7 +1206,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
 
     if (ui.filterDrawer && ui.screen == Screen::Dashboard) {
         c.rectangle(0, 0, 1360, 1080, 0x020a14, 155);
-        c.rounded(1352, 0, 568, 1080, 0, 0x0a1e33, 248);
+        c.rounded(1352, 0, 568, 1080, 0, 0x0a1320, 248);
         c.rectangle(1352, 0, 2, 1080, Accent, 190);
         c.boldText("Filters & View", 1392, 86, 34, White, 480);
         const std::string cnt = std::to_string(ui.shownGames()) + (ui.shownGames() == 1 ? " game matches" : " games match");
@@ -1217,7 +1217,7 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
         for (size_t i = 0; i < rows.size(); ++i) {
             const int ry = 178 + int(i) * 82;
             const bool focused = (i == ui.filterDrawerIndex);
-            c.rounded(1388, ry, 496, 68, 14, focused ? 0x163a5f : 0x102842, focused ? 248 : 210);
+            c.rounded(1388, ry, 496, 68, 14, focused ? 0x162942 : 0x0f1b2c, focused ? 248 : 215);
             if (focused) leftAccentBar(c, 1388, ry, 68, Accent);
             c.text(rows[i].first, 1412, ry + 41, 21, focused ? White : 0xd0e2f5, 210);
             if (i == 5) {
@@ -1630,9 +1630,9 @@ void Renderer::draw(Canvas& c, Ui& ui, ArtworkCache& artwork, double time) {
 
             // Clean 3-step instructions card
             constexpr int ix = cx, iy = by + 62, iw = cw, ih = 152;
-            c.rounded(ix, iy, iw, ih, 14, 0x091a2d, 220);
+            c.rounded(ix, iy, iw, ih, 14, 0x0a1320, 225);
             auto stepLine = [&](int num, const std::string& txt, int sy) {
-                c.rounded(ix + 24, sy - 21, 30, 30, 15, 0x163a5f, 255);
+                c.rounded(ix + 24, sy - 21, 30, 30, 15, 0x162942, 255);
                 c.boldText(std::to_string(num), ix + 34, sy + 1, 17, Accent);
                 c.text(txt, ix + 70, sy + 1, 21, 0xdbeafe, iw - 96);
             };
